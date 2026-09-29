@@ -22,6 +22,7 @@ REQUIRED_PATHS = (
     "docs/architecture/source-attribution.md",
     "docs/baseline/GoNoGo_본선_프로젝트_기준선_v1.0_2026-09-29.md",
     "docs/data/interaction-trace.md",
+    "docs/demo-roadmap-2026-10-15.html",
     "docs/safety/gate-policy.md",
     "docs/team/notion-share.md",
     "experiments/registry.csv",

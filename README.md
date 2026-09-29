@@ -122,6 +122,7 @@ LOCAL input ----------------+       |
 - [Interaction Trace](docs/data/interaction-trace.md)
 - [Safety Gate 정책](docs/safety/gate-policy.md)
 - [평가 계획](docs/experiments/evaluation-plan.md)
+- [10월 15일 시연 로드맵](docs/demo-roadmap-2026-10-15.html)
 - [용어집](docs/glossary.md)
 
 ## 5. 저장소 구조
