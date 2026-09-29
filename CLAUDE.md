@@ -1,0 +1,20 @@
+# Claude working agreement for Go/No-Go
+
+Read `AGENTS.md` and the baseline in `docs/baseline/` before making architectural or terminology changes.
+
+Keep these facts stable:
+
+- Input is a Matter Interaction: Source + Command + State + Timing.
+- A = occupancy/ON/linked; B = sleep/OFF/external-or-unlinked; physical OFF = LOCAL.
+- MVP = Multi-Admin / Multiple Fabrics; Joint Fabric is Matter 1.6 background only.
+- Source Attribution = Fabric context + authenticated CASE Peer Node ID, not internal Routine identity.
+- Groupcast is not CASE-unicast.
+- Tiny AI estimates repeat risk and confidence.
+- Only Hold reaches the local Small LLM, and only with Safety-Gate-approved choices.
+- No-Go processes the current Matter Command normally and may pause only the linked automation's next Command generation.
+- Automatic adjustment is for low-risk devices only.
+- Source Attribution is the first Kill Test; do not start with AI.
+
+Do not install packages, download datasets/models, run training, create GitHub remotes, or push unless explicitly asked in a later task.
+
+Use `C:\gonogo-aihome\.conda\python.exe` when available. Run `.\scripts\check.ps1` before presenting repository changes.

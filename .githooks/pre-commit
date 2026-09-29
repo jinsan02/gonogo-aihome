@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel)
+project_python="$repo_root/.conda/python.exe"
+
+python_cmd=""
+for candidate in "$project_python" python python3; do
+  if [ "$candidate" != "$project_python" ] && ! command -v "$candidate" >/dev/null 2>&1; then
+    continue
+  fi
+  if "$candidate" -c "import sys" >/dev/null 2>&1; then
+    python_cmd="$candidate"
+    break
+  fi
+done
+
+if [ -z "$python_cmd" ]; then
+  echo "Python was not found. Expected $project_python." >&2
+  exit 1
+fi
+
+"$python_cmd" "$repo_root/tools/check_repo.py"
+"$python_cmd" -m unittest discover -s "$repo_root/tests" -p "test_*.py"

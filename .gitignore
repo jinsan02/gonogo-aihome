@@ -1,0 +1,57 @@
+# Local Python environment (canonical path: C:\gonogo-aihome\.conda)
+.conda/
+.venv/
+venv/
+
+# Python caches and build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+htmlcov/
+.coverage
+
+# Generated datasets, models, and experiment outputs
+data/raw/
+data/interim/
+data/processed/
+datasets/
+models/
+checkpoints/
+artifacts/
+experiments/runs/
+experiments/results/
+
+# Firmware build output
+firmware/**/build/
+firmware/**/.pio/
+firmware/**/sdkconfig
+firmware/**/sdkconfig.old
+
+# Secrets and local overrides
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+configs/local/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+tmp/
+
+# Original local intake copy; the tracked source of truth lives under docs/baseline/
+/GoNoGo_본선_프로젝트_기준선_v1.0_2026-09-29.md
