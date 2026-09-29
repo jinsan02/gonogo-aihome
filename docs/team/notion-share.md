@@ -90,7 +90,7 @@ Set-Location C:\gonogo-aihome
 
 1. `README.md`
 2. `AGENTS.md`
-3. `docs/baseline/GoNoGo_본선_프로젝트_기준선_v1.0_2026-09-29.md`
+3. `docs/PROJECT_BASELINE.md` v1.1
 4. 자기 작업 영역의 `docs/` 문서
 
 ### 4. 검사

@@ -1,6 +1,6 @@
 # Claude working agreement for Go/No-Go
 
-Read `AGENTS.md` and the baseline in `docs/baseline/` before making architectural or terminology changes.
+Read `AGENTS.md` and `docs/PROJECT_BASELINE.md` v1.1 before making architectural or terminology changes.
 
 Keep these facts stable:
 

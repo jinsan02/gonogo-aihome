@@ -12,7 +12,7 @@ Follow this priority order:
 4. Measurements made during finalist development.
 5. Older ShadowFabric material.
 
-The checked-in baseline is `docs/baseline/GoNoGo_본선_프로젝트_기준선_v1.0_2026-09-29.md`.
+The current Source of Truth is `docs/PROJECT_BASELINE.md` v1.1. The preserved v1.0 document under `docs/baseline/` is an archive and does not override v1.1.
 
 ## Non-negotiable language and behavior
 

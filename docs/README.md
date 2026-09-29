@@ -1,6 +1,7 @@
 # Documentation map
 
-- `baseline/`: immutable team baseline copied from the 2026-09-29 source document.
+- `PROJECT_BASELINE.md`: current Source of Truth, v1.1.
+- `baseline/`: immutable v1.0 archive copied from the 2026-09-29 source document.
 - `architecture/`: system boundaries and Source Attribution.
 - `data/`: Interaction Trace contract.
 - `safety/`: Safety Gate policy.
