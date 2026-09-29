@@ -9,5 +9,6 @@
 - `team/`: team-facing material, including the Notion sharing document.
 - `glossary.md`: fixed project vocabulary.
 - `roadmap.md`: P0-P12 delivery order.
+- `demo-roadmap-2026-10-15.html`: interactive schedule through the finalist demonstration.
 
 When a document conflicts with the baseline, follow the source-of-truth priority in `AGENTS.md` and record the resolution before changing implementation behavior.
