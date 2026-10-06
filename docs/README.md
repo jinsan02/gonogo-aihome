@@ -2,12 +2,12 @@
 
 - `PROJECT_BASELINE.md`: current Source of Truth, v1.1.
 - `baseline/`: immutable v1.0 archive copied from the 2026-09-29 source document.
-- `architecture/`: system boundaries and Source Attribution.
+- `architecture/`: system boundaries, Source Attribution, and the demo system diagram (`system-architecture.drawio` / `.png`).
 - `data/`: Interaction Trace contract.
 - `safety/`: Safety Gate policy.
 - `experiments/`: future evaluation design; no experiment has been run yet.
 - `decisions/`: architectural decisions.
-- `team/`: team-facing material, including the Notion sharing document.
+- `team/`: team-facing material, including the Notion sharing document and the three-part split (`parts.md`).
 - `glossary.md`: fixed project vocabulary.
 - `roadmap.md`: P0-P12 delivery order.
 - `demo-roadmap-2026-10-15.html`: interactive schedule through the finalist demonstration.

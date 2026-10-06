@@ -1,0 +1,26 @@
+# Go/No-Go code owners by part.
+# See docs/team/parts.md for the part definitions.
+# Part 1 and Part 3 owners are not assigned yet; jinsan02 holds them until the team names an owner.
+
+# Default: repository rules, CI, and shared contracts
+*                               @jinsan02
+
+# Part 1 - Matter Device (ESP32-S3)
+/firmware/esp32_s3/             @jinsan02
+
+# Part 2 - Hub (Raspberry Pi 5)
+/src/matter/                    @jinsan02
+/src/trace/                     @jinsan02
+/src/gate/                      @jinsan02
+/src/agent/                     @jinsan02
+/src/eval/                      @jinsan02
+/configs/                       @jinsan02
+
+# Part 3 - Edge AI (nRF54LM20B)
+/firmware/nrf54lm20_dk/         @jinsan02
+/src/model/                     @jinsan02
+/src/train/                     @jinsan02
+
+# Cross-part contracts need every affected part owner to review
+/docs/handoff/                  @jinsan02
+/configs/interaction_trace.schema.json @jinsan02
