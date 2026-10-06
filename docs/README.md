@@ -7,6 +7,7 @@
 - `safety/`: Safety Gate policy.
 - `experiments/`: future evaluation design; no experiment has been run yet.
 - `decisions/`: architectural decisions.
+- `handoff/`: cross-part contracts (Pi 5 ↔ ESP32-S3, Pi 5 ↔ nRF54LM20B) and example messages; v0.1 proposals until the team agrees.
 - `team/`: team-facing material, including the Notion sharing document and the three-part split (`parts.md`).
 - `glossary.md`: fixed project vocabulary.
 - `roadmap.md`: P0-P12 delivery order.
