@@ -1,102 +1,102 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mxfile host="drawio" version="26.0.0">
   <diagram id="gonogo-system" name="System Architecture">
-    <mxGraphModel dx="1720" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="1200" math="0" shadow="0">
+    <mxGraphModel dx="1720" dy="1320" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="1220" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
 
-        <mxCell id="title" value="Go/No-Go 시연 시스템 아키텍처 (제안안, 2026-10-06)" style="text;html=1;fontSize=22;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="title" value="Go/No-Go 시연 시스템 한눈에 보기" style="text;html=1;fontSize=22;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="40" y="30" width="1000" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="subtitle" value="실선 = Matter 제어 · 파선 = 데이터 · 점선 = 대조/선택 경로 · 번호는 한 Interaction의 처리 순서" style="text;html=1;fontSize=12;fontColor=#555555;align=left;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="subtitle" value="전구 하나를 두 자동화가 서로 모른 채 켜고 끄며 생기는 &#x27;반복&#x27;을, 전구에 남은 기록으로 찾아내 멈추는 시스템" style="text;html=1;fontSize=12;fontColor=#555555;align=left;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="40" y="68" width="1000" height="24" as="geometry" />
         </mxCell>
 
-        <mxCell id="esp" value="Part 1 · Matter Device — ESP32-S3" style="swimlane;startSize=30;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;rounded=1;arcSize=4;swimlaneFillColor=#f4f8fd;" vertex="1" parent="1">
+        <mxCell id="esp" value="① 전구 담당 — ESP32-S3 (@composedly13)" style="swimlane;startSize=30;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;rounded=1;arcSize=4;swimlaneFillColor=#f4f8fd;" vertex="1" parent="1">
           <mxGeometry x="40" y="110" width="460" height="620" as="geometry" />
         </mxCell>
-        <mxCell id="esp_matter" value="&lt;b&gt;Matter 스택&lt;/b&gt;&lt;br&gt;Wi-Fi · CASE 세션 (ESP-Matter)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="esp">
+        <mxCell id="esp_matter" value="&lt;b&gt;명령 받는 곳&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Wi-Fi로 Matter 명령 수신&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="esp">
           <mxGeometry x="20" y="50" width="180" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="esp_hook" value="&lt;b&gt;PreCommandReceived&lt;/b&gt;&lt;br&gt;SubjectDescriptor 획득" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="esp">
+        <mxCell id="esp_hook" value="&lt;b&gt;보낸 사람 확인&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;인증 정보에서 집(Fabric)과&lt;br&gt;컨트롤러 번호를 꺼냄&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="esp">
           <mxGeometry x="20" y="160" width="180" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="esp_onoff" value="&lt;b&gt;On/Off 처리&lt;/b&gt;&lt;br&gt;현재 Command 정상 처리" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="esp">
+        <mxCell id="esp_onoff" value="&lt;b&gt;켜고 끄기&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;받은 명령은 항상 그대로 실행&lt;br&gt;(절대 거부하지 않음)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="esp">
           <mxGeometry x="20" y="280" width="180" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="esp_src" value="&lt;b&gt;Source Logger&lt;/b&gt;&lt;br&gt;Fabric + CASE Peer Node ID&lt;br&gt;LOCAL · GROUP 분리" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="esp">
+        <mxCell id="esp_src" value="&lt;b&gt;출처 기록&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;컨트롤러(CASE) / 사람 손(LOCAL)&lt;br&gt;/ 그룹(GROUP) 구분&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="esp">
           <mxGeometry x="230" y="160" width="190" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="esp_btn" value="&lt;b&gt;물리 버튼&lt;/b&gt;&lt;br&gt;source_class = LOCAL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" vertex="1" parent="esp">
+        <mxCell id="esp_btn" value="&lt;b&gt;벽 스위치 (버튼)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;사람이 직접 누름 = LOCAL&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#6c8ebf;" vertex="1" parent="esp">
           <mxGeometry x="230" y="280" width="190" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="esp_led" value="LED (조명 상태)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" vertex="1" parent="esp">
+        <mxCell id="esp_led" value="&lt;b&gt;LED 전구&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;실제로 켜지고 꺼지는 불&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#6c8ebf;" vertex="1" parent="esp">
           <mxGeometry x="230" y="390" width="190" height="50" as="geometry" />
         </mxCell>
-        <mxCell id="esp_trace" value="&lt;b&gt;Trace Emitter&lt;/b&gt;&lt;br&gt;Source + Command + State + Timing&lt;br&gt;+ seq · boot_id · mono_ms (제안)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="esp">
+        <mxCell id="esp_trace" value="&lt;b&gt;기록지(Trace) 작성&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;누가 · 무엇을 · 전구 상태 · 몇 초 만에&lt;br&gt;+ 일련번호 (빠진 기록 찾기용)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="esp">
           <mxGeometry x="20" y="500" width="380" height="70" as="geometry" />
         </mxCell>
 
-        <mxCell id="pi" value="Part 2 · Hub — Raspberry Pi 5 (8GB) · 공유기와 유선 연결, 내장 BLE 사용" style="swimlane;startSize=30;html=1;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;rounded=1;arcSize=3;swimlaneFillColor=#f5faf4;" vertex="1" parent="1">
+        <mxCell id="pi" value="② 두뇌 담당 — Raspberry Pi 5 (@jinsan02) · 공유기와 유선 연결" style="swimlane;startSize=30;html=1;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;rounded=1;arcSize=3;swimlaneFillColor=#f5faf4;" vertex="1" parent="1">
           <mxGeometry x="560" y="110" width="760" height="760" as="geometry" />
         </mxCell>
-        <mxCell id="ctrlA" value="&lt;b&gt;Controller A&lt;/b&gt; · Fabric A&lt;br&gt;chip-tool 프로세스 1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="pi">
+        <mxCell id="ctrlA" value="&lt;b&gt;컨트롤러 A&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;집 열쇠 A (Fabric A)로 명령&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="pi">
           <mxGeometry x="20" y="40" width="200" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="ctrlB" value="&lt;b&gt;Controller B&lt;/b&gt; · Fabric B&lt;br&gt;chip-tool 프로세스 2 (beta)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="pi">
+        <mxCell id="ctrlB" value="&lt;b&gt;컨트롤러 B&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;집 열쇠 B (Fabric B)로 명령&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="pi">
           <mxGeometry x="20" y="140" width="200" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="autoA" value="&lt;b&gt;Automation A&lt;/b&gt;&lt;br&gt;재실 · 어두움 → ON (연동)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;" vertex="1" parent="pi">
+        <mxCell id="autoA" value="&lt;b&gt;자동화 A&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;사람 있고 어두우면 → 켜기&lt;br&gt;(우리가 멈출 수 있음)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;" vertex="1" parent="pi">
           <mxGeometry x="270" y="40" width="200" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="autoB" value="&lt;b&gt;Automation B&lt;/b&gt;&lt;br&gt;수면 모드 → OFF (비연동)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;" vertex="1" parent="pi">
+        <mxCell id="autoB" value="&lt;b&gt;자동화 B&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;잠잘 시간이면 → 끄기&lt;br&gt;(외부 것, 멈출 수 없음)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;" vertex="1" parent="pi">
           <mxGeometry x="270" y="140" width="200" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="dash" value="&lt;b&gt;대시보드&lt;/b&gt;&lt;br&gt;WebSocket · Trace/판정 실시간" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="pi">
+        <mxCell id="dash" value="&lt;b&gt;모니터링 화면&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;기록 · 판단 · 각 파트 상태를&lt;br&gt;실시간으로 보여줌&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="pi">
           <mxGeometry x="520" y="40" width="220" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="rec" value="&lt;b&gt;Dataset Recorder&lt;/b&gt;&lt;br&gt;Hidden context 분리 저장" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="pi">
+        <mxCell id="rec" value="&lt;b&gt;기록 저장소&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;AI 학습용 데이터로 보관&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;fontSize=12;boundedLbl=1;size=10;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="pi">
           <mxGeometry x="520" y="140" width="220" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="traceRx" value="&lt;b&gt;Trace 수신&lt;/b&gt;&lt;br&gt;MQTT 브로커 · seq 누락 검사" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="pi">
+        <mxCell id="traceRx" value="&lt;b&gt;기록지 받기&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;빠진 기록 · 중복 기록 검사&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="pi">
           <mxGeometry x="20" y="270" width="200" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="feature" value="&lt;b&gt;Feature Builder&lt;/b&gt;&lt;br&gt;최근 K개 Interaction → 특징" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="pi">
+        <mxCell id="feature" value="&lt;b&gt;최근 기록 정리&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;최근 8번의 기록을&lt;br&gt;숫자 68개로 요약&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="pi">
           <mxGeometry x="270" y="270" width="200" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="fallback" value="&lt;b&gt;Fallback (Pi CPU)&lt;/b&gt;&lt;br&gt;Rule / Logistic" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;dashed=1;" vertex="1" parent="pi">
+        <mxCell id="fallback" value="&lt;b&gt;예비 판단&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;AI 칩이 답이 없으면&lt;br&gt;Pi가 간단한 모델로 대신&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;dashed=1;" vertex="1" parent="pi">
           <mxGeometry x="20" y="410" width="200" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="gate" value="&lt;b&gt;Coordinator 판정&lt;/b&gt;&lt;br&gt;Go · No-Go · Hold&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Go = 기록만, LLM 없음&lt;/font&gt;" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="pi">
+        <mxCell id="gate" value="&lt;b&gt;판단&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;그냥 두기(Go) · 멈추기(No-Go)&lt;br&gt;· 애매함(Hold)&lt;/font&gt;" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="pi">
           <mxGeometry x="270" y="390" width="200" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="safety" value="&lt;b&gt;Safety Gate&lt;/b&gt;&lt;br&gt;저위험 기기 · 허용 선택지" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="pi">
+        <mxCell id="safety" value="&lt;b&gt;안전 검사 (Safety Gate)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;저위험 기기만,&lt;br&gt;허용된 선택지만 통과&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="pi">
           <mxGeometry x="270" y="560" width="200" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="llm" value="&lt;b&gt;Small LLM (Hold 전용)&lt;/b&gt;&lt;br&gt;llama.cpp · JSON 스키마 제한" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="pi">
+        <mxCell id="llm" value="&lt;b&gt;작은 AI 비서 (LLM)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;애매할 때만 호출,&lt;br&gt;선택지 중 하나만 고름&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="pi">
           <mxGeometry x="540" y="560" width="200" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="action" value="&lt;b&gt;실행&lt;/b&gt;&lt;br&gt;Automation A 다음 Command 생성 Pause / 알림" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="pi">
+        <mxCell id="action" value="&lt;b&gt;실행&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;자동화 A의 &#x27;다음 명령&#x27;만&lt;br&gt;잠시 멈추고 알림&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="pi">
           <mxGeometry x="270" y="680" width="200" height="60" as="geometry" />
         </mxCell>
 
-        <mxCell id="nrf" value="Part 3 · Edge AI — nRF54LM20B" style="swimlane;startSize=30;html=1;fontStyle=1;fillColor=#e1d5e7;strokeColor=#9673a6;rounded=1;arcSize=4;swimlaneFillColor=#faf6fb;" vertex="1" parent="1">
+        <mxCell id="nrf" value="③ AI 칩 담당 — nRF54LM20B (@Ldg48)" style="swimlane;startSize=30;html=1;fontStyle=1;fillColor=#e1d5e7;strokeColor=#9673a6;rounded=1;arcSize=4;swimlaneFillColor=#faf6fb;" vertex="1" parent="1">
           <mxGeometry x="1380" y="330" width="300" height="430" as="geometry" />
         </mxCell>
-        <mxCell id="nus" value="&lt;b&gt;BLE NUS Peripheral&lt;/b&gt;&lt;br&gt;peripheral_uart 기반" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="nrf">
+        <mxCell id="nus" value="&lt;b&gt;블루투스로 질문 받기&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Pi와 BLE로 연결&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="nrf">
           <mxGeometry x="20" y="50" width="260" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="decode" value="&lt;b&gt;프레임 디코드&lt;/b&gt;&lt;br&gt;int8 특징 벡터 · CRC 검사" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="nrf">
+        <mxCell id="decode" value="&lt;b&gt;질문 풀기&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;숫자 68개 꺼내고 오류 검사&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="nrf">
           <mxGeometry x="20" y="150" width="260" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="neuton" value="&lt;b&gt;Neuton&lt;/b&gt;&lt;br&gt;CPU" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="nrf">
+        <mxCell id="neuton" value="&lt;b&gt;모델 1&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;CPU로 계산&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="nrf">
           <mxGeometry x="20" y="250" width="120" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="axon" value="&lt;b&gt;LiteRT&lt;/b&gt;&lt;br&gt;Axon NPU" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="nrf">
+        <mxCell id="axon" value="&lt;b&gt;모델 2&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;NPU 가속기로 계산&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="nrf">
           <mxGeometry x="160" y="250" width="120" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="out" value="&lt;b&gt;응답 프레임&lt;/b&gt;&lt;br&gt;p_repeat · confidence · infer_us" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="nrf">
+        <mxCell id="out" value="&lt;b&gt;답장 보내기&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;반복 위험 % · 확신도&lt;br&gt;· 계산에 걸린 시간&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="nrf">
           <mxGeometry x="20" y="350" width="260" height="60" as="geometry" />
         </mxCell>
 
@@ -123,10 +123,10 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_onoff_trace" value="State" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=10;labelBackgroundColor=#f4f8fd;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.1421;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="esp_onoff" target="esp_trace">
+        <mxCell id="e_onoff_trace" value="전구 상태" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=10;labelBackgroundColor=#f4f8fd;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.1421;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="esp_onoff" target="esp_trace">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_src_trace" value="Source" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=10;labelBackgroundColor=#f4f8fd;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="esp_src" target="esp_trace">
+        <mxCell id="e_src_trace" value="출처" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=10;labelBackgroundColor=#f4f8fd;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="esp_src" target="esp_trace">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="480" y="300" />
@@ -142,12 +142,12 @@
         <mxCell id="e_autoB_ctrlB" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="autoB" target="ctrlB">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_ctrlA_matter" value="① ON · Fabric A (Wi-Fi)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#1f4e79;strokeWidth=2;fontSize=11;fontColor=#1f4e79;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.3333;entryDx=0;entryDy=0;" edge="1" parent="1" source="ctrlA" target="esp_matter">
+        <mxCell id="e_ctrlA_matter" value="① 켜기 명령 (Wi-Fi · Matter)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#1f4e79;strokeWidth=2;fontSize=11;fontColor=#1f4e79;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.3333;entryDx=0;entryDy=0;" edge="1" parent="1" source="ctrlA" target="esp_matter">
           <mxGeometry x="0.25" relative="1" as="geometry">
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_ctrlB_matter" value="① OFF · Fabric B (Wi-Fi)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#1f4e79;strokeWidth=2;fontSize=11;fontColor=#1f4e79;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="1" source="ctrlB" target="esp_matter">
+        <mxCell id="e_ctrlB_matter" value="① 끄기 명령 (Wi-Fi · Matter)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#1f4e79;strokeWidth=2;fontSize=11;fontColor=#1f4e79;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="1" source="ctrlB" target="esp_matter">
           <mxGeometry x="0.45" relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="515" y="280" />
@@ -158,7 +158,7 @@
         </mxCell>
 
         <!-- 2: Trace to hub -->
-        <mxCell id="e_trace_mqtt" value="② Trace · MQTT QoS1 (Wi-Fi)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#2e7d32;strokeWidth=2;dashed=1;fontSize=11;fontColor=#2e7d32;labelBackgroundColor=#ffffff;horizontal=0;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" edge="1" parent="1" source="esp_trace" target="traceRx">
+        <mxCell id="e_trace_mqtt" value="② 기록지 전송 (Wi-Fi · MQTT)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#2e7d32;strokeWidth=2;dashed=1;fontSize=11;fontColor=#2e7d32;labelBackgroundColor=#ffffff;horizontal=0;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" edge="1" parent="1" source="esp_trace" target="traceRx">
           <mxGeometry x="0.1" relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="530" y="659" />
@@ -167,7 +167,7 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_trace_usb" value="USB 시리얼 (Kill Test 대조용)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#888888;dashed=1;dashPattern=1 4;fontSize=10;fontColor=#666666;labelBackgroundColor=#ffffff;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="1" source="esp_trace" target="traceRx">
+        <mxCell id="e_trace_usb" value="USB 선 (기록 대조 시험용)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#888888;dashed=1;dashPattern=1 4;fontSize=10;fontColor=#666666;labelBackgroundColor=#ffffff;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="1" source="esp_trace" target="traceRx">
           <mxGeometry x="-0.35" relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="364" y="770" />
@@ -182,7 +182,7 @@
         <mxCell id="e_rx_feature" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="traceRx" target="feature">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_rx_rec" value="원본 Trace 저장" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#666666;dashed=1;fontSize=10;fontColor=#555555;labelBackgroundColor=#f5faf4;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="traceRx" target="rec">
+        <mxCell id="e_rx_rec" value="원본 저장" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#666666;dashed=1;fontSize=10;fontColor=#555555;labelBackgroundColor=#f5faf4;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="traceRx" target="rec">
           <mxGeometry x="0.1" relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="680" y="345" />
@@ -191,10 +191,10 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_feature_gate" value="Rule 입력" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=10;labelBackgroundColor=#f5faf4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="feature" target="gate">
+        <mxCell id="e_feature_gate" value="규칙으로 판단" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=10;labelBackgroundColor=#f5faf4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="feature" target="gate">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_feature_fallback" value="타임아웃 시" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#888888;dashed=1;dashPattern=1 4;fontSize=10;fontColor=#666666;labelBackgroundColor=#f5faf4;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="feature" target="fallback">
+        <mxCell id="e_feature_fallback" value="AI 답이 늦으면" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#888888;dashed=1;dashPattern=1 4;fontSize=10;fontColor=#666666;labelBackgroundColor=#f5faf4;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="feature" target="fallback">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="870" y="470" />
@@ -207,12 +207,12 @@
         </mxCell>
 
         <!-- 3: Edge AI over BLE -->
-        <mxCell id="e_feature_nus" value="③ 요청 · 특징 벡터 (BLE NUS)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#7b1fa2;strokeWidth=2;dashed=1;fontSize=11;fontColor=#7b1fa2;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="feature" target="nus">
+        <mxCell id="e_feature_nus" value="③ 반복 위험을 물어봄 (블루투스)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#7b1fa2;strokeWidth=2;dashed=1;fontSize=11;fontColor=#7b1fa2;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="feature" target="nus">
           <mxGeometry x="0.15" relative="1" as="geometry">
             <mxPoint as="offset" y="-12" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_nus_gate" value="③ 응답 · p_repeat · confidence" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#7b1fa2;strokeWidth=2;dashed=1;fontSize=11;fontColor=#7b1fa2;labelBackgroundColor=#ffffff;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="nus" target="gate">
+        <mxCell id="e_nus_gate" value="③ 답: 반복 위험 85% · 확신도" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#7b1fa2;strokeWidth=2;dashed=1;fontSize=11;fontColor=#7b1fa2;labelBackgroundColor=#ffffff;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="nus" target="gate">
           <mxGeometry x="0.45" relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1350" y="428" />
@@ -248,10 +248,10 @@
         </mxCell>
 
         <!-- Decision paths -->
-        <mxCell id="e_gate_safety" value="No-Go" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=11;fontStyle=1;labelBackgroundColor=#f5faf4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="gate" target="safety">
+        <mxCell id="e_gate_safety" value="멈추기(No-Go)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=11;fontStyle=1;labelBackgroundColor=#f5faf4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="gate" target="safety">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_gate_llm" value="Hold · 구조화 근거" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=11;fontStyle=1;labelBackgroundColor=#f5faf4;exitX=0.75;exitY=0.75;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="gate" target="llm">
+        <mxCell id="e_gate_llm" value="애매함(Hold) → 근거 정리" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=11;fontStyle=1;labelBackgroundColor=#f5faf4;exitX=0.75;exitY=0.75;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="gate" target="llm">
           <mxGeometry x="0.35" relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1200" y="575" />
@@ -259,12 +259,12 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_safety_llm" value="허용 선택지" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=6;strokeColor=#b85450;fontSize=9;fontColor=#b85450;labelBackgroundColor=#f5faf4;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="safety" target="llm">
+        <mxCell id="e_safety_llm" value="고를 수 있는 것" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=6;strokeColor=#b85450;fontSize=9;fontColor=#b85450;labelBackgroundColor=#f5faf4;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="safety" target="llm">
           <mxGeometry x="-0.45" relative="1" as="geometry">
             <mxPoint as="offset" y="-10" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_llm_safety" value="선택 1개" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=6;strokeColor=#d6b656;fontSize=9;fontColor=#9c7c1c;labelBackgroundColor=#f5faf4;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.7;entryDx=0;entryDy=0;" edge="1" parent="1" source="llm" target="safety">
+        <mxCell id="e_llm_safety" value="고른 것" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=6;strokeColor=#d6b656;fontSize=9;fontColor=#9c7c1c;labelBackgroundColor=#f5faf4;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.7;entryDx=0;entryDy=0;" edge="1" parent="1" source="llm" target="safety">
           <mxGeometry x="0.45" relative="1" as="geometry">
             <mxPoint as="offset" y="10" />
           </mxGeometry>
@@ -272,7 +272,7 @@
         <mxCell id="e_safety_action" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="safety" target="action">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_action_autoA" value="Pause 신호" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#c62828;strokeWidth=2;jumpStyle=arc;jumpSize=8;fontSize=11;fontColor=#c62828;labelBackgroundColor=#f5faf4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="action" target="autoA">
+        <mxCell id="e_action_autoA" value="A만 잠시 멈춤" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#c62828;strokeWidth=2;jumpStyle=arc;jumpSize=8;fontSize=11;fontColor=#c62828;labelBackgroundColor=#f5faf4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="action" target="autoA">
           <mxGeometry x="-0.93" relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1065" y="820" />
@@ -283,7 +283,7 @@
         </mxCell>
 
         <!-- 4: optional direct link -->
-        <mxCell id="e_trace_nrf" value="④ (선택) ESP32 ↔ nRF54 UART 직결 · ③과 같은 프레임 · 3.3V 확인 필요" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;startArrow=block;startSize=6;endArrow=block;endSize=6;strokeColor=#888888;dashed=1;dashPattern=1 4;fontSize=10;fontColor=#666666;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="esp_trace" target="nrf">
+        <mxCell id="e_trace_nrf" value="④ (선택) 전구와 AI 칩을 선으로 직접 연결 · 같은 방식으로 대화" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;startArrow=block;startSize=6;endArrow=block;endSize=6;strokeColor=#888888;dashed=1;dashPattern=1 4;fontSize=10;fontColor=#666666;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="esp_trace" target="nrf">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="250" y="930" />
@@ -292,91 +292,63 @@
           </mxGeometry>
         </mxCell>
 
-        <!-- Notes and legend -->
-        <mxCell id="note_flow" value="&lt;b&gt;한 Interaction의 흐름&lt;/b&gt;&lt;br&gt;① Automation → Controller → Matter 명령 → ESP32가 정상 처리 (LOCAL은 버튼에서 바로)&lt;br&gt;② Source + Command + State + Timing을 Trace로 Pi에 전송, seq로 누락 검사&lt;br&gt;③ Pi가 특징을 만들어 nRF54에 요청 → p_repeat · confidence (응답 없으면 Pi CPU fallback)&lt;br&gt;→ Go: 기록만 · No-Go: Safety Gate → 연동 자동화의 다음 Command만 Pause · Hold: LLM이 허용 선택지 중 1개 선택" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;spacing=10;rounded=1;strokeColor=#999999;fillColor=#ffffff;" vertex="1" parent="1">
-          <mxGeometry x="40" y="970" width="760" height="120" as="geometry" />
+        <!-- Explanation panels -->
+        <mxCell id="note_story" value="&lt;b style=&#x27;font-size:15px&#x27;&gt;이렇게 동작해요 (시연 장면)&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;1.&lt;/b&gt; 사람이 벽 스위치를 눌러 불을 끕니다. 전구는 이것을 &lt;b&gt;&#x27;사람 손(LOCAL)&#x27;&lt;/b&gt;으로 기록합니다.&lt;br&gt;&lt;b&gt;2.&lt;/b&gt; 자동화 A는 &#x27;사람이 있고 어두운데 불이 꺼졌네?&#x27; 하고 다시 켭니다. 전구는 &lt;b&gt;&#x27;컨트롤러 A가 켬&#x27;&lt;/b&gt;으로 기록합니다.&lt;br&gt;&lt;b&gt;3.&lt;/b&gt; 자동화 B는 &#x27;잘 시간인데 불이 켜졌네?&#x27; 하고 끕니다. 전구는 &lt;b&gt;&#x27;컨트롤러 B가 끔&#x27;&lt;/b&gt;으로 기록합니다.&lt;br&gt;&lt;b&gt;4.&lt;/b&gt; A와 B는 서로를 모르기 때문에 켜고 끄기가 계속 반복됩니다. 각자는 정상인데 함께 있으면 문제가 됩니다.&lt;br&gt;&lt;b&gt;5.&lt;/b&gt; Pi가 전구의 기록지를 정리해 AI 칩에 &#x27;반복될 위험이 얼마나 돼?&#x27;라고 묻고, 답을 보고 판단합니다.&lt;br&gt;&lt;b&gt;6.&lt;/b&gt; 위험이 높고 확실하면 &lt;b&gt;자동화 A의 다음 명령만 잠시 멈추고&lt;/b&gt; 알립니다. 이미 들어온 명령은 그대로 처리합니다.&lt;br&gt;&lt;b&gt;7.&lt;/b&gt; 판단이 애매하면 작은 AI 비서(LLM)가 정해진 선택지(무시 · 기다리기 · 멈추기 · 알리기) 중 하나를 고릅니다.&lt;br&gt;&lt;br&gt;&lt;font color=&#x27;#555555&#x27;&gt;위험이 낮으면 기록만 하고 끝납니다. 대부분의 경우 LLM을 부르지 않는 것이 이 시스템의 목적입니다.&lt;/font&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=13;spacing=12;rounded=1;arcSize=3;strokeColor=#1f4e79;fillColor=#f7fbff;" vertex="1" parent="1">
+          <mxGeometry x="40" y="970" width="820" height="240" as="geometry" />
         </mxCell>
-        <mxCell id="note_net" value="&lt;b&gt;네트워크와 구분&lt;/b&gt;&lt;br&gt;· 시연 전용 공유기: Pi 유선 · ESP32 2.4GHz Wi-Fi · 인터넷 불필요&lt;br&gt;· 기준선: 기기 역할, ① Wi-Fi Matter, Trace 스키마, Hold만 LLM, No-Go 원칙&lt;br&gt;· 제안 (ADR 필요): ② MQTT, ③ BLE NUS 프레임, ④ 직결, seq 필드, fallback" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;spacing=10;rounded=1;strokeColor=#999999;fillColor=#ffffff;" vertex="1" parent="1">
-          <mxGeometry x="820" y="970" width="500" height="120" as="geometry" />
+        <mxCell id="note_terms" value="&lt;b style=&#x27;font-size:14px&#x27;&gt;용어 풀이&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Matter&lt;/b&gt;: 스마트홈 기기들이 쓰는 공통 언어&lt;br&gt;&lt;b&gt;Fabric&lt;/b&gt;: 기기를 관리하는 &#x27;집 열쇠&#x27;. 열쇠가 다르면 서로 다른 관리자&lt;br&gt;&lt;b&gt;Multi-Admin&lt;/b&gt;: 전구 하나를 여러 관리자가 함께 쓰는 구성&lt;br&gt;&lt;b&gt;Trace (기록지)&lt;/b&gt;: 출처 + 명령 + 상태 + 시간을 담은 한 줄 기록&lt;br&gt;&lt;b&gt;Go / No-Go / Hold&lt;/b&gt;: 그냥 두기 / 다음 명령 멈추기 / 애매함&lt;br&gt;&lt;b&gt;MQTT&lt;/b&gt;: 기기가 기록을 보내는 가벼운 메시지 방식&lt;br&gt;&lt;b&gt;BLE&lt;/b&gt;: 저전력 블루투스&lt;br&gt;&lt;b&gt;NPU&lt;/b&gt;: AI 계산 전용 가속기 (Axon)&lt;br&gt;&lt;b&gt;LLM&lt;/b&gt;: 문장을 이해하는 언어 AI. 여기서는 Pi 안의 작은 모델" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;spacing=12;rounded=1;arcSize=3;strokeColor=#999999;fillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="880" y="970" width="440" height="240" as="geometry" />
         </mxCell>
-
-        <mxCell id="legend" value="범례" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;verticalAlign=top;fontStyle=1;align=left;spacingLeft=10;" vertex="1" parent="1">
-          <mxGeometry x="1340" y="970" width="360" height="150" as="geometry" />
+        <mxCell id="note_rules" value="&lt;b style=&#x27;font-size:14px;color:#b85450&#x27;&gt;꼭 지키는 약속&lt;/b&gt;&lt;br&gt;&lt;br&gt;• 이미 들어온 명령은 &lt;b&gt;절대 막지 않습니다&lt;/b&gt;. 멈추는 것은 자동화 A의 &#x27;다음&#x27; 명령뿐&lt;br&gt;&lt;br&gt;• 누가 보냈는지는 &lt;b&gt;인증 정보로만&lt;/b&gt; 기록합니다. 가짜 출처를 붙이지 않습니다&lt;br&gt;&lt;br&gt;• 조명 · 플러그 · 팬 같은 &lt;b&gt;저위험 기기만&lt;/b&gt; 자동으로 조정합니다. 도어락 · 가스는 제외&lt;br&gt;&lt;br&gt;• LLM은 &lt;b&gt;애매할 때만&lt;/b&gt;, 허용된 선택지 안에서만 고릅니다&lt;br&gt;&lt;br&gt;&lt;font color=&#x27;#555555&#x27;&gt;②③④ 통신 방식은 아직 팀 합의 전 제안입니다 (docs/handoff)&lt;/font&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;spacing=12;rounded=1;arcSize=3;strokeColor=#b85450;fillColor=#fff7f6;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="970" width="360" height="240" as="geometry" />
         </mxCell>
-        <mxCell id="leg1" value="" style="rounded=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="legend">
-          <mxGeometry x="10" y="30" width="30" height="16" as="geometry" />
+        <mxCell id="legend" value="선 읽는 법" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;verticalAlign=top;fontStyle=1;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="1380" y="110" width="320" height="150" as="geometry" />
         </mxCell>
-        <mxCell id="leg1t" value="Part 1 · ESP32-S3" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend">
-          <mxGeometry x="50" y="28" width="120" height="20" as="geometry" />
-        </mxCell>
-        <mxCell id="leg2" value="" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="legend">
-          <mxGeometry x="10" y="54" width="30" height="16" as="geometry" />
-        </mxCell>
-        <mxCell id="leg2t" value="Part 2 · Raspberry Pi 5" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend">
-          <mxGeometry x="50" y="52" width="130" height="20" as="geometry" />
-        </mxCell>
-        <mxCell id="leg3" value="" style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="legend">
-          <mxGeometry x="10" y="78" width="30" height="16" as="geometry" />
-        </mxCell>
-        <mxCell id="leg3t" value="Part 3 · nRF54LM20B" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend">
-          <mxGeometry x="50" y="76" width="130" height="20" as="geometry" />
-        </mxCell>
-        <mxCell id="leg4" value="" style="rounded=0;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="legend">
-          <mxGeometry x="10" y="102" width="30" height="16" as="geometry" />
-        </mxCell>
-        <mxCell id="leg4t" value="안전 경계" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend">
-          <mxGeometry x="50" y="100" width="120" height="20" as="geometry" />
-        </mxCell>
-        <mxCell id="leg5" value="" style="rounded=0;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="legend">
-          <mxGeometry x="10" y="126" width="30" height="16" as="geometry" />
-        </mxCell>
-        <mxCell id="leg5t" value="판정 · LLM" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend">
-          <mxGeometry x="50" y="124" width="120" height="20" as="geometry" />
-        </mxCell>
-        <mxCell id="leg6" value="" style="endArrow=block;endSize=6;html=1;strokeColor=#1f4e79;strokeWidth=2;" edge="1" parent="legend">
+        <mxCell id="lg0" value="" style="endArrow=block;endSize=6;html=1;strokeColor=#1f4e79;strokeWidth=2;" edge="1" parent="legend">
           <mxGeometry width="50" height="50" relative="1" as="geometry">
-            <mxPoint x="190" y="38" as="sourcePoint" />
-            <mxPoint x="230" y="38" as="targetPoint" />
+            <mxPoint x="14" y="36" as="sourcePoint" />
+            <mxPoint x="64" y="36" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="leg6t" value="Matter 제어" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend">
-          <mxGeometry x="236" y="28" width="100" height="20" as="geometry" />
+        <mxCell id="lg0t" value="켜고 끄는 명령" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="legend">
+          <mxGeometry x="74" y="26" width="230" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="leg7" value="" style="endArrow=block;endSize=6;html=1;strokeColor=#2e7d32;strokeWidth=2;dashed=1;" edge="1" parent="legend">
+        <mxCell id="lg1" value="" style="endArrow=block;endSize=6;html=1;strokeColor=#2e7d32;strokeWidth=2;dashed=1;" edge="1" parent="legend">
           <mxGeometry width="50" height="50" relative="1" as="geometry">
-            <mxPoint x="190" y="62" as="sourcePoint" />
-            <mxPoint x="230" y="62" as="targetPoint" />
+            <mxPoint x="14" y="58" as="sourcePoint" />
+            <mxPoint x="64" y="58" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="leg7t" value="Trace 데이터" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend">
-          <mxGeometry x="236" y="52" width="100" height="20" as="geometry" />
+        <mxCell id="lg1t" value="기록지 전달" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="legend">
+          <mxGeometry x="74" y="48" width="230" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="leg8" value="" style="endArrow=block;endSize=6;html=1;strokeColor=#7b1fa2;strokeWidth=2;dashed=1;" edge="1" parent="legend">
+        <mxCell id="lg2" value="" style="endArrow=block;endSize=6;html=1;strokeColor=#7b1fa2;strokeWidth=2;dashed=1;" edge="1" parent="legend">
           <mxGeometry width="50" height="50" relative="1" as="geometry">
-            <mxPoint x="190" y="86" as="sourcePoint" />
-            <mxPoint x="230" y="86" as="targetPoint" />
+            <mxPoint x="14" y="80" as="sourcePoint" />
+            <mxPoint x="64" y="80" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="leg8t" value="AI 추론 (BLE)" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend">
-          <mxGeometry x="236" y="76" width="100" height="20" as="geometry" />
+        <mxCell id="lg2t" value="AI에게 묻고 답 받기" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="legend">
+          <mxGeometry x="74" y="70" width="230" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="leg9" value="" style="endArrow=block;endSize=6;html=1;strokeColor=#888888;dashed=1;dashPattern=1 4;" edge="1" parent="legend">
+        <mxCell id="lg3" value="" style="endArrow=block;endSize=6;html=1;strokeColor=#888888;dashed=1;dashPattern=1 4;" edge="1" parent="legend">
           <mxGeometry width="50" height="50" relative="1" as="geometry">
-            <mxPoint x="190" y="110" as="sourcePoint" />
-            <mxPoint x="230" y="110" as="targetPoint" />
+            <mxPoint x="14" y="102" as="sourcePoint" />
+            <mxPoint x="64" y="102" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="leg9t" value="대조 · 선택 · fallback" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend">
-          <mxGeometry x="236" y="100" width="120" height="20" as="geometry" />
+        <mxCell id="lg3t" value="시험용 · 예비 · 선택" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="legend">
+          <mxGeometry x="74" y="92" width="230" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="leg10" value="" style="endArrow=block;endSize=6;html=1;strokeColor=#c62828;strokeWidth=2;" edge="1" parent="legend">
+        <mxCell id="lg4" value="" style="endArrow=block;endSize=6;html=1;strokeColor=#c62828;strokeWidth=2;" edge="1" parent="legend">
           <mxGeometry width="50" height="50" relative="1" as="geometry">
-            <mxPoint x="190" y="134" as="sourcePoint" />
-            <mxPoint x="230" y="134" as="targetPoint" />
+            <mxPoint x="14" y="124" as="sourcePoint" />
+            <mxPoint x="64" y="124" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="leg10t" value="Pause 제어" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend">
-          <mxGeometry x="236" y="124" width="100" height="20" as="geometry" />
+        <mxCell id="lg4t" value="자동화 멈춤 신호" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="legend">
+          <mxGeometry x="74" y="114" width="230" height="20" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
