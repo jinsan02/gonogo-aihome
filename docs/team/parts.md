@@ -10,11 +10,13 @@
 
 | 파트 | 기기 | 한 줄 역할 | 담당 | 라벨 |
 |---|---|---|---|---|
-| Part 1 | ESP32-S3 | 실제 Matter 전구. 명령 처리, Source 기록, LOCAL 입력, Trace 전송 | 미정 | `part-1-esp32` |
+| Part 1 | ESP32-S3 | 실제 Matter 전구. 명령 처리, Source 기록, LOCAL 입력, Trace 전송 | @composedly13 | `part-1-esp32` |
 | Part 2 | Raspberry Pi 5 (8GB) | 허브와 판단. Controller A/B, 자동화, Go·No-Go·Hold, Safety Gate, Hold 전용 Small LLM, 대시보드 | @jinsan02 | `part-2-hub` |
-| Part 3 | nRF54LM20B (DK) | Tiny AI. `p_repeat`와 `confidence` 추론 (Neuton CPU, LiteRT Axon NPU) | 미정 | `part-3-edge-ai` |
+| Part 3 | nRF54LM20B (DK) | Tiny AI. `p_repeat`와 `confidence` 추론 (Neuton CPU, LiteRT Axon NPU) | @Ldg48 | `part-3-edge-ai` |
 
-담당자가 정해지면 이 표와 `.github/CODEOWNERS`를 함께 갱신합니다.
+담당자가 바뀌면 이 표와 `.github/CODEOWNERS`를 함께 갱신합니다.
+
+`src/model/`의 Feature Builder와 fallback은 Pi에서 실행되므로 Part 2와 Part 3가 함께 리뷰합니다. `docs/handoff/`는 세 파트 모두 리뷰합니다.
 
 ## 파트별 저장소 범위
 
