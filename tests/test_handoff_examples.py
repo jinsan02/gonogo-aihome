@@ -73,6 +73,34 @@ class InferenceFrameTests(unittest.TestCase):
                 (crc,) = struct.unpack_from("<H", raw, len(raw) - 2)
                 self.assertEqual(crc, crc16_ccitt_false(raw[1:-2]))
 
+    def test_crc_matches_the_named_parameters(self) -> None:
+        self.assertEqual(crc16_ccitt_false(b"123456789"), 0x29B1)
+
+    def test_infer_responses_follow_contract_v1(self) -> None:
+        spec = json.loads((EXAMPLES / "nrf54-frames.json").read_text(encoding="utf-8"))
+        responses = [f for f in spec["frames"] if f["type"] == 0x81]
+        self.assertTrue(responses)
+        for frame in responses:
+            with self.subTest(name=frame["name"]):
+                payload = bytes.fromhex(frame["hex"])[7:-2]
+                status, count = payload[0], payload[1]
+                self.assertEqual(status, 0)
+                self.assertEqual(len(payload), 2 + 8 * count)
+                for offset in range(2, len(payload), 8):
+                    engine, p_q, c_q, reserved, _infer_us = struct.unpack_from(
+                        "<BBBBI", payload, offset
+                    )
+                    self.assertIn(engine, (1, 2))
+                    self.assertEqual(reserved, 0)
+                    self.assertEqual(c_q, abs(2 * p_q - 255))
+
+    def test_error_examples_never_report_crc_failure(self) -> None:
+        spec = json.loads((EXAMPLES / "nrf54-frames.json").read_text(encoding="utf-8"))
+        for frame in (f for f in spec["frames"] if f["type"] == 0xEE):
+            with self.subTest(name=frame["name"]):
+                code = bytes.fromhex(frame["hex"])[7]
+                self.assertNotEqual(code, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
