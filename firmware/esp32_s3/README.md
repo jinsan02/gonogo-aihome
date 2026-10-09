@@ -1,11 +1,12 @@
-# ESP32-S3 전구 노드 (Part 1)
+# ESP32-S3 센서 파트 (Part 1)
 
-Matter-over-Wi-Fi On/Off 전구입니다. 벽 스위치(LOCAL)와 명령 출처 기록(Interaction Trace)은 단계별로 붙입니다.
+전구 노드는 Matter-over-Wi-Fi On/Off 전구입니다. 벽 스위치(LOCAL)와 명령 출처 기록(Interaction Trace)은 단계별로 붙입니다.
 
 | 폴더 | 내용 |
 |---|---|
-| `bulb/` | 전구 노드 펌웨어. esp-matter `examples/light`에서 시작 |
-| `tools/gpio_smoke/` | Matter 없이 배선만 확인하는 GPIO 시험 앱 |
+| `bulb/` | 전구 노드(#1) 펌웨어. esp-matter `examples/light`에서 시작 |
+| `pressure_node/` | 압력 노드(#2) 펌웨어. Matter 없는 ESP-IDF 앱. 지금은 센서 읽기와 직렬 출력까지 |
+| `tools/gpio_smoke/` | Matter 없이 전구 노드 배선만 확인하는 GPIO 시험 앱 |
 
 ## 고정 환경
 
@@ -20,11 +21,12 @@ Windows에서는 WSL2(Ubuntu 24.04) 안에서 빌드합니다. esp-matter는 Win
 
 ## 핀 (공통 계약 A.5)
 
-| 신호 | 핀 | 동작 |
-|---|---|---|
-| 전구 구동 | GPIO4 출력 | HIGH = 켜짐 (`GONOGO_BULB_ACTIVE_HIGH`, 기본 y). 부팅 직후 꺼짐 레벨로 초기화 |
-| 벽 스위치 | GPIO5 입력, 내부 풀업 | 누르면 LOW. 하강 에지 + 50ms 디바운스 |
-| nRF54 UART | GPIO17 TX / GPIO18 RX | 예약. 다른 용도로 쓰지 않음 |
+| 노드 | 신호 | 핀 | 동작 |
+|---|---|---|---|
+| 전구 #1 | 전구 구동 | GPIO4 출력 | HIGH = 켜짐 (`GONOGO_BULB_ACTIVE_HIGH`, 기본 y). 부팅 직후 꺼짐 레벨로 초기화 |
+| 전구 #1 | 벽 스위치 | GPIO5 입력, 내부 풀업 | 누르면 LOW. 하강 에지 + 50ms 디바운스 |
+| 전구 #1 | nRF54 UART | GPIO17 TX / GPIO18 RX | 예약. 다른 용도로 쓰지 않음 |
+| 압력 #2 | FSR406 + 10kΩ 분압 | GPIO1 (ADC1 채널 0) | 감쇠 12dB. 누르면 값이 커짐 (0~4095) |
 
 쓰지 않는 핀: GPIO0·3·45·46(부팅 설정), 19·20(USB), 35~37(Octal PSRAM).
 
@@ -38,6 +40,17 @@ idf.py -B ~/gonogo-build/bulb -p <PORT> flash monitor
 ```
 
 업로드와 로그는 보드의 'COM'(CH343) 표기 USB-C를 씁니다. 직렬 콘솔 입력도 이 단자로만 받습니다.
+
+압력 노드는 esp-matter 없이 ESP-IDF만으로 빌드합니다.
+
+```bash
+. ~/esp/esp-idf/export.sh
+cd firmware/esp32_s3/pressure_node
+idf.py -B ~/gonogo-build/pressure_node build
+idf.py -B ~/gonogo-build/pressure_node -p <PORT> flash monitor
+```
+
+20Hz로 읽고 200ms마다 `pressure/1` 메시지(공통 계약 A.7.6)를 직렬에 `PRESSURE {json}` 한 줄로 냅니다. 누움 판단 문턱값은 넣지 않습니다(Pi가 판단).
 
 ## 데이터 모델과 등록값
 
