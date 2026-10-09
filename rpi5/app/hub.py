@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -82,6 +83,7 @@ class Hub:
         nrf: NrfInferenceClient | None = None,
         hold: HoldService | None = None,
         ingress: TraceIngress | None = None,
+        utc_clock: Callable[[], datetime] | None = None,
     ) -> None:
         self.config = config
         self._recorder = recorder
@@ -101,6 +103,9 @@ class Hub:
         self.ai_enabled = nrf is not None
         self.light_on: bool | None = None
         self.last_local_at_s: float | None = None
+        self._utc = utc_clock or (lambda: datetime.now(timezone.utc))
+        self._store = recorder.decision_store()
+        self._store.start_episode(self.episode_id, None, self._utc())
 
     # -- events -----------------------------------------------------------
     def subscribe(self, listener: Callable[[HubEvent], None]) -> None:
@@ -194,9 +199,29 @@ class Hub:
         if rule.decision is Decision.NO_GO:
             self._supersede_pending(rule_no_go=True)
             if verdict.pause_allowed and self._automation_a is not None:
+                pause_requested_at = self._utc()
                 pause = self._automation_a.pause(self._clock(), verdict.pause_s, decision_id)
                 pause_latency_s = self._clock() - received_s
+                pause_applied_at = self._utc()
         inference = self._infer(history)
+        inference_id = None
+        if inference is not None and inference.p_q is not None and inference.engine:
+            inference_id = self._store.record_inference(
+                record.interaction_id, engine=inference.engine, model_id=inference.model_id,
+                p_q=inference.p_q, c_q=inference.c_q, infer_us=inference.infer_us,
+                rtt_ms=inference.rtt_ms, at=self._utc(),
+            )
+        self._store.record_decision(
+            decision_id, receipt_id=receipt_id, interaction_id=record.interaction_id,
+            episode_id=self.episode_id, inference_id=inference_id,
+            binding_id=review.candidate_binding_id, label=rule.decision.value,
+            reason=rule.reason.value, policy_version=rule.policy_version, at=self._utc(),
+        )
+        if pause is not None:
+            self._store.record_automation_action(
+                decision_id=decision_id, kind="pause_next_generation",
+                requested_at=pause_requested_at, applied_at=pause_applied_at, status="applied",
+            )
         self.decision_counts[rule.decision.value] += 1
         self._emit(
             "decision", decision_id=str(decision_id), receipt_id=str(receipt_id),
@@ -262,6 +287,10 @@ class Hub:
             deadline_mono_s=now + self.config.hold_timeout_s,
             demo_scope=self.config.safety.demo_hold_scope,
         )
+        self._store.record_hold_request(
+            request.request_id, decision_id, request.created_mono_s, request.deadline_mono_s,
+            frozenset(a.value for a in actions),
+        )
         record = self._hold.submit(request)
         self._pending.append(_PendingHold(request, decision_id))
         self._emit(
@@ -289,6 +318,15 @@ class Hub:
         self._pending.remove(pending)
         hold_record = self._hold.record(pending.request.request_id)
         response = hold_record.response
+        self._store.record_hold_resolution(
+            pending.request.request_id, status=resolution.status.value,
+            received_mono_s=response.received_mono_s if response else self._clock(),
+            action_text=response.action if response else None,
+            reason_text=response.reason if response else None,
+            model_id=hold_record.model_id,
+            applied=resolution.status is HoldResolutionStatus.ACCEPTED,
+            runtime_version=hold_record.error,
+        )
         self._emit(
             "hold_resolved", decision_id=str(pending.decision_id),
             request_id=str(pending.request.request_id), status=resolution.status.value,
@@ -312,7 +350,11 @@ class Hub:
         self.poll_holds()
         self._window.reset()
         self._last_local_ms.clear()
+        now_utc = self._utc()
+        self._store.end_episode(self.episode_id, now_utc)
         self.episode_id = uuid4()
+        self._store.start_episode(self.episode_id, scene, now_utc)
+        self._store.record_marker(self.episode_id, "scene_reset", now_utc, "장면 구분(시연 조작)")
         self._hold.new_scene()
         self.scene = scene
         for pending in list(self._pending):
@@ -332,6 +374,13 @@ class Hub:
         if self._automation_a is None:
             return False
         released = self._automation_a.release(self._clock(), note)
+        now_utc = self._utc()
+        self._store.record_automation_action(
+            decision_id=None, kind="release_pause", requested_at=now_utc,
+            applied_at=now_utc if released else None,
+            status="applied" if released else "not_paused",
+        )
+        self._store.record_marker(self.episode_id, "manual_a_release", now_utc, note)
         if released:
             self.poll_holds()
             self._window.reset()

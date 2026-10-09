@@ -65,14 +65,19 @@ def make_handler(loop: HubLoop, bus: EventBus, *, operator_token: str,
         def do_POST(self) -> None:  # noqa: N802
             if self.path != "/api/command":
                 return self._json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "not_found"})
-            token = self.headers.get("X-Operator-Token", "")
-            if not operator_token or not hmac.compare_digest(token, operator_token):
-                return self._json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "operator_token"})
-            length = int(self.headers.get("Content-Length") or 0)
-            if length <= 0 or length > MAX_BODY:
-                return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "body_size"})
             try:
-                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = -1
+            if length <= 0 or length > MAX_BODY:
+                self.close_connection = True
+                return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "body_size"})
+            raw = self.rfile.read(length)  # drain before any reply
+            token = self.headers.get("X-Operator-Token", "")
+            if not operator_token or not hmac.compare_digest(token.encode(), operator_token.encode()):
+                return self._json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "operator_token"})
+            try:
+                body = json.loads(raw.decode("utf-8"))
                 name = str(body["name"])
                 args = body.get("args") or {}
                 if not isinstance(args, dict):

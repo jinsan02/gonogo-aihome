@@ -67,6 +67,13 @@ class SQLiteTraceRecorder:
     def close(self) -> None:
         self._db.close()
 
+    def decision_store(self):
+        """Decision/Hold/marker writer sharing this single connection."""
+
+        from .decision_store import SQLiteDecisionStore
+
+        return SQLiteDecisionStore(self._db)
+
     def _initialize(self, schema_path: Path) -> None:
         tables = {
             row[0] for row in self._db.execute(

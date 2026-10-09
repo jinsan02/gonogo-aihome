@@ -7,6 +7,7 @@ from .contracts import (
     TraceValidity,
     assess_receipt,
 )
+from .decision_store import SQLiteDecisionStore
 from .sqlite_store import SQLiteTraceRecorder, StoredTraceResult
 
 __all__ = (
@@ -15,6 +16,7 @@ __all__ = (
     "TraceTransport",
     "TraceValidity",
     "assess_receipt",
+    "SQLiteDecisionStore",
     "SQLiteTraceRecorder",
     "StoredTraceResult",
 )

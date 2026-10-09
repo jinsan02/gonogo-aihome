@@ -140,6 +140,36 @@ class HubDemoTests(unittest.TestCase):
         self.assertTrue(all(e.data["source_evidence"] == "device_claim_only"
                             for e in run.events("trace")))
 
+    def test_decisions_hold_actions_and_markers_are_persisted(self) -> None:
+        run = self.run_demo(ai=True, llm=True)
+        with contextlib.closing(sqlite3.connect(run.db)) as db:
+            def count(sql: str) -> int:
+                return db.execute(sql).fetchone()[0]
+
+            decisions = len(run.decisions())
+            self.assertEqual(count("SELECT COUNT(*) FROM gate_decisions"), decisions)
+            self.assertEqual(count("SELECT COUNT(*) FROM inference_results"), decisions)
+            self.assertEqual(count("SELECT COUNT(*) FROM episodes"), 4)  # boot + scenes A/B/C
+            self.assertEqual(count("SELECT COUNT(*) FROM episodes WHERE ended_at_utc IS NULL"), 1)
+            self.assertEqual(count("SELECT COUNT(*) FROM hold_requests"), 1)
+            self.assertEqual(count("SELECT COUNT(*) FROM hold_allowed_actions"), 3)
+            self.assertEqual(
+                db.execute("SELECT resolution_status, action_text, applied FROM hold_responses").fetchall(),
+                [("accepted", "wait", 1)],
+            )
+            self.assertEqual(count(
+                "SELECT COUNT(*) FROM automation_actions WHERE action_kind='pause_next_generation'"), 2)
+            self.assertEqual(count(
+                "SELECT COUNT(*) FROM automation_actions WHERE action_kind='release_pause'"), 1)
+            self.assertEqual(
+                sorted(r[0] for r in db.execute("SELECT marker_kind FROM operation_markers")),
+                ["manual_a_release", "scene_reset", "scene_reset", "scene_reset"],
+            )
+            no_go = db.execute(
+                "SELECT COUNT(*) FROM gate_decisions WHERE decision_label='No-Go' "
+                "AND source_binding_id IS NOT NULL").fetchone()[0]
+            self.assertEqual(no_go, 3)
+
     def test_live_mode_refuses_mock_source(self) -> None:
         with self.assertRaises(ValueError):
             HubConfig(run_mode=RunMode.LIVE, source_attribution=SourceAttribution.MOCK)

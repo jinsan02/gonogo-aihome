@@ -21,7 +21,8 @@ MOCK_FABRICS = {
     "alpha": ("3A9F0C21B7D45E10", "000000000000A001", 1),
     "beta": ("7C11D0E4A2B39F05", "000000000000B001", 2),
 }
-_EPOCH = datetime(2026, 10, 15, 5, 0, 0, tzinfo=timezone.utc)
+MOCK_EPOCH = datetime(2026, 10, 15, 5, 0, 0, tzinfo=timezone.utc)
+_EPOCH = MOCK_EPOCH
 
 
 class MockLight:

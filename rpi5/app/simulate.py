@@ -15,6 +15,7 @@ import json
 import sys
 import tempfile
 from dataclasses import asdict
+from datetime import timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,7 +27,7 @@ from agent import HoldService  # noqa: E402
 from model.clients import NrfInferenceClient  # noqa: E402
 from rpi5.app.hub import Hub, HubConfig, HubEvent  # noqa: E402
 from rpi5.mocks.clock import VirtualClock  # noqa: E402
-from rpi5.mocks.demo_room import MOCK_FABRICS, DemoRoom  # noqa: E402
+from rpi5.mocks.demo_room import MOCK_EPOCH, MOCK_FABRICS, DemoRoom  # noqa: E402
 from rpi5.mocks.llm import ScriptedLlmBackend, VirtualTimeSpawn  # noqa: E402
 from rpi5.mocks.nrf_device import MockNrfBehavior, MockNrfTransport  # noqa: E402
 from trace.recorder import SQLiteTraceRecorder  # noqa: E402
@@ -70,7 +71,8 @@ def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
     spawn = VirtualTimeSpawn(clock, llm_delay_s)
     hold = HoldService(backend, clock=clock, spawn=spawn)
     room = DemoRoom(None, clock)
-    hub = Hub(config, recorder, clock=clock, automation_a=room.a, nrf=nrf, hold=hold)
+    hub = Hub(config, recorder, clock=clock, automation_a=room.a, nrf=nrf, hold=hold,
+              utc_clock=lambda: MOCK_EPOCH + timedelta(seconds=clock()))
     room.hub = hub
     room.before_tick.append(spawn.run_due)
     return clock, recorder, hub, room
