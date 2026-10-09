@@ -133,7 +133,7 @@ class NrfClientTests(unittest.TestCase):
         self.assertEqual(result.engine, "nrf_neuton")
         self.assertEqual((result.p_q, result.c_q), (217, 179))
         self.assertAlmostEqual(result.rtt_ms, 12.0, places=3)
-        self.assertEqual(result.model_id, "0000f00d")
+        self.assertEqual(result.model_id, "0x0000F00D")
         self.assertEqual(transport.infer_count, 1)
 
     def test_not_ready_without_handshake_and_no_fabricated_values(self) -> None:

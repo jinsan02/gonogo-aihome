@@ -388,6 +388,13 @@ class Hub:
         self._emit("a_released", released=released, note=note, window_restarted=released)
         return released
 
+    def note(self, kind: str, **data: Any) -> HubEvent:
+        """Adapter status (MQTT, chip-tool, nRF) for the screen and journal."""
+
+        if kind in ("trace", "decision", "a_paused", "hold_requested", "hold_resolved"):
+            raise ValueError("reserved event kind")
+        return self._emit(kind, **data)
+
     def set_ai_enabled(self, enabled: bool) -> bool:
         """Contract 4.7 switch: turn the Tiny AI reference path off (Rule only)."""
 

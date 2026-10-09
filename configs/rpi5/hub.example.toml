@@ -1,36 +1,84 @@
-# H0 documentation-only example. No parser or service consumes this file yet.
-# Keep device identities, Matter credentials, tokens, and real local paths out of Git.
+# Go/No-Go hub configuration example (safe to commit; contains no secrets).
+# Copy to /etc/gonogo/hub.toml (Pi) or configs/local/hub.toml (ignored) and edit.
+# Loaded by rpi5/app/config.py; unknown sections/keys are rejected.
+# All thresholds are UNMEASURED defaults until rehearsal.
 config_version = 1
 
 [runtime]
-matter_enabled = false
-nrf_enabled = false
+mode = "live"                       # "mock" (laptop) | "live" (Pi with real devices)
+state_dir = "/var/lib/gonogo"       # recorder DB lives here
+# Source attribution behind the A/B mapping:
+#   "unverified"  -> No-Go is shown but A is never auto-paused
+#   "p0_verified" -> only after the A->B->A x30 Source Kill Test passed;
+#                    p0_evidence must name the experiment ledger entry.
+source_attribution = "unverified"
+p0_evidence = ""
+registry_version = "demo-v1"
+ai_enabled = false
 llm_enabled = false
 
-[matter]
-controller_a_store = "controller-a"
-controller_b_store = "controller-b"
-# Resolve stores beneath GONOGO_STATE_DIR; never permit path traversal.
-# SDK executable/version, Fabric mapping, and target Endpoint are pending Part 1.
+[rule]
+short_reversal_s = 5.0
+hold_reversal_s = 120.0
 
-[trace]
-transport = "disabled"
-# MQTT topic/schema are pending the Pi-to-ESP contract.
+[safety]
+user_allows_auto_pause = true
+device_class = "light"
+recent_local_s = 120.0
+pause_s = 60.0
+
+[automation]
+delay_s = 1.5
+occupancy_fixed = true              # demo: disclosed on screen, not a sensor
+dark_at_or_below_lux = 30.0
+bright_at_or_above_lux = 60.0
+lying_at_or_above = 0.6             # normalized pillow pressure 0..1
+up_at_or_below = 0.3
+settle_s = 0.5
+sensor_stale_after_s = 10.0
+
+# Controller identities. fabric_context / light_node_id come from commissioning
+# on the Pi; leave fabric_context empty until known (no Source binding is made).
+[controllers.alpha]
+alias = "A"
+controller_node_id = 0xA001
+light_node_id = 1
+endpoint = 1
+storage_dir = "controller-a"        # relative to state_dir
+fabric_context = ""
+
+[controllers.beta]
+alias = "B"
+controller_node_id = 0xB001
+light_node_id = 2
+endpoint = 1
+storage_dir = "controller-b"
+fabric_context = ""
+
+[matter]
+chip_tool = "chip-tool"
+command_timeout_s = 5.0
+
+[mqtt]
+host = "127.0.0.1"                  # Pi subscribes on its own broker
+port = 1883
+mosquitto_sub = "mosquitto_sub"
+trace_topic = "gonogo/v1/+/trace"   # PR #11 proposal
+pressure_topic = "gonogo/v1/+/pressure"   # proposal, Part 1 to confirm
+lux_topic = "gonogo/v1/+/lux"             # proposal; may become Matter Illuminance
+username = ""
+password_file = ""                  # path to a 0600 file; never put the password here
 
 [nrf]
-transport = "disabled"
-# USB application UART identity is pending Part 3 approval.
+device = "/dev/gonogo-nrf"
+baud = 115200
 timeout_ms = 150
 
 [llm]
-backend = "llama.cpp"
 endpoint = "http://127.0.0.1:8080"
-model_path = ""
-# Provisional model: Qwen2.5-1.5B-Instruct-GGUF Q4_K_M; disabled and not downloaded.
+model_id = "qwen2.5-1.5b-instruct-q4_k_m-provisional"
 timeout_ms = 2500
-# This subset can only shrink further per Safety Gate decision.
-candidate_actions = ["ignore", "wait", "notify"]
 
 [dashboard]
-bind = "127.0.0.1"
+bind = "127.0.0.1"                  # use the LAN address only with an operator token set
 port = 8081

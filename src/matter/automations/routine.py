@@ -17,6 +17,9 @@ from enum import StrEnum
 from uuid import UUID, uuid4
 
 
+_EPSILON_S = 1e-6  # clock arithmetic tolerance, far below any real timing
+
+
 class RoutineState(StrEnum):
     IDLE = "idle"
     ARMED = "armed"
@@ -157,7 +160,7 @@ class Routine:
             self._armed_at = now_s
             self._state = RoutineState.ARMED
             return None
-        if now_s - self._armed_at < self.spec.delay_s:
+        if now_s - self._armed_at < self.spec.delay_s - _EPSILON_S:
             return None
 
         # Re-check happened above with the *current* condition, light view,

@@ -2,12 +2,14 @@
 
     python -m rpi5.app.serve --mock                 # laptop rehearsal with the mock room
     python -m rpi5.app.serve --mock --host 0.0.0.0  # reachable from another device on the LAN
+    python -m rpi5.app.serve --config /etc/gonogo/hub.toml   # live (Pi): MQTT + chip-tool
 
 Open ``http://<host>:<port>/`` for the presenter screen and the printed
 ``/operator#t=...`` link for the operator screen. The token stays in the URL
 fragment, which browsers never send to the server.
 
-Live mode (MQTT + chip-tool on the Pi) is wired in a later step.
+Live mode needs GONOGO_OPERATOR_TOKEN in the environment when the dashboard
+binds to a non-loopback address, so the token never lands in the journal.
 """
 
 from __future__ import annotations
@@ -71,17 +73,65 @@ def build_mock_loop(db_path: str, *, ai: bool = True, llm: bool = True, llm_dela
     return loop, bus, recorder, room
 
 
+def live_handlers(hub) -> dict:
+    return {
+        "scene": lambda args: (hub.scene_reset(str(args["scene"])), {"scene": hub.scene})[1],
+        "release_a": lambda _args: {"released": hub.release_a()},
+        "ai": lambda args: {"ai_enabled": hub.set_ai_enabled(bool(args.get("enabled")))},
+    }
+
+
+def run_live(config_path: str, host: str | None, port: int | None) -> int:
+    from rpi5.app.config import load_settings
+    from rpi5.app.live import build_live
+
+    settings = load_settings(config_path)
+    if settings.runtime.mode != "live":
+        raise SystemExit("config runtime.mode must be live for --config (use --mock for rehearsal)")
+    host = host or settings.dashboard.bind
+    port = port or settings.dashboard.port
+    token = os.environ.get("GONOGO_OPERATOR_TOKEN", "")
+    loopback = host in ("127.0.0.1", "localhost", "::1")
+    if not token:
+        if not loopback:
+            raise SystemExit("set GONOGO_OPERATOR_TOKEN before exposing the dashboard on the LAN")
+        token = secrets.token_urlsafe(16)
+    live = build_live(settings)
+    bus = EventBus()
+    loop = HubLoop(live.hub, bus, handlers=live_handlers(live.hub), step=live.step, tick_s=0.05)
+    server = make_server(loop, bus, host=host, port=port, operator_token=token, mock_controls=False)
+    threading.Thread(target=server.serve_forever, name="dashboard", daemon=True).start()
+    print(f"LIVE hub running. Presenter: http://{host}:{port}/")
+    if loopback and not os.environ.get("GONOGO_OPERATOR_TOKEN"):
+        print(f"Operator:  http://{host}:{port}/operator#t={token}")
+    try:
+        loop.run()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        loop.stop()
+        server.shutdown()
+        server.server_close()
+        live.close()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Go/No-Go hub dashboard")
-    parser.add_argument("--mock", action="store_true", help="run the mock room (required for now)")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8081)
+    parser.add_argument("--mock", action="store_true", help="run the mock room")
+    parser.add_argument("--config", help="hub.toml for live mode")
+    parser.add_argument("--host")
+    parser.add_argument("--port", type=int)
     parser.add_argument("--no-ai", action="store_true")
     parser.add_argument("--no-llm", action="store_true")
     parser.add_argument("--llm-delay", type=float, default=0.8)
     args = parser.parse_args(argv)
-    if not args.mock:
-        parser.error("live mode is not wired yet; use --mock")
+    if args.mock == bool(args.config):
+        parser.error("choose exactly one of --mock or --config")
+    if args.config:
+        return run_live(args.config, args.host, args.port)
+    args.host = args.host or "127.0.0.1"
+    args.port = args.port or 8081
 
     token = os.environ.get("GONOGO_OPERATOR_TOKEN") or secrets.token_urlsafe(16)
     scratch = ROOT / "tmp"

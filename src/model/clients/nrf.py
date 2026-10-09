@@ -228,7 +228,7 @@ class NrfInferenceClient:
         if self.info is None:
             return None
         value = self.info.neuton_model_id if engine == Engine.NEUTON else self.info.axon_model_id
-        return f"{value:08x}"
+        return f"0x{value:08X}"
 
     def _fallback_result(self, req_id: int | None, failure: str) -> InferenceResult:
         return fallback_result(self._fallback, self._last_features, req_id, failure)
