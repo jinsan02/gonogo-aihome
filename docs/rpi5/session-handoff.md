@@ -45,14 +45,13 @@
 
 PR #12(내부 스키마)는 Part 3 승인 후 `model_id` 형식(`0x`+대문자 16진수 8자리) CHECK·테스트를 반영해 **병합**했고, 이 브랜치에 main을 병합했습니다.
 
-## 다음 작업 (노트북)
+## 다음 작업
 
-1. **Controller 구독**: chip-tool interactive 모드로 Controller별 OnOff 구독·명령. 현재 자동화의 조명 상태는 임시로 최신 Trace `post_state`를 씁니다. 매번 프로세스를 띄우는 chip-tool은 CASE 세션 수립으로 수 초가 걸릴 수 있어 Pi 실측이 필요합니다.
-2. **조도 경로 확정**: Matter Illuminance 또는 MQTT (Part 1 결정 대기). 압력·조도 MQTT payload `{"value": n}`도 제안 상태입니다.
-3. **배포 파일**: systemd 서비스, udev(`/dev/gonogo-nrf`), Mosquitto 설정(Pi는 127.0.0.1 리스너, ESP는 인증된 LAN 리스너).
-4. **Pi fallback 추정기**: 현재 없음(nRF가 없으면 `unavailable`, 규칙만). 필요하면 학습 결과로 별도 승인 후 추가.
+노트북에서 할 수 있는 작업은 모두 끝났습니다(2026-10-09). 추가한 것: chip-tool interactive 세션(Controller별 OnOff 구독·명령), 배포 파일(systemd·udev·Mosquitto), dry-run 설치 스크립트, 읽기 전용 사전 점검, 이벤트 저널, 측정 보고서(`report.py`), Source Kill Test 도구(`kill_test.py`).
 
-그 뒤 실물: Pi SSH 복구 → Pi 구성 → Part 1과 **A→B→A 30회 Source Kill Test**(오분류 0·누락 0). 그 증거 전에는 `SourceAttribution.P0_VERIFIED`를 설정하지 않습니다. live 모드에서 mock 출처는 설정 단계에서 거부됩니다.
+남은 것은 **Pi 실물 단계**이며 순서는 [Pi 첫 실행 런북](pi-bringup.md)에 있습니다: SSH 복구 → 설치 → Controller A/B 등록 → chip-tool 로그 형식 확인 → 사전 점검 → **Kill Test(A→B→A ×30)** → 실측(V4·V6·V7·V8).
+
+Part 1 답변 대기: [PR #11 댓글](https://github.com/jinsan02/gonogo-aihome/pull/11#issuecomment-6075065666)의 S1~S6(센서 경로·payload·주기·구독·Node ID)과 기존 E1~E15. Pi 설정 예시는 제안값으로 맞춰 두었습니다.
 
 ## 아직 하지 않은 것
 

@@ -1,0 +1,51 @@
+# Pi 첫 실행 순서 (실물 단계 런북)
+
+2026-10-09 · Part 2. 노트북에서 만든 코드·도구를 Pi에 올려 **실측과 실물 검증**을 하는 순서입니다. 아직 한 단계도 실행하지 않았습니다. 각 단계의 결과는 실험 원장에 기록하고, 통과 전에는 다음 단계를 완료로 쓰지 않습니다.
+
+## 0. 시작 전
+
+- Pi SSH 복구(10-06 이후 timeout). OS·Python·메모리·디스크를 확인합니다: `cat /etc/os-release; python3 --version; free -h; df -h /`.
+- 시연 때 SafeWave를 멈출 수 있다는 결정은 있지만 **중지 절차를 먼저 확인**합니다([호스트 결정안](host-runtime.md) 1a).
+- Part 1 답변이 필요한 항목: PR #11 E7(SDK 버전), S1~S6(센서 경로·payload·구독).
+
+## 1. 설치 (변경 전 검토)
+
+1. 패키지 설치(직접 검토 후): `python3`(3.11+), `python3-venv`, `mosquitto`, `mosquitto-clients`, ESP와 같은 connectedhomeip 계열 `chip-tool`.
+2. `sudo sh scripts/rpi5/install.sh` → 출력 검토 → `sudo sh scripts/rpi5/install.sh --apply`.
+3. `/etc/gonogo/runtime.env`에 운영 토큰 생성, `/etc/gonogo/hub.toml` 편집.
+4. MQTT 사용자: `sudo mosquitto_passwd -c /etc/mosquitto/gonogo.passwd gonogo-hub`, 각 ESP `device_id` 사용자 추가. 허브 비밀번호는 `/etc/gonogo/mqtt-hub.pw`(0640 root:gonogo). `sudo systemctl restart mosquitto`.
+
+## 2. Controller A/B 등록 (계약 2.3)
+
+`gonogo` 계정으로 실행해 저장소 권한을 서비스와 맞춥니다. Wi-Fi 비밀번호는 셸 기록에 남지 않게 `read -s`로 받습니다.
+
+```bash
+sudo -u gonogo chip-tool pairing ble-wifi 0x1001 "$SSID" "$PSK" 20202021 3840 --commissioner-name alpha --commissioner-nodeid 0xA001 --storage-directory /var/lib/gonogo/controller-a
+sudo -u gonogo chip-tool pairing open-commissioning-window 0x1001 1 300 1000 3840 --commissioner-name alpha --commissioner-nodeid 0xA001 --storage-directory /var/lib/gonogo/controller-a
+sudo -u gonogo chip-tool pairing code 0x2001 <출력된 manual code> --commissioner-name beta --commissioner-nodeid 0xB001 --storage-directory /var/lib/gonogo/controller-b
+```
+
+각 Controller로 한 번씩 `onoff toggle`을 보내고 `mosquitto_sub -t 'gonogo/v1/+/trace' -C 2 -u gonogo-hub -P ...`로 Trace의 `fabric_context`를 읽어 `hub.toml`의 `controllers.*.fabric_context`에 넣습니다. 이 값은 **등록 후보**이며 Source 증명이 아닙니다.
+
+**확인할 것(로그 형식):** `chip-tool interactive start`에서 `OnOff: TRUE/FALSE` 보고와 `Received Command Response Status ... Status=0x0` 줄이 실제로 나오는지 확인합니다. 다르면 `src/matter/controllers/chip_tool_interactive.py`의 정규식을 실제 출력에 맞춥니다.
+
+## 3. 점검과 Source Kill Test (H4, 첫 Kill Test)
+
+1. `sudo -u gonogo /opt/gonogo/venv/bin/python /opt/gonogo/current/scripts/rpi5/preflight.py --config /etc/gonogo/hub.toml` → 실패 0.
+2. 허브 서비스는 멈춘 상태로 `scripts/rpi5/kill_test.py --config ... --cycles 30` 실행. **오분류 0·누락 0·중복 아닌 추가 0·전송 실패 0**이면 PASS. 보고서는 `/var/lib/gonogo/p0/`에 원본 Trace hex와 함께 남습니다.
+3. PASS 보고서를 실험 원장에 기록한 뒤에만 `runtime.source_attribution = "p0_verified"`, `p0_evidence = "<원장 항목>"`으로 바꿉니다. 그 전에는 No-Go가 표시돼도 A가 자동 정지되지 않습니다.
+
+## 4. 허브 실행과 실측
+
+`sudo systemctl start gonogo-hub` → 노트북 브라우저로 `http://<pi>:8081/`(발표), `/operator#t=<토큰>`(운영). 이벤트는 `/var/lib/gonogo/journal/events-YYYYMMDD.jsonl`에 쌓이고 `scripts/rpi5/report.py`로 요약합니다.
+
+| 항목 | 방법 | 도구 출력 |
+|---|---|---|
+| V2 Source | 3절 Kill Test | `kill_test.py` verdicts |
+| V4 B OFF → No-Go | 장면 B 10회 | `decisions` (표시 지연은 화면 녹화로 따로) |
+| V6 A 정지 < 1.5초, 다음 A ON 없음 | 장면 B 20회 | `V6_pause_latency_s`, `V6_a_on_while_paused = 0` |
+| V7 nRF/대체 구분 | AI 켜고 USB 분리·재연결 | `V7_ai_sources`, `V7_nrf_rtt_ms` |
+| V8 Hold 응답 | 장면 C 20회 (LLM 1.5초 여유 주의) | `V8_hold_elapsed_s`, `V8_hold_status` |
+| 명령 지연 | 전체 | `command_latency_s` (chip-tool interactive 기준) |
+
+nRF는 udev 규칙을 채운 뒤(`configs/local/99-gonogo-nrf.rules`) `ai_enabled = true`, LLM은 실행 파일·모델 승인 후 `gonogo-llm.service`와 `llm_enabled = true`로 켭니다. 실측 결과가 나오기 전에는 문서에 숫자를 채우지 않습니다.

@@ -34,6 +34,7 @@ from trace.recorder import SQLiteTraceRecorder, TraceTransport
 
 from .config import HubSettings
 from .hub import Hub, HubConfig
+from .journal import EventJournal
 from .mqtt_input import MosquittoSubscriber, MqttRouter
 
 SCHEMA = Path(__file__).resolve().parents[2] / "configs" / "rpi5" / "internal-schema-v0.1.sql"
@@ -87,6 +88,7 @@ class LiveHub:
     clock: Callable[[], float]
     _status: queue.Queue
     sessions: dict[str, ChipToolSession]
+    journal: EventJournal | None = None
     light_view: str = "subscription"
     subscribe_max_s: int = 10
     _next_ping: float = 0.0
@@ -154,6 +156,8 @@ class LiveHub:
             sender.stop()
         for session in self.sessions.values():
             session.stop()
+        if self.journal is not None:
+            self.journal.close()
         self.recorder.close()
 
 
@@ -251,6 +255,8 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
         hold_timeout_s=settings.llm.timeout_ms / 1000,
     )
     hub = Hub(config, recorder, clock=clock, automation_a=automation_a, nrf=nrf, hold=hold)
+    journal = EventJournal(state_dir / "journal")
+    hub.subscribe(journal.write)
     hub.note("startup", mode=settings.runtime.mode, bindings=bound,
              ai=bool(nrf and nrf.ready), ai_requested=settings.runtime.ai_enabled,
              llm=backend is not None, light_view=settings.matter.light_view,
@@ -271,5 +277,5 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
     )
     subscriber.start()
     return LiveHub(hub, recorder, automation_a, automation_b, senders, subscriber, router,
-                   nrf, clock, status, sessions, settings.matter.light_view,
+                   nrf, clock, status, sessions, journal, settings.matter.light_view,
                    settings.matter.subscribe_max_interval_s)
