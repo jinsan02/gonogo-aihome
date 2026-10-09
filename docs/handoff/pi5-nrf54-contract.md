@@ -88,8 +88,8 @@ Part 3의 [PR 리뷰](https://github.com/jinsan02/gonogo-aihome/pull/10)에 따�
 | `0x83` | INFO | nRF → Pi | `fw_build u32` · `neuton_model_id u32` · `axon_model_id u32` (학습 산출물 해시의 앞 4바이트) | 12B |
 | `0xEE` | ERROR | nRF → Pi | `code u8` · `detail u8` (문제가 된 요청의 type, 모르면 0) | 2B |
 
-- **`engine`**은 추론을 실행한 엔진입니다: `1` Neuton (CPU), `2` LiteRT (Axon NPU).
-- **`count = 2`(두 엔진 모두 응답)일 때** Pi는 설정한 기본 엔진의 기록을 화면·판정 참고값으로 쓰고, 다른 엔진 기록은 비교(N10, V9)용으로만 저장합니다. 기본 엔진 기본값은 Axon, Axon 모델이 없으면 Neuton입니다. `[제안]` 2026-10-09 어떤 학습 결과물인지는 INFO의 모델 식별자로만 구분합니다 (v0.1의 응답 필드 `model_id`를 이름만 바꿈, 바이트 배치는 같음).
+- **`engine`**은 추론을 실행한 엔진입니다: `1` Neuton (CPU), `2` LiteRT (Axon NPU). 어떤 학습 결과물인지는 INFO의 모델 식별자로만 구분합니다 (v0.1의 응답 필드 `model_id`를 이름만 바꿈, 바이트 배치는 같음).
+- **`count = 2`(두 엔진 모두 응답)일 때** Pi는 설정한 기본 엔진의 기록을 화면·판정 참고값으로 쓰고, 다른 엔진 기록은 비교(N10, V9)용으로만 저장합니다. 기본 엔진 기본값은 Axon, Axon 모델이 없으면 Neuton입니다. `[제안]` 2026-10-09
 - 출력 값의 표현은 6장에 있습니다.
 
 ### 3.3 오류 처리
