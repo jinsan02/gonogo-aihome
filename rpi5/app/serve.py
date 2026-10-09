@@ -76,6 +76,9 @@ def build_mock_loop(db_path: str, *, ai: bool = True, llm: bool = True, llm_dela
                                                 llm_endpoint=llm_endpoint,
                                                 llm_model_id="lfm2.5-1.2b-instruct-q4_k_m")
     bus = EventBus()
+    supervisor = getattr(hub, "llm_supervisor", None)
+    if supervisor is not None:
+        supervisor.start(5.0)  # keep watching the real llama-server
     step_s = room.step_s
     loop = HubLoop(hub, bus, handlers=mock_handlers(hub, room),
                    step=lambda _dt: room.run_for(step_s), tick_s=step_s)

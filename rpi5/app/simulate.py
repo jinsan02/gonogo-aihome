@@ -28,7 +28,7 @@ from model.clients import NrfInferenceClient  # noqa: E402
 from rpi5.app.hub import Hub, HubConfig, HubEvent  # noqa: E402
 from rpi5.mocks.clock import VirtualClock  # noqa: E402
 from rpi5.mocks.demo_room import MOCK_EPOCH, MOCK_FABRICS, DemoRoom  # noqa: E402
-from agent import LlamaServerBackend  # noqa: E402
+from agent import LlamaServerBackend, LlmSupervisor, http_health_probe  # noqa: E402
 from rpi5.mocks.llm import RealTimeBackend, ScriptedLlmBackend, VirtualTimeSpawn, run_now  # noqa: E402
 from rpi5.mocks.nrf_device import MockNrfBehavior, MockNrfTransport  # noqa: E402
 from trace.recorder import SQLiteTraceRecorder  # noqa: E402
@@ -70,10 +70,14 @@ def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
         nrf.handshake()
     backend = None
     spawn = VirtualTimeSpawn(clock, llm_delay_s)
+    supervisor = None
     if llm and llm_endpoint:
         # Real llama-server in the loop: synchronous call, virtual time += wall time.
-        backend = RealTimeBackend(LlamaServerBackend(llm_endpoint, model_id=llm_model_id), clock)
-        hold = HoldService(backend, clock=clock, spawn=run_now)
+        real = LlamaServerBackend(llm_endpoint, model_id=llm_model_id)
+        backend = RealTimeBackend(real, clock)
+        supervisor = LlmSupervisor(real, http_health_probe(llm_endpoint))
+        supervisor.check_once()  # health + one warm-up before the first Hold
+        hold = HoldService(backend, clock=clock, spawn=run_now, supervisor=supervisor)
     else:
         if llm:
             kwargs = {"advance_clock": False}
@@ -85,6 +89,9 @@ def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
               utc_clock=lambda: MOCK_EPOCH + timedelta(seconds=clock()))
     room.hub = hub
     room.before_tick.append(spawn.run_due)
+    if supervisor is not None:
+        hub.status_providers.append(lambda: {"llm": supervisor.status()})
+        hub.llm_supervisor = supervisor
     return clock, recorder, hub, room
 
 
