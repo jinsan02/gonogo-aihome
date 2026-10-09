@@ -1,6 +1,6 @@
 # Claude working agreement for Go/No-Go
 
-Read `AGENTS.md` and `docs/PROJECT_BASELINE.md` v1.1 before making architectural or terminology changes.
+Read `AGENTS.md` and `docs/PROJECT_BASELINE.md` v1.1 before making architectural or terminology changes. For Raspberry Pi 5 work, next read `docs/rpi5/session-handoff.md`, `docs/rpi5/internal-code-work-packages.md`, and `docs/rpi5/source-quality-boundary.md`. Check the live branch and worktree before editing; the handoff is a dated snapshot.
 
 Keep these facts stable:
 
@@ -14,6 +14,8 @@ Keep these facts stable:
 - No-Go processes the current Matter Command normally and may pause only the linked automation's next Command generation.
 - Automatic adjustment is for low-risk devices only.
 - Source Attribution is the first Kill Test; do not start with AI.
+
+Current Pi-side R1/R2/R3 code is an offline, local-only implementation. A configured A/B Source binding is a candidate, not authenticated CASE evidence; `automatic_pause_eligible` remains false until a separate real Source hook and P0 proof. Do not call mock test success a Matter or Pi hardware result. Keep unrelated dirty/untracked files intact and stage only the intended scope.
 
 Do not install packages, download datasets/models, run training, create GitHub remotes, or push unless explicitly asked in a later task.
 

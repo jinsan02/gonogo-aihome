@@ -8,6 +8,11 @@
 /firmware/esp32_s3/             @composedly13
 
 # Part 2 - Hub (Raspberry Pi 5)
+/rpi5/                         @jinsan02
+/deploy/rpi5/                  @jinsan02
+/configs/rpi5/                 @jinsan02
+/scripts/rpi5/                 @jinsan02
+/docs/rpi5/                    @jinsan02
 /src/matter/                    @jinsan02
 /src/trace/                     @jinsan02
 /src/gate/                      @jinsan02

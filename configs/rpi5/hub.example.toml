@@ -1,0 +1,36 @@
+# H0 documentation-only example. No parser or service consumes this file yet.
+# Keep device identities, Matter credentials, tokens, and real local paths out of Git.
+config_version = 1
+
+[runtime]
+matter_enabled = false
+nrf_enabled = false
+llm_enabled = false
+
+[matter]
+controller_a_store = "controller-a"
+controller_b_store = "controller-b"
+# Resolve stores beneath GONOGO_STATE_DIR; never permit path traversal.
+# SDK executable/version, Fabric mapping, and target Endpoint are pending Part 1.
+
+[trace]
+transport = "disabled"
+# MQTT topic/schema are pending the Pi-to-ESP contract.
+
+[nrf]
+transport = "disabled"
+# USB application UART identity is pending Part 3 approval.
+timeout_ms = 150
+
+[llm]
+backend = "llama.cpp"
+endpoint = "http://127.0.0.1:8080"
+model_path = ""
+# Provisional model: Qwen2.5-1.5B-Instruct-GGUF Q4_K_M; disabled and not downloaded.
+timeout_ms = 2500
+# This subset can only shrink further per Safety Gate decision.
+candidate_actions = ["ignore", "wait", "notify"]
+
+[dashboard]
+bind = "127.0.0.1"
+port = 8081

@@ -7,8 +7,10 @@
 - `safety/`: Safety Gate policy.
 - `experiments/`: future evaluation design; no experiment has been run yet.
 - `decisions/`: architectural decisions.
-- `handoff/`: cross-part contracts (Pi 5 ↔ ESP32-S3, Pi 5 ↔ nRF54LM20B) and example messages; v0.1 proposals until the team agrees.
+- `handoff/`: cross-part contracts and example messages. Pi 5 ↔ ESP32-S3 is a v0.1 proposal; Pi 5 ↔ nRF54LM20B is a v1.0 agreement draft awaiting Part 3 approval. See each document for unresolved proposals and hardware checks.
 - `team/`: team-facing material, including the Notion sharing document and the three-part split (`parts.md`).
+- [`team/demo-sync-v1.1.md`](team/demo-sync-v1.1.md): 2026-10-08 demo scenario alignment, Part 2 V1-V10 checks, shared D1-D8 decisions, and unresolved contract differences. This does not upgrade the Matter SDK or override the project baseline.
+- [`rpi5/README.md`](rpi5/README.md): Part 2 folder responsibilities, R1~R3 offline code, internal work breakdown, current [session handoff](rpi5/session-handoff.md), integration contracts, and release preparation. No Pi hardware runtime or deployment yet.
 - `glossary.md`: fixed project vocabulary.
 - `roadmap.md`: P0-P12 delivery order.
 - `demo-roadmap-2026-10-15.html`: interactive schedule through the finalist demonstration.

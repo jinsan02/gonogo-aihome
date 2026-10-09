@@ -124,11 +124,14 @@ LOCAL input ----------------+       |
 - [평가 계획](docs/experiments/evaluation-plan.md)
 - [10월 15일 시연 로드맵](docs/demo-roadmap-2026-10-15.html)
 - [용어집](docs/glossary.md)
+- [RPi5 개발 시작 설명서](docs/rpi5/README.md) — Part 2 폴더, 연동, 다음 코드 작업, 릴리즈 준비
 
 ## 5. 저장소 구조
 
 ```text
 gonogo-aihome/
+├─ rpi5/                 # Part 2 실행 조립·화면·대역·통합 테스트 자리
+├─ deploy/rpi5/          # Pi 서비스·USB 장치·MQTT 배포 설명
 ├─ firmware/
 │  ├─ esp32_s3/          # 초기 Matter-over-Wi-Fi Endpoint
 │  └─ nrf54lm20_dk/      # 후속 Tiny AI inference 타깃
@@ -163,6 +166,7 @@ gonogo-aihome/
 - 실험 원장과 템플릿
 - 표준 라이브러리 테스트
 - pre-commit 훅과 GitHub Actions CI 골격
+- RPi5 폴더별 README와 구현/연동/배포/다음 세션 설명서 (2026-10-09, 실행 코드 없음)
 
 아직 수행하지 않음:
 
