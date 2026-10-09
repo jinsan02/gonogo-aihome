@@ -131,6 +131,10 @@ class LiveAssemblyTests(unittest.TestCase):
         self.assertIn("source_unverified", decisions[-1]["safety_blocked"])
         self.assertEqual(self.kinds("a_paused"), [])
         self.assertFalse(self.live.automation_a.routine.paused)
+        # Live adapter events (startup, input_status, command_*) follow the catalog too.
+        from rpi5.app.events import event_problems
+        self.assertEqual([p for e in self.live.hub.events for p in event_problems(e.kind, e.data)],
+                         [])
 
     def test_one_failing_adapter_stage_does_not_skip_hold_polling(self) -> None:
         polled = []

@@ -192,6 +192,9 @@
         $("action").textContent = d.released ? "A 정지 해제 (운영 조작)" : "해제할 정지 없음";
         $("actionSub").textContent = d.released ? "판정 창 새로 시작" : DEFAULT_ACTION_SUB;
         break;
+      case "a_pause_expired":
+        $("action").textContent = "A 정지 만료 · 다시 동작"; $("actionSub").textContent = DEFAULT_ACTION_SUB;
+        break;
       case "notify":
         // Local screen notice only (No-Go, or an accepted Hold "notify").
         $("notice").textContent = `알림 · ${d.message}`; $("notice").hidden = false;

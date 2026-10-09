@@ -12,6 +12,11 @@
 - Hold request, 허용 답, 응답/timeout/늦은 답·적용 여부, 호출 수.
 - 장면 구분과 A pause 해제의 운영 marker.
 
-PR #10 라벨 보완안에 필요한 관측 시작/종료·연결 단절·누락·재부팅·pause 요청/적용/해제 marker와 원본 seq/mono_ms 참조를 보관할 계획입니다. 미래 15초가 완전하게 관측됐다는 근거 없이 '추가 Command 없음'을 label 0으로 만들지 않습니다. label/null과 제외 사유 계산은 오프라인 `src/train` 작업이며 원본을 고치지 않습니다.
+PR #10 라벨 보완안에 필요한 기록은 다음과 같이 남깁니다(2026-10-09). 라벨 export는 [학습 경계](../../train/README.md)를 봅니다.
+- 원본: seq/mono_ms와 Pi 수신 시각.
+- 개입: pause 적용·해제(`automation_actions`), 장면 구분·수동 해제(`operation_markers`).
+- 관측 범위: 허브 실행 시작(장면 없는 episode)과 정상 종료(episode 종료 시각).
+- 판정 순간의 특징값(`feature_vectors`).
+- 연결 단절과 ESP 오프라인: hub journal에만 남습니다. 미래 15초가 완전하게 관측됐다는 근거 없이 '추가 Command 없음'을 label 0으로 만들지 않습니다. label/null과 제외 사유 계산은 오프라인 `src/train` 작업이며 원본을 고치지 않습니다.
 
 장면 reset은 원본과 누적 호출 수를 삭제하지 않습니다. 보관 경로는 로컬 개발 시 무시된 `tmp/` 등, Pi에서는 권한 제한된 운영 경로로 정합니다. 운영 DB 경로·파일 권한·credential/개인정보 마스킹·보관 기간·용량 경보는 배포 전에 정해야 합니다. 현재의 disk-full 대응은 예외 전파/성공 응답 금지까지이며 자동 정리·재시도 큐는 미구현입니다. 평가용 원본과 Dataset export는 별도 승인/원장으로 관리합니다.

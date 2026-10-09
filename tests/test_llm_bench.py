@@ -47,7 +47,7 @@ def fake_server(answer: str, status: int = 200):
 
 class LlmBenchTests(unittest.TestCase):
     def test_bench_over_http_reports_valid_answers(self) -> None:
-        server, seen = fake_server('{"action": "wait", "reason": "반복을 더 지켜봅니다."}')
+        server, seen = fake_server('{"pattern": "one_change", "action": "wait"}')
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         backend = LlamaServerBackend(f"http://127.0.0.1:{server.server_address[1]}", model_id="fake")
@@ -61,7 +61,7 @@ class LlmBenchTests(unittest.TestCase):
         self.assertEqual(body["messages"][0]["content"], seen[1]["messages"][0]["content"])
 
     def test_disallowed_answer_is_counted_invalid(self) -> None:
-        server, _ = fake_server('{"action": "pause", "reason": "정지"}')
+        server, _ = fake_server('{"pattern": "one_change", "action": "pause"}')
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         backend = LlamaServerBackend(f"http://127.0.0.1:{server.server_address[1]}", model_id="fake")

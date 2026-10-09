@@ -34,11 +34,8 @@ from rpi5.mocks.nrf_device import MockNrfBehavior, MockNrfTransport  # noqa: E40
 from trace.recorder import SQLiteTraceRecorder  # noqa: E402
 
 SCHEMA = ROOT / "configs" / "rpi5" / "internal-schema-v0.1.sql"
-REASONS = {
-    "wait": "반복 여부를 더 지켜봅니다.",
-    "notify": "두 자동화가 충돌할 수 있어 사용자에게 알립니다.",
-    "ignore": "일상적인 조작으로 보입니다.",
-}
+# Scripted answers use the same {"pattern", "action"} schema as the real model.
+SCRIPTED_PATTERN = {"wait": "one_change", "notify": "back_and_forth", "ignore": "one_change"}
 
 
 def fixture_p_q(features: bytes) -> int:
@@ -157,8 +154,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     with tempfile.TemporaryDirectory() as tmp:
-        answer = json.dumps({"action": args.llm_answer, "reason": REASONS[args.llm_answer]},
-                            ensure_ascii=False)
+        answer = json.dumps({"pattern": SCRIPTED_PATTERN[args.llm_answer],
+                             "action": args.llm_answer})
         clock, recorder, hub, room = build(
             str(Path(tmp) / "sim.sqlite3"), ai=not args.no_ai, llm=not args.no_llm,
             llm_answer=answer, llm_delay_s=args.llm_delay, llm_endpoint=args.llm_endpoint,

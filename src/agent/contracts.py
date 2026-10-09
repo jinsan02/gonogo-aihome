@@ -12,8 +12,10 @@ from enum import StrEnum
 from uuid import UUID
 
 from gate.decisions import HoldAction
+from gate.safety import DEMO_HOLD_ACTIONS
 
-DEMO_ACTIONS = frozenset({HoldAction.WAIT, HoldAction.NOTIFY, HoldAction.IGNORE})
+# The Safety Gate owns the demo subset; this name is kept for existing imports.
+DEMO_ACTIONS = DEMO_HOLD_ACTIONS
 
 
 @dataclass(frozen=True)

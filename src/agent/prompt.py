@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import json
 
+from trace.interaction import resolve_direction
+
 from .contracts import HoldRequest, InteractionEvidence
 
 SYSTEM_PROMPT = (
@@ -27,8 +29,10 @@ SYSTEM_PROMPT = (
 )
 
 PATTERNS = ("one_change", "back_and_forth", "undoes_person")
+# Describes the observed pattern only, never the action, so the sentence stays
+# true whichever allowed action the model picks (wait / notify / ignore).
 PATTERN_REASON_KO = {
-    "one_change": "긴 간격 뒤 한 번의 반대 조작이라 반복 여부를 지켜봅니다.",
+    "one_change": "긴 간격 뒤 한 번 반대로 바뀌었습니다.",
     "back_and_forth": "두 자동화가 서로 되돌리는 반복으로 보입니다.",
     "undoes_person": "자동화가 사람의 직접 조작을 되돌렸습니다.",
 }
@@ -49,9 +53,7 @@ def answer_schema(request: HoldRequest) -> dict:
 
 
 def _direction(item: InteractionEvidence) -> str:
-    if item.command_kind in ("ON", "OFF"):
-        return item.command_kind
-    return "ON" if item.post_state else "OFF"
+    return resolve_direction(item.command_kind, item.post_state)
 
 
 def evidence_facts(request: HoldRequest) -> dict[str, object]:
@@ -108,10 +110,10 @@ def build_messages(request: HoldRequest) -> list[dict[str, str]]:
 
 
 def parse_answer(text: str) -> tuple[str, str] | None:
-    """Return (action, reason) from a JSON answer, or None when malformed.
+    """Return (action, reason) from a ``{"pattern", "action"}`` answer, or None.
 
-    Accepts the pattern schema (reason = fixed Korean sentence for the
-    pattern) and the older {"action", "reason"} form.
+    The reason is always the fixed Korean sentence for the pattern; model
+    free text is never shown, so an answer without a known pattern is malformed.
     """
 
     if not isinstance(text, str) or len(text) > 2000:
@@ -129,12 +131,7 @@ def parse_answer(text: str) -> tuple[str, str] | None:
     if not isinstance(action, str):
         return None
     pattern = document.get("pattern")
-    if isinstance(pattern, str):
-        reason = PATTERN_REASON_KO.get(pattern)
-        if reason is None:
-            return None
-        return action.strip().lower(), reason
-    reason = document.get("reason")
-    if not isinstance(reason, str):
+    reason = PATTERN_REASON_KO.get(pattern) if isinstance(pattern, str) else None
+    if reason is None:
         return None
-    return action.strip().lower(), " ".join(reason.split())
+    return action.strip().lower(), reason

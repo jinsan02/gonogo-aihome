@@ -20,7 +20,7 @@ class ScriptedLlmBackend:
     def __init__(
         self,
         clock: VirtualClock,
-        answer: str | Callable[[HoldRequest], str] = '{"action": "wait", "reason": "반복 여부를 더 지켜봅니다."}',
+        answer: str | Callable[[HoldRequest], str] = '{"pattern": "one_change", "action": "wait"}',
         *,
         delay_s: float = 0.8,
         fail: bool = False,

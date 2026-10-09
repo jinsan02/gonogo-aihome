@@ -17,6 +17,20 @@ from trace.ingest import ValidatedEspTrace
 Scope = tuple[str, str, str]
 
 
+def resolve_direction(command_kind: str, post_state: bool) -> str:
+    """Resulting direction (contract F4): ON/OFF as sent, TOGGLE by ``post_state``.
+
+    The single definition used by the Rule Gate, Feature Builder, Hold
+    prompt, and training labels.
+    """
+
+    if command_kind in ("ON", "OFF"):
+        return command_kind
+    if command_kind != "TOGGLE":
+        raise ValueError(f"unknown command_kind: {command_kind}")
+    return "ON" if post_state else "OFF"
+
+
 @dataclass(frozen=True)
 class InteractionRecord:
     interaction_id: UUID
@@ -68,11 +82,7 @@ class InteractionRecord:
     def direction(self) -> str:
         """Resulting direction; TOGGLE is resolved by ``post_state`` (contract F4)."""
 
-        if self.command_kind == "ON":
-            return "ON"
-        if self.command_kind == "OFF":
-            return "OFF"
-        return "ON" if self.post_state else "OFF"
+        return resolve_direction(self.command_kind, self.post_state)
 
     @property
     def state_changed(self) -> bool:

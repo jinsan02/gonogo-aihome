@@ -12,4 +12,4 @@ PR #10 리뷰에서 Windows COM3/VCOM 1의 ASCII 진단 UART 성공만 보고됐
 - CRC 오류 무응답, ERROR 처리, 연결 중단/재연결.
 - `ai_source`, `engine`, 모델 식별자, infer_us/rtt_ms를 Gate/Recorder에 전달.
 
-규격은 [계약 3~4장](../../../docs/handoff/pi5-nrf54-contract.md)과 기존 프레임 예시를 재사용합니다. 시리얼 라이브러리는 미선정/미설치입니다. 유효한 fallback 모델이 없으면 fallback 결과를 꾸며내지 않고 검증된 Rule-only 경로/오프라인 상태로 처리합니다. 모델 선택·fallback 정책은 설정과 Gate 경계에서 명시합니다.
+규격은 [계약 3~4장](../../../docs/handoff/pi5-nrf54-contract.md)과 기존 프레임 예시를 재사용합니다. 시리얼은 외부 라이브러리 없이 표준 `termios`로 엽니다(`serial_posix.py`, Linux pty로 시험). 유효한 fallback 모델이 없으면 fallback 결과를 꾸며내지 않고 검증된 Rule-only 경로/오프라인 상태로 처리합니다. 모델 선택·fallback 정책은 설정과 Gate 경계에서 명시합니다.

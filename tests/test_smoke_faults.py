@@ -98,11 +98,11 @@ class FuzzTests(unittest.TestCase):
 
     def test_random_llm_answers_resolve_to_wait_or_allowed(self) -> None:
         clock = VirtualClock(10.0)
-        answers = ['{"action": "pause", "reason": "x"}', "", "null", "[]",
-                   '{"action": "wait", "reason": "' + "가" * 500 + '"}',
-                   '{"action": "notify", "reason": "line\\nbreak"}',
-                   '{"action": "notify", "reason": "ok"}'] + [random_bytes(40).decode("latin-1")
-                                                              for _ in range(30)]
+        answers = ['{"pattern": "one_change", "action": "pause"}', "", "null", "[]",
+                   '{"pattern": "' + "가" * 500 + '", "action": "wait"}',
+                   '{"action": "notify", "reason": "free text"}',
+                   '{"pattern": "back_and_forth", "action": "notify"}'] + [
+                       random_bytes(40).decode("latin-1") for _ in range(30)]
         for answer in answers:
             service = HoldService(ScriptedLlmBackend(clock, answer, delay_s=0.1), clock=clock,
                                   spawn=run_now)
@@ -115,8 +115,8 @@ class FuzzTests(unittest.TestCase):
             self.assertIn(result.action, DEMO_HOLD_ACTIONS)
             self.assertNotEqual(result.action, HoldAction.PAUSE)
             if result.status is HoldResolutionStatus.ACCEPTED:
-                # Only well-formed allowed answers; a newline in the reason is normalized.
-                self.assertIn('"action": "notify"', answer)
+                # Only a known pattern with an allowed action is ever applied.
+                self.assertIn('"pattern": "back_and_forth"', answer)
 
     def test_nrf_noise_on_the_line_never_crashes_the_client(self) -> None:
         clock = VirtualClock(0.0)
@@ -155,7 +155,7 @@ class FaultInjectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=SCRATCH) as tmp:
             clock, recorder, hub, room = simulate.build(str(Path(tmp) / "b.sqlite3"), ai=False, llm=False)
             for i in range(6000):
-                hub.note("tick", i=i)
+                hub.note("input_status", source="test", state="tick", detail=str(i))
             recorder.close()
         self.assertEqual(len(hub.events), 5000)
         self.assertEqual(hub.events[-1].seq, 6000)

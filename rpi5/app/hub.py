@@ -39,6 +39,7 @@ from trace.interaction import InteractionRecord, InteractionWindow, Scope
 from trace.recorder import SQLiteTraceRecorder, TraceTransport
 from trace.source_review import CandidateBinding, review_source
 
+from .events import EVENT_FIELDS, HUB_ONLY_KINDS
 from .trace_ingress import TraceIngress
 
 
@@ -110,6 +111,7 @@ class Hub:
         self.scene: str | None = None
         self.decision_counts = {d.value: 0 for d in Decision}
         self.ai_enabled = nrf is not None
+        self._ai_operator_off = False
         self.light_on: bool | None = None
         self.last_local_at_s: float | None = None
         self._store = recorder.decision_store()
@@ -382,6 +384,12 @@ class Hub:
     # -- operator actions --------------------------------------------------
     def tick(self) -> None:
         self.poll_holds()
+        if self._automation_a is not None:
+            # Drain every tick: the Routine's audit list stays bounded, and a pause that
+            # ran out reaches the screen and the journal (pause/release are emitted already).
+            for event in self._automation_a.routine.drain_events():
+                if event.kind == "pause_expired":
+                    self._emit("a_pause_expired", expired_at_mono_s=event.at_mono_s)
 
     def scene_reset(self, scene: str) -> None:
         """Clear the judging window and episode only (D4). A pause is kept."""
@@ -440,14 +448,14 @@ class Hub:
         """Late nRF attach (device plugged in after start). Respects the operator switch."""
 
         self._nrf = client
-        if not getattr(self, "_ai_operator_off", False):
+        if not self._ai_operator_off:
             self.ai_enabled = True
 
     def note(self, kind: str, **data: Any) -> HubEvent:
         """Adapter status (MQTT, chip-tool, nRF) for the screen and journal."""
 
-        if kind in ("trace", "decision", "a_paused", "hold_requested", "hold_resolved"):
-            raise ValueError("reserved event kind")
+        if kind in HUB_ONLY_KINDS or kind not in EVENT_FIELDS:
+            raise ValueError(f"adapter cannot emit event kind {kind!r}")
         return self._emit(kind, **data)
 
     def set_ai_enabled(self, enabled: bool) -> bool:

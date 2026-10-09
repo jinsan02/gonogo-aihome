@@ -29,6 +29,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from trace.interaction import resolve_direction
+
 from .labels import HORIZON_MS, Break, LabelRecord, label_sample
 
 FEATURE_SPEC = 1
@@ -50,12 +52,6 @@ def _seconds(stamp: str) -> float:
     if at.tzinfo is None:
         raise ValueError(f"timestamp without timezone: {stamp}")
     return at.timestamp()
-
-
-def _direction(command: str, post_state: int) -> str:
-    if command in ("ON", "OFF"):
-        return command
-    return "ON" if post_state else "OFF"
 
 
 @dataclass
@@ -122,7 +118,8 @@ def _collect(db: sqlite3.Connection, *, journal_events, pause_s, horizon_ms) -> 
     for (iid, device, boot, seq, stamp, mono, cls, token, command, target, pre, post, res,
          received) in rows:
         records[iid] = LabelRecord(iid, device, boot, target, seq, mono, _seconds(received), cls,
-                                   token, _direction(command, post), pre != post, res == "SUCCESS")
+                                   token, resolve_direction(command, bool(post)), pre != post,
+                                   res == "SUCCESS")
         stamps[iid] = stamp
     by_device: dict[tuple[str, str], list[LabelRecord]] = {}
     for record in records.values():

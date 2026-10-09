@@ -52,10 +52,12 @@ class PromptTests(unittest.TestCase):
         self.assertLess(len(messages[0]["content"]) + len(text), 700)  # ~170 tokens
 
     def test_parse_answer_tolerates_wrapping_but_not_garbage(self) -> None:
-        self.assertEqual(parse_answer('```json\n{"action":"Wait","reason":"지켜봄"}\n```'), ("wait", "지켜봄"))
+        self.assertEqual(parse_answer('```json\n{"pattern":"one_change","action":"Wait"}\n```')[0], "wait")
+        # The old {"action", "reason"} form would put model free text on screen: rejected.
+        self.assertIsNone(parse_answer('{"action": "wait", "reason": "model free text"}'))
         action, reason = parse_answer('{"pattern": "one_change", "action": "wait"}')
         self.assertEqual(action, "wait")
-        self.assertIn("지켜봅니다", reason)  # fixed Korean text, never model free text
+        self.assertIn("긴 간격", reason)  # fixed Korean text, never model free text
         self.assertIsNone(parse_answer('{"pattern": "made_up", "action": "wait"}'))
         self.assertIsNone(parse_answer("pause the light"))
         self.assertIsNone(parse_answer('{"action": 3, "reason": "x"}'))
@@ -119,7 +121,7 @@ class HoldServiceTests(unittest.TestCase):
         self.assertEqual((service.calls_total, service.calls_scene), (1, 0))
 
     def test_disallowed_or_malformed_answers_become_wait(self) -> None:
-        for answer in ('{"action": "pause", "reason": "멈춤"}', "I think wait", '{"action":"wait","reason":""}'):
+        for answer in ('{"pattern": "one_change", "action": "pause"}', "I think wait", '{"pattern": "", "action": "wait"}'):
             with self.subTest(answer=answer):
                 clock = VirtualClock(40.0)
                 service = HoldService(ScriptedLlmBackend(clock, answer), clock=clock, spawn=run_now)

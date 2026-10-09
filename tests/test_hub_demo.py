@@ -105,7 +105,7 @@ class HubDemoTests(unittest.TestCase):
 
     def test_accepted_notify_is_a_local_screen_notice(self) -> None:
         run = self.run_demo(ai=False, llm=True,
-                            llm_answer='{"action": "notify", "reason": "확인이 필요합니다."}')
+                            llm_answer='{"pattern": "back_and_forth", "action": "notify"}')
         resolved = run.events("hold_resolved")[0]
         self.assertEqual((resolved.data["status"], resolved.data["action"]), ("accepted", "notify"))
         origins = [e.data["origin"] for e in run.events("notify")]
@@ -214,6 +214,13 @@ class HubDemoTests(unittest.TestCase):
             self.assertTrue(all(spec == 1 and n == 68 and h >= 1 for spec, n, h in rows))
             # Receipts use the hub clock, so they order correctly against markers.
             self.assertEqual(markers_before_receipts, 0)
+
+    def test_pause_expiry_is_journaled_and_routine_audit_stays_bounded(self) -> None:
+        run = self.run_demo(ai=False, llm=False)
+        self.assertEqual(run.events("a_pause_expired"), [])
+        run.room.run_for(61.0)
+        self.assertEqual(len(run.events("a_pause_expired")), 1)
+        self.assertEqual(run.room.a.routine.drain_events(), [])  # hub drains every tick
 
     def test_live_mode_refuses_mock_source(self) -> None:
         with self.assertRaises(ValueError):

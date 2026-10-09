@@ -1,9 +1,9 @@
 """Small LLM backends for Hold. No model is downloaded or started here.
 
 ``LlamaServerBackend`` talks to an already-running local llama.cpp server
-(OpenAI-compatible ``/v1/chat/completions``) with stdlib ``urllib``. It is
-untested against a real server; the request shape follows llama.cpp's
-documented JSON-schema constrained output. Endpoint must be loopback.
+(OpenAI-compatible ``/v1/chat/completions``) with stdlib ``urllib`` and
+llama.cpp's JSON-schema constrained output. Tested on a laptop against
+llama.cpp b11172 with LFM2.5-1.2B (not yet on the Pi). Endpoint must be loopback.
 """
 
 from __future__ import annotations

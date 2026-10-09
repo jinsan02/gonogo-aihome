@@ -219,10 +219,6 @@ class Routine:
     def paused(self) -> bool:
         return self._pause is not None
 
-    @property
-    def pause_record(self) -> PauseRecord | None:
-        return self._pause
-
     def drain_events(self) -> list[RoutineEvent]:
         events, self._events = self._events, []
         return events
