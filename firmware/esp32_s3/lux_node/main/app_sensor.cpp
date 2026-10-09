@@ -47,6 +47,15 @@ static uint16_t s_endpoint_id;
 /* Wiring check: which addresses answer on the bus. 0x5c instead of 0x23 means ADDR reads high. */
 static void i2c_scan()
 {
+    /* Both lines idle high on a healthy bus. A line held low makes every probe time out. */
+    int sda = gpio_get_level(LUX_SDA_GPIO);
+    int scl = gpio_get_level(LUX_SCL_GPIO);
+    if (!sda || !scl) {
+        ESP_LOGW(TAG, "I2C bus is held low (SDA GPIO%d=%d, SCL GPIO%d=%d): sensor without power or a wire on the wrong pin",
+                 LUX_SDA_GPIO, sda, LUX_SCL_GPIO, scl);
+        return;
+    }
+
     char found[80] = "";
     size_t used = 0;
     for (uint16_t address = 0x08; address <= 0x77 && used + 6 < sizeof(found); address++) {
