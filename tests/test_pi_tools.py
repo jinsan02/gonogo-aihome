@@ -55,6 +55,16 @@ class JournalAndReportTests(unittest.TestCase):
         self.assertEqual(summary["V8_hold_status"], {"accepted": 1})
         self.assertIn("MOCK journal", out.getvalue())
 
+    def test_not_called_hold_is_not_counted_as_an_llm_call_or_timeout(self) -> None:
+        events = [
+            {"kind": "hold_requested", "scene": "C", "data": {"llm_called": False}},
+            {"kind": "hold_resolved", "scene": "C",
+             "data": {"status": "timeout", "llm_called": False, "error": "llm_down"}},
+        ]
+        summary = report.summarize(events)
+        self.assertEqual(summary["llm_calls"], {})
+        self.assertEqual(summary["V8_hold_status"], {"not_called:llm_down": 1})
+
     def test_torn_last_line_is_ignored(self) -> None:
         scratch = ROOT / "tmp"
         scratch.mkdir(exist_ok=True)

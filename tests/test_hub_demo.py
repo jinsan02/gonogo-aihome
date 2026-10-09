@@ -96,6 +96,37 @@ class HubDemoTests(unittest.TestCase):
         self.assertEqual((resolved.data["action"], resolved.data["error"]), ("wait", "llm_disabled"))
         self.assertEqual(run.hub.snapshot()["llm_calls_total"], 0)
 
+    def test_disabled_llm_is_reported_as_not_called(self) -> None:
+        run = self.run_demo(ai=False, llm=False)
+        self.assertEqual([e.data["llm_called"] for e in run.events("hold_requested")], [False])
+        self.assertEqual([e.data["llm_called"] for e in run.events("hold_resolved")], [False])
+        called = self.run_demo(ai=False, llm=True)
+        self.assertEqual([e.data["llm_called"] for e in called.events("hold_requested")], [True])
+
+    def test_accepted_notify_is_a_local_screen_notice(self) -> None:
+        run = self.run_demo(ai=False, llm=True,
+                            llm_answer='{"action": "notify", "reason": "확인이 필요합니다."}')
+        resolved = run.events("hold_resolved")[0]
+        self.assertEqual((resolved.data["status"], resolved.data["action"]), ("accepted", "notify"))
+        origins = [e.data["origin"] for e in run.events("notify")]
+        self.assertEqual(origins.count("hold"), 1)
+        hold_notice = next(e for e in run.events("notify") if e.data["origin"] == "hold")
+        self.assertEqual(hold_notice.data["decision_id"], resolved.data["decision_id"])
+
+    def test_tiny_ai_fault_never_stops_judging(self) -> None:
+        run = DemoRun(ai=True, llm=True)
+        self.addCleanup(run.close)
+
+        def broken(_features):
+            raise RuntimeError("driver fault")
+
+        run.hub._nrf.infer = broken
+        simulate.run_demo(run.room)
+        self.assertEqual(run.decisions("C"), ["Go", "Go", "Hold", "No-Go", "No-Go"])
+        views = [e.data["ai"] for e in run.events("decision")]
+        self.assertTrue(all(v["ai_source"] == "unavailable" and v["p_repeat"] is None for v in views))
+        self.assertEqual(views[0]["failure"], "internal:RuntimeError")
+
     def test_ai_reference_never_changes_the_decision(self) -> None:
         with_ai = self.run_demo(ai=True, llm=True)
         rule_only = self.run_demo(ai=False, llm=True)

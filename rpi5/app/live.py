@@ -192,14 +192,9 @@ class LiveHub:
                 self.input_errors += 1
                 self.hub.note("input_error", topic=message.topic, error=exc.__class__.__name__,
                               detail=str(exc)[:160])
-        self._check_sessions(now)
+        self._guard("chip-tool", self._check_sessions, now)
         for automation in (self.automation_a, self.automation_b):
-            automation.observe_light(self._light_for(automation.routine.controller_alias))
-            intent = automation.step(now)
-            if intent is not None:
-                self.hub.note("command_intent", routine=intent.routine_key,
-                              controller=intent.controller_alias, command=intent.command)
-                self.senders[intent.controller_alias].submit(intent)
+            self._guard(f"routine:{automation.routine.spec.key}", self._step_automation, automation, now)
         for sender in self.senders.values():
             while True:
                 try:
@@ -211,8 +206,26 @@ class LiveHub:
                               latency_s=round(outcome.latency_s, 3), error=outcome.error)
         if now >= self._next_ping:
             self._next_ping = now + 5.0
-            self._maintain_nrf()
-        self.hub.tick()
+            self._guard("nrf", self._maintain_nrf)
+        self.hub.tick()  # Hold polling always runs, whatever failed above
+
+    def _step_automation(self, automation, now: float) -> None:
+        automation.observe_light(self._light_for(automation.routine.controller_alias))
+        intent = automation.step(now)
+        if intent is not None:
+            self.hub.note("command_intent", routine=intent.routine_key,
+                          controller=intent.controller_alias, command=intent.command)
+            self.senders[intent.controller_alias].submit(intent)
+
+    def _guard(self, where: str, fn: Callable[..., None], *args: Any) -> None:
+        """Isolate one adapter stage: report its fault, keep the rest of the tick."""
+
+        try:
+            fn(*args)
+        except Exception as exc:  # noqa: BLE001 - one adapter must not stall the others
+            self.input_errors += 1
+            self.hub.note("input_error", topic=where, error=exc.__class__.__name__,
+                          detail=str(exc)[:160])
 
     def close(self) -> None:
         self.subscriber.stop()

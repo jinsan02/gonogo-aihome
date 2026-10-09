@@ -96,6 +96,30 @@ class SupervisorTests(unittest.TestCase):
         sup.record(True)
         self.assertEqual(sup.state, LlmState.READY)
 
+    def test_restarted_server_starts_with_a_clean_failure_count(self) -> None:
+        clock = VirtualClock()
+        health = {"value": "ok"}
+        sup = LlmSupervisor(FakeBackend(), lambda: health["value"], clock=clock)
+        sup.check_once()
+        for _ in range(3):
+            sup.record(False, "TimeoutError")
+        health["value"] = "down"
+        sup.check_once()
+        health["value"] = "ok"  # restarted and warmed up again
+        self.assertEqual(sup.check_once(), LlmState.READY)
+        sup.record(False, "TimeoutError")  # one failure must not re-trip at once
+        self.assertEqual(sup.allow_call(), (True, None))
+
+    def test_not_called_holds_are_marked(self) -> None:
+        clock = VirtualClock(10)
+        backend = FakeBackend()
+        sup = LlmSupervisor(backend, lambda: "down", clock=clock)
+        sup.check_once()
+        service = HoldService(backend, clock=clock, spawn=run_now, supervisor=sup)
+        self.assertFalse(service.submit(request(clock)).called)
+        ready = HoldService(backend, clock=clock, spawn=run_now)
+        self.assertTrue(ready.submit(request(clock)).called)
+
 
 class HoldFallbackTests(unittest.TestCase):
     def test_down_model_is_not_called_and_hold_resolves_to_wait(self) -> None:

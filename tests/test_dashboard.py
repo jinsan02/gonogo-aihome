@@ -115,6 +115,35 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.loop.errors, 1)
         del self.loop._handlers["boom"]
 
+    def test_state_is_the_loop_snapshot_and_counts_hub_errors(self) -> None:
+        def boom(_args):
+            raise RuntimeError("simulated fault")
+
+        self.loop._handlers["boom"] = boom
+        self.post({"name": "boom"})
+        del self.loop._handlers["boom"]
+        self.post({"name": "scene", "args": {"scene": "C"}})
+        state = json.loads(self.get("/api/state")[2])
+        self.assertEqual((state["scene"], state["hub_errors"]), ("C", 1))
+
+    def test_a_started_slow_command_is_never_reported_as_not_applied(self) -> None:
+        import time
+
+        applied = threading.Event()
+
+        def slow(_args):
+            time.sleep(0.7)
+            applied.set()
+            return {}
+
+        self.loop._handlers["slow"] = slow
+        from rpi5.app.runtime import OperatorCommand
+
+        result = self.loop.submit(OperatorCommand("slow"), timeout_s=0.5)
+        del self.loop._handlers["slow"]
+        self.assertTrue(applied.is_set())
+        self.assertTrue(result["ok"])
+
     def test_no_route_can_pause_b_or_send_matter(self) -> None:
         handlers = set(self.loop._handlers)
         self.assertEqual(handlers, {"scene", "release_a", "ai", "mock_local",

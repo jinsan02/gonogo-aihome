@@ -45,6 +45,7 @@ class HoldRecord:
     error: str | None = None
     resolution: HoldResolution | None = None
     late_response: HoldResponse | None = None
+    called: bool = False  # True only when the model was actually asked
     done: threading.Event = field(default_factory=threading.Event)
 
 
@@ -105,6 +106,7 @@ class HoldService:
             return record
         self.calls_total += 1
         self.calls_scene += 1
+        record.called = True
         backend = self._backend
 
         def job() -> None:

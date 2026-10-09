@@ -20,6 +20,7 @@
   .mock { background: var(--mock); color: #111; border: none; font-weight: 700; }
   .conn { margin-left: auto; font-size: 13px; color: var(--dim); }
   .devices { padding: 6px 24px; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--line); }
+  .notice { padding: 8px 24px; font-size: 15px; font-weight: 700; color: var(--hold); background: #2a2213; border-bottom: 1px solid var(--line); }
   main { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; padding: 18px 24px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-height: 120px; }
   .card h2 { margin: 0 0 8px; font-size: 14px; color: var(--dim); font-weight: 600; }
@@ -63,6 +64,7 @@
   <span class="conn" id="conn">연결 중…</span>
 </header>
 <div class="devices" id="devices">장치 상태 확인 중…</div>
+<div class="notice" id="notice" role="status" hidden></div>
 <main>
   <section class="card"><h2>조명</h2><div class="big" id="light">—</div><div class="sub" id="lightSub">&nbsp;</div></section>
   <section class="card"><h2>최근 직접 조작 (LOCAL)</h2><div class="big" id="local">없음</div><div class="sub">물리 버튼 입력</div></section>
@@ -129,6 +131,8 @@
   const ACTIONS = { wait: "대기", notify: "알림", ignore: "무시", pause: "정지" };
   const AI_SRC = { nrf: "nRF54 결과", fallback: "Pi 예비 판단", unavailable: "AI 응답 없음 · 규칙만", off: "AI 꺼짐 · 규칙만" };
 
+  const DEFAULT_ACTION_SUB = "현재 Matter 명령은 차단하지 않습니다";
+  let errTimer = null;
   let state = {}; let sceneStart = 0; const traces = new Map(); let lastTraceSeq = null;
   const rel = (t) => `+${(t - sceneStart).toFixed(1)}s`;
   const who = (d) => d.candidate || d.source_class;
@@ -152,41 +156,59 @@
       case "scene_reset":
         sceneStart = ev.at_mono_s; $("rows").innerHTML = ""; traces.clear();
         $("decision").textContent = "—"; $("decision").className = "big"; $("reason").innerHTML = "&nbsp;";
-        $("llm").textContent = "호출 없음"; $("action").textContent = d.a_paused ? "A 정지 유지 중" : "개입 없음";
+        $("risk").textContent = "—"; $("aiSub").innerHTML = "&nbsp;"; $("lightSub").innerHTML = "&nbsp;";
+        $("llm").textContent = "호출 없음"; $("llmSub").innerHTML = "&nbsp;"; $("notice").hidden = true;
+        $("action").textContent = d.a_paused ? "A 정지 유지 중" : "개입 없음"; $("actionSub").textContent = DEFAULT_ACTION_SUB;
         break;
-      case "trace": addRow(ev); break;
+      case "trace": addRow(ev); $("lightSub").innerHTML = "&nbsp;"; break;
       case "trace_not_judged": $("lightSub").textContent = `기록만: ${d.rejection || d.sequence_status}`; break;
       case "decision": {
         const tr = traces.get(d.receipt_id);
         if (tr) {
           tr.children[5].innerHTML = `<span class="${d.decision}">${d.decision}</span>`;
-          tr.children[6].textContent = REASONS[d.reason] + (d.gap_s != null ? ` (${d.gap_s.toFixed(1)}s)` : "");
+          tr.children[6].textContent = (REASONS[d.reason] || d.reason) + (d.gap_s != null ? ` (${d.gap_s.toFixed(1)}s)` : "");
           tr.children[7].textContent = aiText(d.ai);
         }
         $("decision").textContent = d.decision; $("decision").className = `big ${d.decision}`;
-        $("reason").textContent = REASONS[d.reason] + (d.gap_s != null ? ` · 간격 ${d.gap_s.toFixed(1)}초` : "");
+        $("reason").textContent = (REASONS[d.reason] || d.reason) + (d.gap_s != null ? ` · 간격 ${d.gap_s.toFixed(1)}초` : "");
         $("risk").textContent = d.ai && d.ai.p_repeat != null ? `${d.ai.p_repeat.toFixed(2)} · ${d.ai.confidence.toFixed(2)}` : "—";
-        $("aiSub").textContent = AI_SRC[d.ai ? d.ai.ai_source : "off"] + (d.ai && d.ai.rtt_ms != null ? ` · 왕복 ${d.ai.rtt_ms}ms` : "");
-        if (d.decision === "Go") { $("action").textContent = state.a_paused_until ? "A 정지 유지 중" : "개입 없음"; }
+        $("aiSub").textContent = (AI_SRC[d.ai ? d.ai.ai_source : "off"] || "—") + (d.ai && d.ai.rtt_ms != null ? ` · 왕복 ${d.ai.rtt_ms}ms` : "");
+        if (d.decision === "Go") {
+          $("action").textContent = state.a_paused_until > state.now_mono_s ? "A 정지 유지 중" : "개입 없음";
+          $("actionSub").textContent = DEFAULT_ACTION_SUB;
+        }
         if (d.decision === "No-Go" && d.safety_blocked.length) {
           const why = d.safety_blocked.map((r) => SAFETY[r] || r).join(", ");
-          $("actionSub").textContent = d.safety_blocked.includes("already_paused") ? "A는 이미 정지 중 · 추가 조치 없음" : `A를 정지하지 않음: ${why}`;
+          const already = d.safety_blocked.includes("already_paused");
+          $("action").textContent = already ? "A 정지 유지 중" : "알림만 · A 정지 안 함";
+          $("actionSub").textContent = already ? "A는 이미 정지 중 · 추가 조치 없음" : `A를 정지하지 않음: ${why}`;
         }
         break;
       }
       case "a_paused":
         $("action").textContent = "A 다음 명령 정지"; $("actionSub").textContent = `판정 후 ${(d.latency_s * 1000).toFixed(0)}ms에 적용 · 현재 명령은 정상 처리`;
         break;
-      case "a_released": $("action").textContent = "A 정지 해제 (운영 조작)"; $("actionSub").textContent = "판정 창 새로 시작"; break;
+      case "a_released":
+        $("action").textContent = d.released ? "A 정지 해제 (운영 조작)" : "해제할 정지 없음";
+        $("actionSub").textContent = d.released ? "판정 창 새로 시작" : DEFAULT_ACTION_SUB;
+        break;
+      case "notify":
+        // Local screen notice only (No-Go, or an accepted Hold "notify").
+        $("notice").textContent = `알림 · ${d.message}`; $("notice").hidden = false;
+        break;
       case "hold_requested":
-        $("llm").textContent = d.llm_enabled ? "판단 요청 중…" : "LLM 꺼짐";
+        $("llm").textContent = d.llm_called ? "판단 요청 중…" : d.llm_enabled ? "호출 안 함" : "LLM 꺼짐";
         $("llmSub").textContent = `선택지 ${d.allowed.map((a) => ACTIONS[a]).join("/")} · 장면 ${d.calls_scene}회 · 누적 ${d.calls_total}회`;
         break;
       case "hold_resolved":
         $("llm").textContent = d.action ? `${ACTIONS[d.action]}` : "적용 안 함";
-        if (d.error && LLM_ERR[d.error]) {
+        if (d.error && (LLM_ERR[d.error] || d.llm_called === false)) {
           // The model was not called (down, loading, blocked, busy): say so plainly.
-          $("llmSub").textContent = `${LLM_ERR[d.error]} · 호출 안 함`;
+          $("llmSub").textContent = `${LLM_ERR[d.error] || d.error} · 호출 안 함`;
+        } else if (d.error && d.status !== "superseded_by_no_go" && d.status !== "stale") {
+          // Called but failed (connection, server error, client timeout): not an answer.
+          const what = d.error === "TimeoutError" ? "응답 시간 초과" : `LLM 오류(${d.error})`;
+          $("llmSub").textContent = `${what} → 규칙 기본값: 대기`;
         } else {
           $("llmSub").textContent = `${HOLD[d.status]}${d.elapsed_s != null ? ` · ${d.elapsed_s.toFixed(1)}초` : ""}${d.reason ? ` · “${d.reason}”` : ""}${d.error ? ` · 오류: ${d.error}` : ""}`;
         }
@@ -207,7 +229,8 @@
     $("autoA").textContent = left > 0 ? `정지 · ${left.toFixed(0)}초 남음` : "동작 중";
     $("counts").textContent = `${s.decisions.Go} / ${s.decisions["No-Go"]} / ${s.decisions.Hold}`;
     $("aiBtn").textContent = s.ai_enabled ? "AI 경로 끄기" : "AI 경로 켜기";
-    if (operator) $("mockRow").hidden = !s.mock_controls;
+    // Only the server's hello/state reply carries mock_controls; loop states leave it out.
+    if (operator && s.mock_controls !== undefined) $("mockRow").hidden = !s.mock_controls;
   }
   function renderDevices(dev) {
     const parts = [];
@@ -219,6 +242,8 @@
     if (dev.llm) parts.push(`LLM ${({ready: "준비", loading: "로딩 중", down: "중단", circuit_open: "일시 차단", unknown: "확인 중", disabled: "꺼짐"})[dev.llm.state] || dev.llm.state}`);
     for (const [id, on] of Object.entries(dev.esp || {})) parts.push(`${id} ${on ? "온라인" : "오프라인"}`);
     if (dev.input_errors) parts.push(`입력 오류 ${dev.input_errors}`);
+    if (state.listener_errors) parts.push(`기록 오류 ${state.listener_errors}`);
+    if (state.hub_errors) parts.push(`허브 오류 ${state.hub_errors}`);
     if (state.mode === "mock") parts.unshift("모의 방");
     $("devices").textContent = parts.length ? parts.join(" · ") : "모의 실행 (실물 장치 없음)";
   }
@@ -234,7 +259,11 @@
       const msg = JSON.parse(m.data);
       if (msg.type === "event") onEvent(msg.event);
       else if (msg.type === "state") onState(msg.state);
-      else if (msg.type === "error") $("conn").textContent = `허브 오류(${msg.where}): ${msg.error}`;
+      else if (msg.type === "error") {
+        // Shown for a while, then back to the link status; the count stays in the device bar.
+        $("conn").textContent = `허브 오류(${msg.where}): ${msg.error}`;
+        clearTimeout(errTimer); errTimer = setTimeout(() => { $("conn").textContent = "실시간 연결됨"; }, 10000);
+      }
     };
   }
   async function send(name, args) {

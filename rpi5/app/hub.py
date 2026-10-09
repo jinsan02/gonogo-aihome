@@ -22,6 +22,7 @@ from uuid import UUID, uuid4
 from agent import HoldRequest, HoldResolutionStatus, HoldService, InteractionEvidence
 from gate import (
     Decision,
+    HoldAction,
     RulePolicy,
     RunMode,
     SafetyContext,
@@ -249,7 +250,7 @@ class Hub:
                     until_mono_s=pause.until_mono_s,
                     latency_s=round(pause_latency_s, 6),
                 )
-            self._emit("notify", decision_id=str(decision_id),
+            self._emit("notify", decision_id=str(decision_id), origin="no_go",
                        message="자동화 A·B가 같은 조명을 번갈아 바꾸고 있습니다.")
         elif rule.decision is Decision.HOLD:
             self._open_hold(decision_id, history, verdict.hold_actions)
@@ -264,7 +265,11 @@ class Hub:
     def _infer(self, history: tuple[InteractionRecord, ...]) -> InferenceResult | None:
         if self._nrf is None or not self.ai_enabled:
             return None
-        return self._nrf.infer(build_features_v1(history))
+        try:
+            return self._nrf.infer(build_features_v1(history))
+        except Exception as exc:  # noqa: BLE001 - reference only: a fault must not stop judging
+            return InferenceResult(AiSource.UNAVAILABLE, None, None, None, None, None, None, None,
+                                   f"internal:{exc.__class__.__name__}")
 
     @staticmethod
     def _ai_view(result: InferenceResult | None) -> dict[str, Any]:
@@ -306,7 +311,7 @@ class Hub:
         self._emit(
             "hold_requested", decision_id=str(decision_id), request_id=str(request.request_id),
             allowed=sorted(a.value for a in actions), llm_enabled=self._hold.enabled,
-            llm_called=self._hold.enabled, error=record.error,
+            llm_called=record.called, error=record.error,
             calls_scene=self._hold.calls_scene, calls_total=self._hold.calls_total,
         )
         self.poll_holds()
@@ -344,9 +349,14 @@ class Hub:
             applied=resolution.status is HoldResolutionStatus.ACCEPTED,
             reason=response.reason if response else None,
             model_id=hold_record.model_id, error=hold_record.error,
+            llm_called=hold_record.called,
             elapsed_s=None if response is None else round(
                 response.received_mono_s - pending.request.created_mono_s, 3),
         )
+        if resolution.status is HoldResolutionStatus.ACCEPTED and resolution.action is HoldAction.NOTIFY:
+            # notify = a local screen notice only (host-runtime.md), never a network message.
+            self._emit("notify", decision_id=str(pending.decision_id), origin="hold",
+                       message="두 자동화가 같은 조명을 반대로 바꿨을 수 있습니다. 확인해 주세요.")
 
     # -- operator actions --------------------------------------------------
     def tick(self) -> None:

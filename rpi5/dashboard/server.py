@@ -54,9 +54,7 @@ def make_handler(loop: HubLoop, bus: EventBus, *, operator_token: str,
             if path in ("/", "/operator"):
                 self._send(HTTPStatus.OK, page, "text/html; charset=utf-8")
             elif path == "/api/state":
-                state = loop.hub.snapshot()
-                state["mock_controls"] = mock_controls
-                self._json(HTTPStatus.OK, state)
+                self._json(HTTPStatus.OK, {**loop.state, "mock_controls": mock_controls})
             elif path == "/events":
                 self._stream()
             else:
@@ -99,7 +97,7 @@ def make_handler(loop: HubLoop, bus: EventBus, *, operator_token: str,
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("X-Accel-Buffering", "no")
                 self.end_headers()
-                hello = {"type": "state", "state": {**loop.hub.snapshot(), "mock_controls": mock_controls}}
+                hello = {"type": "state", "state": {**loop.state, "mock_controls": mock_controls}}
                 for message in [hello, *replay]:
                     self._sse(message)
                 while True:

@@ -132,6 +132,22 @@ class LiveAssemblyTests(unittest.TestCase):
         self.assertEqual(self.kinds("a_paused"), [])
         self.assertFalse(self.live.automation_a.routine.paused)
 
+    def test_one_failing_adapter_stage_does_not_skip_hold_polling(self) -> None:
+        polled = []
+        self.live.hub.tick = lambda: polled.append(True)
+
+        def broken(*_args):
+            raise RuntimeError("session fault")
+
+        self.live._check_sessions = broken
+        self.live._next_ping = 0.0
+        self.live._maintain_nrf = broken
+        self.live.step(0.0)
+        self.assertEqual(polled, [True])
+        errors = [e.data["topic"] for e in self.kinds("input_error")]
+        self.assertEqual(errors, ["chip-tool", "nrf"])
+        self.assertEqual(self.live.input_errors, 2)
+
 
 class InteractiveSessionAssemblyTests(unittest.TestCase):
     """Default config: one chip-tool interactive session per Controller."""

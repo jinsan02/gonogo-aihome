@@ -61,7 +61,9 @@ def summarize(events: list[dict]) -> dict:
         elif kind == "hold_requested" and d.get("llm_called"):
             llm_calls[scene] += 1
         elif kind == "hold_resolved":
-            hold_status[d["status"]] += 1
+            # A Hold that never reached the model (down, busy, disabled) is not an LLM timeout.
+            called = d.get("llm_called", True)
+            hold_status[d["status"] if called else f"not_called:{d.get('error')}"] += 1
             if d.get("elapsed_s") is not None:
                 hold_elapsed.append(float(d["elapsed_s"]))
         elif kind == "command_outcome":

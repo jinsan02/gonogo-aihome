@@ -68,6 +68,26 @@ class OperatorCommand:
     result: dict[str, Any] | None = None
     done: threading.Event = field(default_factory=threading.Event)
     cancelled: bool = False
+    started: bool = False
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def claim(self) -> bool:
+        """Loop side: start the command unless the caller already gave up."""
+
+        with self._lock:
+            if self.cancelled:
+                return False
+            self.started = True
+            return True
+
+    def cancel(self) -> bool:
+        """Caller side: cancel only if the loop has not started it."""
+
+        with self._lock:
+            if self.started:
+                return False
+            self.cancelled = True
+            return True
 
 
 class HubLoop:
@@ -93,27 +113,51 @@ class HubLoop:
         self._stop = threading.Event()
         self.errors = 0
         hub.subscribe(lambda e: bus.publish({"type": "event", "event": event_to_dict(e)}))
+        self._state: dict[str, Any] = {}
+        self.refresh_state()
+
+    def refresh_state(self) -> dict[str, Any]:
+        """Take a snapshot on the loop thread and publish it; never raises."""
+
+        try:
+            state = {**self.hub.snapshot(), "hub_errors": self.errors}
+        except Exception as exc:  # noqa: BLE001 - a broken snapshot must not stop the loop
+            self._report("state", exc)
+            return self._state
+        self._state = state
+        self.bus.publish({"type": "state", "state": state})
+        return state
 
     def submit(self, command: OperatorCommand, timeout_s: float = 2.0) -> dict[str, Any]:
         if command.name not in self._handlers:
             return {"ok": False, "error": "unknown_command"}
         self._commands.put(command)
         if not command.done.wait(timeout_s):
-            command.cancelled = True  # the loop skips it; the operator may retry
-            if not command.done.is_set():
-                return {"ok": False, "error": "hub_busy_not_applied"}
+            if command.cancel():
+                return {"ok": False, "error": "hub_busy_not_applied"}  # skipped; safe to retry
+            # Already running: it will be applied, so never tell the operator otherwise.
+            if not command.done.wait(timeout_s):
+                return {"ok": False, "error": "hub_busy_still_applying"}
         return command.result or {"ok": False}
+
+    @property
+    def state(self) -> dict[str, Any]:
+        """Last snapshot taken on the loop thread (HTTP threads read this, not the hub)."""
+
+        return self._state
 
     def stop(self) -> None:
         self._stop.set()
 
     def run_once(self, dt_s: float) -> None:
+        ran = False
         while True:
             try:
                 command = self._commands.get_nowait()
             except queue.Empty:
                 break
-            if command.cancelled:
+            ran = True
+            if not command.claim():
                 command.result = {"ok": False, "error": "cancelled"}
                 command.done.set()
                 continue
@@ -125,6 +169,8 @@ class HubLoop:
                 command.result = {"ok": False, "error": f"internal:{exc.__class__.__name__}"}
                 self._report("command", exc)
             command.done.set()
+        if ran:
+            self.refresh_state()  # the screen reflects an operator action at once
         try:
             self._step(dt_s)
         except Exception as exc:  # noqa: BLE001 - keep ticking; the error is shown on screen
@@ -143,6 +189,6 @@ class HubLoop:
             self.run_once(now - last)
             last = now
             if now >= next_state:
-                self.bus.publish({"type": "state", "state": self.hub.snapshot()})
+                self.refresh_state()
                 next_state = now + self._state_every_s
             time.sleep(self._tick_s)

@@ -169,6 +169,10 @@ class LlmSupervisor:
         self.warmup_s = round(self._clock() - start, 3)
         if parse_answer(answer.text) is None:
             self.last_error = "warmup:malformed_answer"
+        with self._lock:
+            # A freshly (re)started server starts with a clean failure count.
+            self._failures = 0
+            self._open_until = None
         self._warm = True
         self._set(LlmState.READY, warmup_s=self.warmup_s)
 
