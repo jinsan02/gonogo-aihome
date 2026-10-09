@@ -14,6 +14,14 @@
 
 /** Bulb node pins (common contract A.5). GPIO17/18 are reserved for the nRF54 UART link. */
 #define BULB_GPIO GPIO_NUM_4
+#define SWITCH_GPIO GPIO_NUM_5
+
+/** Initialize the wall switch
+ *
+ * Each press toggles OnOff and queues a LOCAL Interaction Trace record.
+ * Call after `esp_matter::start()` and `worker_start()`.
+ */
+void app_button_init();
 
 /** Initialize the bulb driver
  *

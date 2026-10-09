@@ -16,6 +16,7 @@
 #include <common_macros.h>
 
 #include <app_priv.h>
+#include <worker.h>
 
 #include <app/server/CommissioningWindowManager.h>
 #include <app/server/Server.h>
@@ -171,6 +172,10 @@ extern "C" void app_main()
 
     /* Starting driver with default values. StartUpOnOff has already been applied by the OnOff server. */
     app_driver_light_set_defaults(light_endpoint_id);
+
+    /* Interaction Trace worker first, then the inputs that feed it */
+    worker_start();
+    app_button_init();
 
 #if CONFIG_ENABLE_CHIP_SHELL
     esp_matter::console::diagnostics_register_commands();
