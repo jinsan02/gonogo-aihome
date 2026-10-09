@@ -7,7 +7,11 @@ Part 2 담당. LLM은 자유 행동 생성기나 Matter Controller가 아닙니�
 2026-10-09 현재 구현:
 
 - `backend.py`: loopback `llama-server` 호출(JSON schema 제약, `temperature 0`).
-- `prompt.py`: 허브가 계산한 사실과 패턴 선택. 화면 이유는 패턴별 고정 한국어 문장입니다.
+- `prompt.py`: `hold-prompt-v2`.
+  - 허브가 계산한 사실 한 줄 + 예시 2개, 약 175토큰.
+  - 정답 기준 `hold-spec-v2`(`reference_answer`): 교대 2회 이상이면 notify, 아니면 wait.
+  - 노트북 LFM 33문항 기준 정확도 0.58 → 1.00.
+  - 화면 이유는 패턴별 고정 한국어 문장입니다. Tiny AI 값은 답을 바꾸지 못해 넣지 않습니다.
 - `hold_service.py`: 비동기 호출, 동시에 1건만 처리. `HoldRecord.called`가 실제 호출 여부를 기록해 "호출 안 함"과 "응답 시간 초과"를 구분합니다.
 - `supervisor.py`: 상태 감시, 예열, 연속 실패 시 일시 차단. 서버가 재시작해 예열되면 실패 횟수를 0으로 되돌립니다.
 - 적용: 허브는 `notify`가 채택되면 **로컬 화면 알림**만 띄웁니다. `wait`/`ignore`는 실행하는 동작이 없습니다.

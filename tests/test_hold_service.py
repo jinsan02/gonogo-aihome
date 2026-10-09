@@ -21,6 +21,7 @@ from agent import (  # noqa: E402
     build_messages,
     parse_answer,
 )
+from agent.prompt import reference_answer  # noqa: E402
 from gate import DEMO_HOLD_ACTIONS, HoldAction  # noqa: E402
 from rpi5.mocks.clock import VirtualClock  # noqa: E402
 from rpi5.mocks.llm import DeferredSpawn, ScriptedLlmBackend, run_now  # noqa: E402
@@ -44,12 +45,25 @@ class PromptTests(unittest.TestCase):
         clock = VirtualClock()
         messages = build_messages(make_request(clock))
         text = messages[1]["content"]
-        self.assertIn("S1 ON +1.5s; S2 OFF +38.5s", text)
-        self.assertIn("reversals_between_S1_S2=1", text)
-        self.assertIn("gap_s=38.5", text)
-        for hidden in ("lux", "pressure", "occupancy", "sleep", "Routine", "case:", "A001"):
-            self.assertNotIn(hidden, text)  # no sensor state, no Controller identity
-        self.assertLess(len(messages[0]["content"]) + len(text), 700)  # ~170 tokens
+        self.assertEqual(text, "Facts: reversals_between_S1_S2=1, gap_s=38.5, "
+                               "person_input_before=no.")
+        for hidden in ("lux", "pressure", "occupancy", "sleep", "Routine", "case:", "A001",
+                       "repeat_risk"):
+            self.assertNotIn(hidden, text)  # no sensor state, Controller identity, or Tiny AI
+        self.assertIn("Examples:", messages[0]["content"])  # the 2 examples carry the accuracy
+        self.assertLess(len(messages[0]["content"]) + len(text), 700)  # ~175 tokens
+
+    def test_reference_answer_is_hold_spec_v2(self) -> None:
+        clock = VirtualClock()
+        self.assertEqual(reference_answer(make_request(clock)), ("one_change", "wait"))
+        a, b = "case:A", "case:B"
+        evidence = (InteractionEvidence(uuid4(), "LOCAL", "local:button0", "OFF", True, False, 0.0),
+                    InteractionEvidence(uuid4(), "CASE", a, "ON", False, True, 1.5),
+                    InteractionEvidence(uuid4(), "CASE", b, "OFF", True, False, 40.0),
+                    InteractionEvidence(uuid4(), "CASE", a, "ON", False, True, 30.0))
+        request = HoldRequest(uuid4(), uuid4(), uuid4(), evidence, DEMO_HOLD_ACTIONS, 1.0, 3.5,
+                              demo_scope=True)
+        self.assertEqual(reference_answer(request), ("back_and_forth", "notify"))
 
     def test_parse_answer_tolerates_wrapping_but_not_garbage(self) -> None:
         self.assertEqual(parse_answer('```json\n{"pattern":"one_change","action":"Wait"}\n```')[0], "wait")

@@ -46,27 +46,57 @@ def fake_server(answer: str, status: int = 200):
 
 
 class LlmBenchTests(unittest.TestCase):
-    def test_bench_over_http_reports_valid_answers(self) -> None:
-        server, seen = fake_server('{"pattern": "one_change", "action": "wait"}')
+    def backend(self, answer: str):
+        server, seen = fake_server(answer)
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        backend = LlamaServerBackend(f"http://127.0.0.1:{server.server_address[1]}", model_id="fake")
-        result = llm_bench.run_bench(backend, runs=4)
-        self.assertEqual(result["statuses"], {"accepted": 4})
-        self.assertEqual(result["actions"], {"wait": 4})
-        self.assertEqual(result["within_hold_deadline"], "4/4")
-        body = seen[0]
-        self.assertEqual(body["response_format"]["schema"]["properties"]["action"]["enum"],
+        port = server.server_address[1]
+        return LlamaServerBackend(f"http://127.0.0.1:{port}", model_id="fake"), seen
+
+    def test_case_set_is_balanced_and_keyed_by_hold_spec_v2(self) -> None:
+        from agent.prompt import reference_answer
+
+        keys = [reference_answer(llm_bench.make_request(rows, 0.0))[1]
+                for rows in llm_bench.CASES.values()]
+        self.assertEqual((len(keys), keys.count("wait"), keys.count("notify")), (33, 18, 15))
+
+    def test_always_wait_model_fails_the_accuracy_gate(self) -> None:
+        # The old failure mode: a model that answers "wait" to everything.
+        backend, seen = self.backend('{"pattern": "one_change", "action": "wait"}')
+        result = llm_bench.run_bench(backend)
+        self.assertEqual(result["statuses"], {"accepted": 33})
+        self.assertEqual(result["recall"], {"wait": "18/18", "notify": "0/15"})
+        self.assertAlmostEqual(result["action_accuracy"], 18 / 33, places=3)
+        self.assertFalse(result["passed"])
+        self.assertEqual(seen[0]["response_format"]["schema"]["properties"]["action"]["enum"],
                          ["wait", "notify", "ignore"])
-        self.assertEqual(body["messages"][0]["content"], seen[1]["messages"][0]["content"])
+        self.assertEqual(seen[0]["messages"][0]["content"], seen[1]["messages"][0]["content"])
+        self.assertTrue(result["prompt"].startswith("hold-prompt-v2#"))
+
+    def test_spec_following_model_passes(self) -> None:
+        from agent.backend import RawAnswer
+        from agent.prompt import build_messages
+
+        class FactReader:
+            """Answers from the Facts line only, as the prompt's examples teach."""
+
+            model_id = "fact-reader"
+
+            def complete(self, request, timeout_s):
+                facts = build_messages(request)[1]["content"]
+                reversals = int(facts.split("reversals_between_S1_S2=")[1].split(",")[0])
+                pattern, action = (("back_and_forth", "notify") if reversals >= 2
+                                   else ("one_change", "wait"))
+                return RawAnswer(json.dumps({"pattern": pattern, "action": action}), self.model_id)
+
+        result = llm_bench.run_bench(FactReader())
+        self.assertEqual((result["action_accuracy"], result["passed"]), (1.0, True))
 
     def test_disallowed_answer_is_counted_invalid(self) -> None:
-        server, _ = fake_server('{"pattern": "one_change", "action": "pause"}')
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        backend = LlamaServerBackend(f"http://127.0.0.1:{server.server_address[1]}", model_id="fake")
-        result = llm_bench.run_bench(backend, runs=2)
-        self.assertEqual(result["statuses"], {"invalid": 2})
+        backend, _ = self.backend('{"pattern": "one_change", "action": "pause"}')
+        result = llm_bench.run_bench(backend)
+        self.assertEqual(result["statuses"], {"invalid": 33})
+        self.assertFalse(result["passed"])
 
     def test_server_errors_become_backend_errors(self) -> None:
         server, _ = fake_server("x", status=500)
@@ -74,10 +104,10 @@ class LlmBenchTests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         backend = LlamaServerBackend(f"http://127.0.0.1:{server.server_address[1]}")
         with self.assertRaises(BackendError):
-            backend.complete(llm_bench.make_request(llm_bench.CASES["long_gap_no_local"], 0.0), 1.0)
+            backend.complete(llm_bench.make_request(llm_bench.CASES["rev1_A_on_B_off_g30"], 0.0), 1.0)
         unreachable = LlamaServerBackend("http://127.0.0.1:9")
         with self.assertRaises(BackendError):
-            unreachable.complete(llm_bench.make_request(llm_bench.CASES["long_gap_no_local"], 0.0), 0.5)
+            unreachable.complete(llm_bench.make_request(llm_bench.CASES["rev1_A_on_B_off_g30"], 0.0), 0.5)
 
 
 if __name__ == "__main__":
