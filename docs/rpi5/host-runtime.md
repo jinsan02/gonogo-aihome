@@ -52,7 +52,7 @@ FastAPI/Uvicorn, MQTT/시리얼 클라이언트의 버전·의존성은 아직 `
 
 ## 4. Small LLM 용량과 허용 범위
 
-- 2026-10-09 사용자 결정에 따라 잠정 기준은 **Qwen2.5-1.5B-Instruct-GGUF Q4_K_M** (모델 파일 약 **1.12 GB**)다. [0.5B Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/main)(약 491MB)는 Pi 실측에서 1.5B가 지연·자원 조건을 충족하지 못할 때의 비교/축소 후보로 둔다. 이는 파일 크기이며 실제 RAM 사용량이 아니다. 둘 다 현재 미다운로드·미실행이다. [Qwen 1.5B 공식 파일](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/tree/main)
+- 2026-10-09 재선정: **LFM2.5-1.2B-Instruct GGUF Q4_K_M**(약 731MB), 예비 Qwen3.5-0.8B. 이전 잠정안 Qwen2.5-1.5B는 비교용. 근거와 Pi 측정 관문은 [Small LLM 선정](sllm-selection.md). 파일 크기는 실제 RAM 사용량이 아니며, 둘 다 미다운로드·미실행이다.
 - Pi 5는 2.4 GHz Cortex-A76 **4코어**다. 시연 시 약 7GB 계획 예산은 후보를 시험할 출발점이지, **Hold 2.5초 이내**를 보장하는 사양이 아니다. LLM뿐 아니라 Matter·MQTT·화면을 함께 켜고 메모리·swap·온도·최악 지연을 실측한다. [Raspberry Pi 프로세서 문서](https://www.raspberrypi.com/documentation/computers/processors.html)
 - 초기 튜닝 가정: LLM 단일 요청, CPU 2~3스레드, 짧은 구조화 입력/출력, 컨텍스트 512~1024 토큰, 최대 출력 16~32 토큰. 이는 목표를 위한 출발값이며 고정 성능 수치가 아니다. H7에서 **20회 응답의 최댓값 ≤2.5초**를 측정하고 메모리/스레드가 허브 수신을 방해하지 않는지 함께 확인한다.
 - Go/No-Go에서는 LLM 호출 **0**. Hold에서만 구조화 근거와 Safety Gate가 허용한 `ignore`/`wait`/`notify` subset을 제공한다. 응답은 request/episode/deadline과 함께 검사하고, timeout·오류·허용 외 답·늦은 답은 실행하지 않고 `wait`로 귀결한다. `notify`는 로컬 화면 알림뿐이며 임의 네트워크 발송이 아니다.

@@ -43,11 +43,15 @@ class PromptTests(unittest.TestCase):
     def test_prompt_carries_only_device_facts_and_allowed_actions(self) -> None:
         clock = VirtualClock()
         messages = build_messages(make_request(clock))
-        user = json.loads(messages[1]["content"])
-        self.assertEqual(set(user["allowed_actions"]), {"wait", "notify", "ignore"})
         text = messages[1]["content"]
-        for hidden in ("lux", "pressure", "occupancy", "sleep", "Routine"):
-            self.assertNotIn(hidden, text)
+        allowed = text.split("Allowed: ", 1)[1]
+        self.assertEqual({part.split("=")[0] for part in allowed.split(", ")},
+                         {"wait", "notify", "ignore"})
+        self.assertIn("1. S1 ON OFF->ON +1.5s", text)
+        self.assertIn("2. S2 OFF ON->OFF +38.5s", text)
+        for hidden in ("lux", "pressure", "occupancy", "sleep", "Routine", "case:", "A001"):
+            self.assertNotIn(hidden, text)  # no sensor state, no Controller identity
+        self.assertLess(len(text), 400)  # short prompt: prefill dominates Pi latency
 
     def test_parse_answer_tolerates_wrapping_but_not_garbage(self) -> None:
         self.assertEqual(parse_answer('```json\n{"action":"Wait","reason":"지켜봄"}\n```'), ("wait", "지켜봄"))

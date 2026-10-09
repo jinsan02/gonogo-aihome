@@ -1,26 +1,42 @@
-# Hold 전용 Local Small LLM 후보 조사
+# Hold 전용 Local Small LLM 선정
 
-2026-10-09 · 문서·공식 모델 카드 조사 후 **사용자가 1.5B 양자화 버전을 잠정 기준으로 지정**. 설치/실측 결과가 아니다. 최신 시연 원본은 Downloads의 2026-10-08 v1.1이며 두 사본의 내용이 같다. 프로젝트 기준선은 별도 `docs/PROJECT_BASELINE.md` v1.1이다.
+2026-10-09 재선정 · Part 2. **선정: LiquidAI LFM2.5-1.2B-Instruct (GGUF Q4_K_M, 약 731MB)**, 예비: Qwen3.5-0.8B. 공식 모델 카드·벤치마크 조사 결과이며 **Pi 실측 전 결정**입니다. Pi에서 [`scripts/rpi5/llm_bench.py`](../../scripts/rpi5/llm_bench.py)로 두 모델을 같은 조건으로 재고, 기준을 못 넘으면 예비 모델 또는 Rule-only로 바꿉니다. 이전 잠정 기준(Qwen2.5-1.5B Q4_K_M)은 비교용으로 내립니다.
 
-## 시연에서 모델이 할 일
+## 모델이 할 일과 시간 예산
 
-장면 A(Go)와 B(No-Go)는 LLM 호출 0, C의 첫 불확실한 B OFF에서만 Hold 1회가 목표다. 모델은 Matter Command를 보내거나 현재 명령을 막지 않는다. Safety Gate가 허용한 `wait`(대기), `notify`(로컬 화면 알림), `ignore`(현재 사건 묶음만 넘김) 중 하나와 짧은 이유만 돌려준다. `pause`는 기준선의 최대 행동 후보에 있지만 **시연 v1.1 Hold subset 밖**이다. D3/D6의 최종 확인란은 아직 미기입이다. 2.5초 제한을 넘기거나 잘못된 답이면 규칙 기본값 `wait`를 쓰고, 뒤따르는 짧은 반복의 Rule No-Go가 우선한다.
+- 장면 C의 첫 긴 간격 B OFF에서만 Hold 1회. 모델은 Safety Gate가 준 `wait`/`notify`/`ignore` 중 하나와 40자 이내 이유만 답합니다. 출력은 llama.cpp JSON schema 제약으로 형식이 강제되고, 허브가 요청·장면·기한·허용 행동을 다시 검사합니다.
+- **실제 여유는 약 1.5초**입니다. Hold 1.5초 뒤 A ON이 No-Go가 되어 대기 중 Hold를 대체합니다. 2.5초는 최후 기한입니다.
+- Pi 5(Cortex-A76 4코어) CPU에서는 **프롬프트 처리(prefill)가 응답 시간의 대부분**입니다. 그래서 (1) CPU prefill이 빠른 구조, (2) 짧은 프롬프트, (3) 짧은 출력이 핵심 기준입니다.
 
-| 후보 | 공식 GGUF 파일 크기·라이선스 | 판단 |
+## 후보 비교
+
+| 후보 | 크기(Q4) | 지시 따르기 (IFEval) | 구조·CPU 속도 | 한국어 | 라이선스 | 판단 |
+|---|---|---|---|---|---|---|
+| **[LFM2.5-1.2B-Instruct](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct)** ([공식 GGUF](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF)) | Q4_K_M 731MB | **86.2** | CPU용 하이브리드 구조. Snapdragon 모바일 CPU llama.cpp Q4_0에서 prefill 335 / decode 70 tok/s, 719MB (모델 카드) | 공식 지원 8개 언어에 포함 | LFM Open License v1.0: 연매출 1천만 달러 미만 상업 사용 허용, 고지 의무 | **선정** |
+| [Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) (2026-02) | 약 0.5–0.6GB | 52.1 | Gated DeltaNet 하이브리드 + 비전 인코더(텍스트만 사용 가능), 기본 non-thinking. 공식 GGUF 없음(커뮤니티) | 201개 언어 | Apache-2.0 | **예비** (가장 작고 라이선스 자유) |
+| [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) | 약 1.3GB | 61.2 | 위와 같은 구조, 더 큼 | 201개 언어 | Apache-2.0 | 1.5초 안에 들기 어려울 것으로 보고 제외 |
+| [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) | 1.12GB | 더 낮음(2024 세대) | Pi 5 decode 약 7~12 tok/s 보고 | 지원 | Apache-2.0 | 이전 잠정안 → 비교용 |
+| [Gemma 4 E2B](https://knightli.com/ja/2026/04/08/gemma4-on-raspberry-pi5-benchmark/) | 수 GB | — | Pi 5 CPU 첫 토큰 약 7.8초 보고 | 지원 | Gemma 약관 | 제외 (너무 느림) |
+
+선정 이유: 2B 이하 후보 중 **지시 따르기 점수가 가장 높고**(86.2 vs 52~61), **CPU 추론용으로 설계**되어 Pi에서 병목인 prefill에 유리하며, 한국어를 공식 지원하고, 공식 GGUF를 제조사가 직접 배포합니다. Pi 5에서 이 모델을 잰 공개 수치는 찾지 못했습니다. 위 속도는 다른 기기의 값이므로 **Pi 실측으로 확인**합니다.
+
+라이선스 주의: LFM Open License는 비상업 사용과 연매출 1천만 달러 미만 조직의 상업 사용을 허용합니다. 상금·후원이 걸린 대회 사용, 이후 사업화에서는 조건을 다시 확인합니다. 라이선스 사본과 출처 고지를 배포물에 포함합니다. 제약이 문제가 되면 Apache-2.0인 Qwen3.5-0.8B로 바꿉니다.
+
+## 적용한 설정
+
+| 항목 | 값 | 이유 |
 |---|---|---|
-| [Qwen2.5-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) | 약 1.12GB, Apache-2.0 | **사용자 지정 잠정 기준**. 한국어 선택지 준수·2.5초·실제 RSS는 Pi 미실측. |
-| [Qwen2.5-0.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) | 약 491MB, Apache-2.0 | 1.5B의 지연·자원 실패 시 비교할 축소 후보. 품질도 별도 평가 필요. |
-| [ggml-org Qwen3.5-0.8B Q4_0](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF) | 약 563MB, Apache-2.0 | 신규 계열 대조 후보. 시연 직전 기본 모델 교체 사유로 삼지 않음. 프롬프트/런타임 정합성을 별도 검증해야 함. |
+| 실행기 | llama.cpp `llama-server`, `127.0.0.1:8080` 전용 | 허브와 별도 프로세스, 외부 노출 없음 |
+| 서비스 | [`gonogo-llm.service`](../../deploy/rpi5/systemd/gonogo-llm.service): `--threads 4 --ctx-size 2048 --parallel 1 --n-predict 48` | 동시에 Hold 1건, 짧은 출력 |
+| 프롬프트 | 고정 시스템 프롬프트(약 440자, `cache_prompt`로 재사용) + 요청별 근거 약 330자. Source는 `S1`/`S2`/`LOCAL`로만 표시 | prefill 최소화, Controller 신원·센서 값 미포함 |
+| 출력 | JSON schema `{action: enum, reason: ≤80자}`, `temperature 0`, `max_tokens 48` | 형식 강제, 재현성 |
+| 설정 | `configs/rpi5/hub.example.toml`의 `llm.model_id = "lfm2.5-1.2b-instruct-q4_k_m"` | 기록·화면에 모델 식별 |
 
-위 수치는 **모델 파일 크기**이지 Pi의 실제 RSS, KV cache, 처리속도, 전체 서비스 메모리 사용량이 아니다. Pi 5는 8GB 장비지만 약 7GB는 Go/No-Go 전체의 **계획 예산**이고 LLM 단독 가용량이 아니다. SafeWave 중지는 시연 때 가능하다는 사용자 확인이 있으나 현재 서비스를 건드리지 않는다.
+## Pi 실측 관문 (V8)
 
-실행기 후보는 네이티브 CPU-only [`llama.cpp`의 `llama-server`](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)다. JSON schema 제약 출력 기능을 사용하더라도 허브가 `request_id`·`episode_id`·허용 행동·기한·늦은 답을 **다시 검증**한다. 서버는 loopback 전용으로 두고, 모델 응답은 `src/agent/contracts.py`의 순수 계약을 통과한 뒤에만 후속 Gate 판단 대상으로 삼는다. 자유 텍스트 이유를 명령으로 해석하지 않는다.
+1. P0 Source Kill Test 통과 후, 모델 파일과 `llama-server`를 승인받아 준비합니다(이 저장소는 다운로드하지 않음).
+2. 허브·Matter A/B·MQTT·화면을 켠 상태에서 `python scripts/rpi5/llm_bench.py --model-id lfm2.5-1.2b-q4_k_m --runs 20` → 같은 방식으로 Qwen3.5-0.8B 측정.
+3. 합격 기준: **20회 모두 허용 답(JSON 유효)**, **최댓값 2.5초 미만**, 장면 C 여유 **1.5초 미만 비율** 기록, 전체 RSS·swap·온도 확인.
+4. LFM2.5가 1.5초를 못 넘기고 0.8B가 넘기면 예비로 교체. 둘 다 2.5초를 못 지키면 LLM을 끄고 Rule-only(Hold → `wait`)를 사실대로 표시합니다. V10에서 Rule-only 대비 추가 가치가 없으면 LLM 필요성을 주장하지 않습니다.
 
-## 승인 후 Pi 실측 관문
-
-1. P0 Source Attribution Kill Test를 먼저 통과하고, Part 1 계약/실제 Pi OS·Python·메모리 상태를 확인한다. 그 전에는 모델·실행기를 설치하거나 받지 않는다.
-2. 실제 허브·Matter A/B·MQTT·화면을 함께 켠 상태에서 cold/warm Hold 각각을 측정한다. 시연 V8의 Hold 20회 **최댓값 2.5초 미만**과 구조화 응답 유효율, 전체 RSS/기동 피크·swap·온도를 기록한다. 현재 수치는 전부 미측정이다.
-3. 모델을 끈 경우 timeout→`wait`, 허용 외 답·stale 응답 거부, 뒤따른 Rule No-Go 우선, 장면 reset 후 늦은 답 폐기를 검증한다.
-4. 잠정 1.5B가 지연·자원·응답 품질 기준을 함께 만족하지 못하면 0.5B를 동일 입력으로 비교한다. 어느 후보도 통과하지 못하면 Rule-only/기본값을 사실대로 표시하고, V10에서 Rule-only보다 추가 가치가 있는지 확인한다.
-
-이번에는 모델·데이터·런타임을 다운로드/설치/호출하지 않았다. Pi 연결과 팀 승인 후 측정값으로만 선택을 확정한다.
+현재 모델·런타임을 다운로드·설치·실행하지 않았습니다. 위 속도·점수는 공개 자료 인용이며 이 프로젝트의 측정값이 아닙니다.

@@ -11,19 +11,22 @@ import json
 
 from .contracts import HoldRequest
 
+# Static, so llama-server can reuse its KV cache across Hold requests.
 SYSTEM_PROMPT = (
-    "You assist a smart-home hub. Two independent automations may be fighting over one "
-    "light. You see only Matter Interactions (Source, Command, State, Timing). Choose exactly "
-    "one action from allowed_actions. Never invent another action. Answer only JSON: "
-    '{"action": "<one of allowed_actions>", "reason": "<one short Korean sentence>"}'
+    "You assist a smart-home hub. Two independent automations may be fighting over one light. "
+    "You see only Matter Interactions: Source (S1, S2 = different remote controllers; LOCAL = "
+    "physical button), Command, state change, and seconds since the previous Interaction. "
+    "Choose exactly one action from the allowed list. Never invent another action. "
+    'Answer only JSON: {"action": "...", "reason": "..."} with a reason of at most 40 Korean characters.'
 )
 
 ACTION_MEANING = {
-    "wait": "do nothing now and keep watching for a short repeat",
-    "notify": "tell the user that two automations may conflict",
-    "ignore": "treat it as normal; the Rule Gate still watches later repeats",
+    "wait": "keep watching for a short repeat",
+    "notify": "tell the user two automations may conflict",
+    "ignore": "treat as normal; later repeats are still checked",
     "pause": "pause the linked automation's next Command",
 }
+REASON_MAX_CHARS = 80
 
 
 def answer_schema(request: HoldRequest) -> dict:
@@ -31,34 +34,39 @@ def answer_schema(request: HoldRequest) -> dict:
         "type": "object",
         "properties": {
             "action": {"type": "string", "enum": sorted(a.value for a in request.allowed_actions)},
-            "reason": {"type": "string", "maxLength": 160},
+            "reason": {"type": "string", "maxLength": REASON_MAX_CHARS},
         },
         "required": ["action", "reason"],
         "additionalProperties": False,
     }
 
 
+def _source_labels(request: HoldRequest) -> dict[str, str]:
+    """Map Source tokens to S1, S2, ... in order of appearance (identity stays out)."""
+
+    labels: dict[str, str] = {}
+    for item in request.evidence:
+        if item.source_class == "CASE" and item.source_token not in labels:
+            labels[item.source_token] = f"S{len(labels) + 1}"
+    return labels
+
+
 def build_messages(request: HoldRequest) -> list[dict[str, str]]:
-    evidence = [
-        {
-            "source_class": item.source_class,
-            "source": item.source_token,
-            "command": item.command_kind,
-            "pre_state": "ON" if item.pre_state else "OFF",
-            "post_state": "ON" if item.post_state else "OFF",
-            "seconds_since_previous": round(item.delta_t_s, 1),
-        }
-        for item in request.evidence
-    ]
-    user = {
-        "question": "The last Command reversed a different Source after a long gap. "
-        "Is this an automation conflict starting, or normal use?",
-        "interactions_oldest_first": evidence,
-        "allowed_actions": {a.value: ACTION_MEANING[a.value] for a in sorted(request.allowed_actions)},
-    }
+    labels = _source_labels(request)
+    lines = []
+    for n, item in enumerate(request.evidence, 1):
+        who = labels.get(item.source_token) if item.source_class == "CASE" else item.source_class
+        state = f"{'ON' if item.pre_state else 'OFF'}->{'ON' if item.post_state else 'OFF'}"
+        lines.append(f"{n}. {who} {item.command_kind} {state} +{item.delta_t_s:.1f}s")
+    allowed = ", ".join(f"{a.value}={ACTION_MEANING[a.value]}" for a in sorted(request.allowed_actions))
+    user = (
+        "The last Command reversed a different Source after a long gap. "
+        "Conflict starting, or normal use?\n"
+        "Interactions (oldest first):\n" + "\n".join(lines) + f"\nAllowed: {allowed}"
+    )
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": json.dumps(user, ensure_ascii=False)},
+        {"role": "user", "content": user},
     ]
 
 

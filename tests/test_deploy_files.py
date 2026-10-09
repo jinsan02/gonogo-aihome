@@ -39,10 +39,11 @@ class DeployFileTests(unittest.TestCase):
         self.assertIn("ProtectSystem=strict", unit)
         self.assertIn("EnvironmentFile=/etc/gonogo/runtime.env", unit)
 
-    def test_llm_service_is_loopback_and_has_no_model_baked_in(self) -> None:
+    def test_llm_service_is_loopback_and_points_at_the_selected_model(self) -> None:
         unit = read(DEPLOY / "systemd" / "gonogo-llm.service")
         self.assertIn("--host 127.0.0.1", unit)
-        self.assertIn("__MODEL_FILE__", unit)
+        self.assertIn("/var/lib/gonogo/models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf", unit)
+        self.assertNotIn("0.0.0.0", unit)
 
     def test_broker_requires_auth_and_hub_is_read_only(self) -> None:
         conf = read(DEPLOY / "mqtt" / "gonogo.conf")

@@ -37,7 +37,7 @@ class BackendError(RuntimeError):
 
 class LlamaServerBackend:
     def __init__(self, endpoint: str = "http://127.0.0.1:8080", *, model_id: str = "unconfigured",
-                 max_tokens: int = 64) -> None:
+                 max_tokens: int = 48) -> None:
         parsed = urlparse(endpoint)
         if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
             raise ValueError("Hold LLM endpoint must be a local loopback http server")
@@ -50,6 +50,7 @@ class LlamaServerBackend:
             "messages": build_messages(request),
             "temperature": 0,
             "max_tokens": self._max_tokens,
+            "cache_prompt": True,  # llama.cpp: reuse the static system-prompt prefix
             "response_format": {"type": "json_object", "schema": answer_schema(request)},
         }
 

@@ -84,7 +84,7 @@ timeout_ms = 150
 
 [llm]
 endpoint = "http://127.0.0.1:8080"
-model_id = "qwen2.5-1.5b-instruct-q4_k_m-provisional"
+model_id = "lfm2.5-1.2b-instruct-q4_k_m"     # docs/rpi5/sllm-selection.md (2026-10-09); backup qwen3.5-0.8b
 timeout_ms = 2500
 
 [dashboard]
