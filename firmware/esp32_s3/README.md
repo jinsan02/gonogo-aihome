@@ -1,5 +1,55 @@
-# ESP32-S3 target placeholder
+# ESP32-S3 전구 노드 (Part 1)
 
-Planned first target: Matter-over-Wi-Fi On/Off endpoint with physical-button LOCAL input, LED output, and Source-aware Interaction Trace.
+Matter-over-Wi-Fi On/Off 전구입니다. 벽 스위치(LOCAL)와 명령 출처 기록(Interaction Trace)은 단계별로 붙입니다.
 
-The first implementation question is whether the high-level ESP-Matter callback exposes Fabric context and authenticated CASE Peer Node ID; otherwise investigate an appropriate connectedhomeip lower-layer hook.
+| 폴더 | 내용 |
+|---|---|
+| `bulb/` | 전구 노드 펌웨어. esp-matter `examples/light`에서 시작 |
+| `tools/gpio_smoke/` | Matter 없이 배선만 확인하는 GPIO 시험 앱 |
+
+## 고정 환경
+
+| 항목 | 값 |
+|---|---|
+| 보드 | ESP32-S3-DevKitC-1 호환, ESP32-S3-WROOM-1 N16R8 (플래시 16MB, Octal PSRAM 8MB) |
+| ESP-IDF | v5.5.5 |
+| esp-matter | release/v1.5, 커밋 `aeefd294b55a` |
+| connectedhomeip | `9c2a63634e88` (esp-matter 서브모듈). Pi의 chip-tool도 같은 커밋으로 빌드 |
+
+Windows에서는 WSL2(Ubuntu 24.04) 안에서 빌드합니다. esp-matter는 Windows를 WSL로만 지원합니다.
+
+## 핀 (공통 계약 A.5)
+
+| 신호 | 핀 | 동작 |
+|---|---|---|
+| 전구 구동 | GPIO4 출력 | HIGH = 켜짐 (`GONOGO_BULB_ACTIVE_HIGH`, 기본 y). 부팅 직후 꺼짐 레벨로 초기화 |
+| 벽 스위치 | GPIO5 입력, 내부 풀업 | 누르면 LOW. 하강 에지 + 50ms 디바운스 |
+| nRF54 UART | GPIO17 TX / GPIO18 RX | 예약. 다른 용도로 쓰지 않음 |
+
+쓰지 않는 핀: GPIO0·3·45·46(부팅 설정), 19·20(USB), 35~37(Octal PSRAM).
+
+## 빌드와 실행
+
+```bash
+. ~/esp/esp-idf/export.sh && . ~/esp/esp-matter/export.sh
+cd firmware/esp32_s3/bulb
+idf.py -B ~/gonogo-build/bulb build
+idf.py -B ~/gonogo-build/bulb -p <PORT> flash monitor
+```
+
+업로드와 로그는 보드의 'COM'(CH343) 표기 USB-C를 씁니다. 직렬 콘솔 입력도 이 단자로만 받습니다.
+
+## 데이터 모델과 등록값
+
+- 엔드포인트 1 = On/Off Light (0x0100). 클러스터는 SDK의 `on_off_light`가 만드는 Identify, Groups, OnOff, Scenes Management입니다. Level Control과 Color Control은 없습니다.
+- `StartUpOnOff = Off`. 재부팅하면 항상 꺼진 상태로 시작합니다.
+- Discriminator `3840`, passcode `20202021`, VID/PID `0xFFF1`/`0x8000` (SDK 시험용 기본값).
+- Wi-Fi 정보는 펌웨어에 넣지 않고 BLE 등록 때 받습니다.
+
+## 공장 초기화
+
+BOOT 버튼은 쓰지 않습니다. 직렬 콘솔에서만 합니다.
+
+```text
+matter esp factoryreset
+```
