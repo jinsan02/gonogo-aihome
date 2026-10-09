@@ -107,6 +107,11 @@ class LlmSettings:
     endpoint: str = "http://127.0.0.1:8080"
     model_id: str = "unconfigured"
     timeout_ms: int = 2500
+    model_file: str = ""
+    model_sha256: str = ""
+    health_interval_s: float = 5.0
+    failure_threshold: int = 3
+    cooldown_s: float = 30.0
 
 
 @dataclass(frozen=True)
@@ -245,6 +250,8 @@ def parse_settings(document: dict[str, Any]) -> HubSettings:
         raise ConfigError("matter.session must be interactive or per_command")
     if settings.matter.light_view not in ("subscription", "trace"):
         raise ConfigError("matter.light_view must be subscription or trace")
+    if settings.llm.model_sha256 and not re.fullmatch(r"[0-9a-f]{64}", settings.llm.model_sha256):
+        raise ConfigError("llm.model_sha256 must be 64 lowercase hex digits")
     if settings.matter.light_view == "subscription" and settings.matter.session != "interactive":
         raise ConfigError("light_view = subscription needs session = interactive")
     settings.rule_policy()  # validates the window ordering

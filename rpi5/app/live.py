@@ -11,6 +11,7 @@ fallback (latest Trace ``post_state``) and is disclosed in the event log.
 
 from __future__ import annotations
 
+import json
 import queue
 import subprocess
 import threading
@@ -20,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agent import HoldService, LlamaServerBackend
+from agent import HoldService, LlamaServerBackend, LlmSupervisor, http_health_probe
 from matter.automations import CommandIntent, OccupancyLightAutomation, SleepOffAutomation
 from matter.controllers import (
     ChipToolCommandSink,
@@ -79,6 +80,7 @@ class LiveFactories:
     chip_popen: Callable[..., subprocess.Popen] = subprocess.Popen
     serial: Callable[[str, int], Any] | None = None
     llm_backend: Callable[[HubSettings], Any] | None = None
+    llm_probe: Callable[[HubSettings], Callable[[], str]] | None = None
 
 
 @dataclass
@@ -104,6 +106,7 @@ class LiveHub:
     mqtt_state: str = "starting"
     input_errors: int = 0
     devices_online: dict | None = None
+    llm: LlmSupervisor | None = None
 
     def status(self) -> dict[str, Any]:
         sessions = {name: {"alive": s.alive, "light": s.light_on,
@@ -120,6 +123,7 @@ class LiveHub:
             "nrf": None if self.nrf is None else {"ready": self.nrf.ready,
                                                    "last_failure": self.nrf.last_failure},
             "esp": dict(self.devices_online or {}),
+            "llm": None if self.llm is None else self.llm.status(),
         }
 
     def _maintain_nrf(self) -> None:
@@ -175,11 +179,12 @@ class LiveHub:
         now = self.clock()
         while True:
             try:
-                state, detail = self._status.get_nowait()
+                source, state, detail = self._status.get_nowait()
             except queue.Empty:
                 break
-            self.mqtt_state = state
-            self.hub.note("input_status", source="mqtt", state=state, detail=detail)
+            if source == "mqtt":
+                self.mqtt_state = state
+            self.hub.note("input_status", source=source, state=state, detail=detail)
         for message in self.subscriber.drain():
             try:
                 self.router.route(message)
@@ -215,6 +220,8 @@ class LiveHub:
             sender.stop()
         for session in self.sessions.values():
             session.stop()
+        if self.llm is not None:
+            self.llm.stop()
         if self.journal is not None:
             self.journal.close()
         self.recorder.close()
@@ -303,11 +310,19 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
         except (OSError, RuntimeError):
             nrf = None  # retried every 5 s by LiveHub._maintain_nrf
 
+    status: queue.Queue = queue.Queue()
     backend = None
+    supervisor = None
     if settings.runtime.llm_enabled:
         backend = (f.llm_backend(settings) if f.llm_backend
                    else LlamaServerBackend(settings.llm.endpoint, model_id=settings.llm.model_id))
-    hold = HoldService(backend, clock=clock)
+        probe = f.llm_probe(settings) if f.llm_probe else http_health_probe(settings.llm.endpoint)
+        supervisor = LlmSupervisor(
+            backend, probe, clock=clock, failure_threshold=settings.llm.failure_threshold,
+            cooldown_s=settings.llm.cooldown_s,
+            on_change=lambda state, info: status.put(("llm", state, json.dumps(info, default=str))),
+        )
+    hold = HoldService(backend, clock=clock, supervisor=supervisor)
 
     config = HubConfig(
         run_mode=settings.run_mode, source_attribution=settings.source_attribution,
@@ -324,13 +339,12 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
              matter_session=settings.matter.session,
              p0_evidence=settings.runtime.p0_evidence or None)
 
-    status: queue.Queue = queue.Queue()
     mqtt = settings.mqtt
     online: dict = {}
     subscriber = MosquittoSubscriber(
         mqtt, [mqtt.trace_topic, mqtt.pressure_topic, mqtt.lux_topic, mqtt.status_topic],
         popen=f.popen,
-        on_status=lambda state, detail: status.put((state, detail)),
+        on_status=lambda state, detail: status.put(("mqtt", state, detail)),
     )
     router = MqttRouter(
         mqtt,
@@ -343,6 +357,8 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
     live = LiveHub(hub, recorder, automation_a, automation_b, senders, subscriber, router,
                    nrf, clock, status, sessions, journal, settings.matter.light_view,
                    settings.matter.subscribe_max_interval_s, open_nrf,
-                   settings.nrf.timeout_ms / 1000, devices_online=online)
+                   settings.nrf.timeout_ms / 1000, devices_online=online, llm=supervisor)
     hub.status_providers.append(live.status)
+    if supervisor is not None:
+        supervisor.start(settings.llm.health_interval_s)
     return live

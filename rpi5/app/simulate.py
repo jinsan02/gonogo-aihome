@@ -28,7 +28,8 @@ from model.clients import NrfInferenceClient  # noqa: E402
 from rpi5.app.hub import Hub, HubConfig, HubEvent  # noqa: E402
 from rpi5.mocks.clock import VirtualClock  # noqa: E402
 from rpi5.mocks.demo_room import MOCK_EPOCH, MOCK_FABRICS, DemoRoom  # noqa: E402
-from rpi5.mocks.llm import ScriptedLlmBackend, VirtualTimeSpawn  # noqa: E402
+from agent import LlamaServerBackend  # noqa: E402
+from rpi5.mocks.llm import RealTimeBackend, ScriptedLlmBackend, VirtualTimeSpawn, run_now  # noqa: E402
 from rpi5.mocks.nrf_device import MockNrfBehavior, MockNrfTransport  # noqa: E402
 from trace.recorder import SQLiteTraceRecorder  # noqa: E402
 
@@ -47,7 +48,7 @@ def fixture_p_q(features: bytes) -> int:
 
 
 def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
-          llm_delay_s: float = 0.8):
+          llm_delay_s: float = 0.8, llm_endpoint: str | None = None, llm_model_id: str = "real"):
     clock = VirtualClock(0.0)
     recorder = SQLiteTraceRecorder(db_path, SCHEMA)
     config = HubConfig()
@@ -68,12 +69,17 @@ def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
         )
         nrf.handshake()
     backend = None
-    if llm:
-        kwargs = {"advance_clock": False}
-        backend = (ScriptedLlmBackend(clock, **kwargs) if llm_answer is None
-                   else ScriptedLlmBackend(clock, llm_answer, **kwargs))
     spawn = VirtualTimeSpawn(clock, llm_delay_s)
-    hold = HoldService(backend, clock=clock, spawn=spawn)
+    if llm and llm_endpoint:
+        # Real llama-server in the loop: synchronous call, virtual time += wall time.
+        backend = RealTimeBackend(LlamaServerBackend(llm_endpoint, model_id=llm_model_id), clock)
+        hold = HoldService(backend, clock=clock, spawn=run_now)
+    else:
+        if llm:
+            kwargs = {"advance_clock": False}
+            backend = (ScriptedLlmBackend(clock, **kwargs) if llm_answer is None
+                       else ScriptedLlmBackend(clock, llm_answer, **kwargs))
+        hold = HoldService(backend, clock=clock, spawn=spawn)
     room = DemoRoom(None, clock)
     hub = Hub(config, recorder, clock=clock, automation_a=room.a, nrf=nrf, hold=hold,
               utc_clock=lambda: MOCK_EPOCH + timedelta(seconds=clock()))
@@ -139,6 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--llm-delay", type=float, default=0.8,
                         help="scripted LLM latency in virtual seconds (>2.5 shows timeout)")
     parser.add_argument("--llm-answer", choices=("wait", "notify", "ignore"), default="wait")
+    parser.add_argument("--llm-endpoint", help="use a real local llama-server instead of the script")
     parser.add_argument("--journal", help="write every hub event as JSON lines")
     args = parser.parse_args(argv)
 
@@ -147,7 +154,8 @@ def main(argv: list[str] | None = None) -> int:
                             ensure_ascii=False)
         clock, recorder, hub, room = build(
             str(Path(tmp) / "sim.sqlite3"), ai=not args.no_ai, llm=not args.no_llm,
-            llm_answer=answer, llm_delay_s=args.llm_delay)
+            llm_answer=answer, llm_delay_s=args.llm_delay, llm_endpoint=args.llm_endpoint,
+            llm_model_id="lfm2.5-1.2b-instruct-q4_k_m")
         try:
             run_demo(room)
         finally:

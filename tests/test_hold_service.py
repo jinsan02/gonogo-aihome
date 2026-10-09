@@ -40,21 +40,23 @@ def make_request(clock: VirtualClock, episode=None) -> HoldRequest:
 
 
 class PromptTests(unittest.TestCase):
-    def test_prompt_carries_only_device_facts_and_allowed_actions(self) -> None:
+    def test_prompt_carries_only_device_facts(self) -> None:
         clock = VirtualClock()
         messages = build_messages(make_request(clock))
         text = messages[1]["content"]
-        allowed = text.split("Allowed: ", 1)[1]
-        self.assertEqual({part.split("=")[0] for part in allowed.split(", ")},
-                         {"wait", "notify", "ignore"})
-        self.assertIn("1. S1 ON OFF->ON +1.5s", text)
-        self.assertIn("2. S2 OFF ON->OFF +38.5s", text)
+        self.assertIn("S1 ON +1.5s; S2 OFF +38.5s", text)
+        self.assertIn("reversals_between_S1_S2=1", text)
+        self.assertIn("gap_s=38.5", text)
         for hidden in ("lux", "pressure", "occupancy", "sleep", "Routine", "case:", "A001"):
             self.assertNotIn(hidden, text)  # no sensor state, no Controller identity
-        self.assertLess(len(text), 400)  # short prompt: prefill dominates Pi latency
+        self.assertLess(len(messages[0]["content"]) + len(text), 700)  # ~170 tokens
 
     def test_parse_answer_tolerates_wrapping_but_not_garbage(self) -> None:
         self.assertEqual(parse_answer('```json\n{"action":"Wait","reason":"지켜봄"}\n```'), ("wait", "지켜봄"))
+        action, reason = parse_answer('{"pattern": "one_change", "action": "wait"}')
+        self.assertEqual(action, "wait")
+        self.assertIn("지켜봅니다", reason)  # fixed Korean text, never model free text
+        self.assertIsNone(parse_answer('{"pattern": "made_up", "action": "wait"}'))
         self.assertIsNone(parse_answer("pause the light"))
         self.assertIsNone(parse_answer('{"action": 3, "reason": "x"}'))
 
@@ -62,9 +64,11 @@ class PromptTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             LlamaServerBackend("http://192.168.0.10:8080")
         body = LlamaServerBackend().build_body(make_request(VirtualClock()))
-        enum = body["response_format"]["schema"]["properties"]["action"]["enum"]
-        self.assertEqual(enum, ["ignore", "notify", "wait"])
+        schema = body["response_format"]["schema"]
+        self.assertEqual(schema["properties"]["action"]["enum"], ["wait", "notify", "ignore"])
+        self.assertEqual(schema["required"], ["pattern", "action"])
         self.assertEqual(body["temperature"], 0)
+        self.assertLessEqual(body["max_tokens"], 32)
 
 
 class HoldServiceTests(unittest.TestCase):

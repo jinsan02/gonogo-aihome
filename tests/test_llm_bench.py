@@ -57,8 +57,7 @@ class LlmBenchTests(unittest.TestCase):
         self.assertEqual(result["within_hold_deadline"], "4/4")
         body = seen[0]
         self.assertEqual(body["response_format"]["schema"]["properties"]["action"]["enum"],
-                         ["ignore", "notify", "wait"])
-        self.assertTrue(body["cache_prompt"])
+                         ["wait", "notify", "ignore"])
         self.assertEqual(body["messages"][0]["content"], seen[1]["messages"][0]["content"])
 
     def test_disallowed_answer_is_counted_invalid(self) -> None:

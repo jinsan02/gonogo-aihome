@@ -86,6 +86,12 @@ timeout_ms = 150
 endpoint = "http://127.0.0.1:8080"
 model_id = "lfm2.5-1.2b-instruct-q4_k_m"     # docs/rpi5/sllm-selection.md (2026-10-09); backup qwen3.5-0.8b
 timeout_ms = 2500
+# Pinned file (LiquidAI/LFM2.5-1.2B-Instruct-GGUF, verified 2026-10-09); preflight checks the hash.
+model_file = "/var/lib/gonogo/models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf"
+model_sha256 = "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5"
+health_interval_s = 5.0
+failure_threshold = 3                # consecutive failures before the circuit opens
+cooldown_s = 30.0                    # no LLM calls while open; Hold -> wait immediately
 
 [dashboard]
 bind = "127.0.0.1"                  # use the LAN address only with an operator token set

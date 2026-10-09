@@ -12,6 +12,7 @@ from .contracts import (
 )
 from .hold_service import HoldRecord, HoldService
 from .prompt import build_messages, parse_answer
+from .supervisor import LlmState, LlmSupervisor, http_health_probe
 
 __all__ = (
     "BackendError",
@@ -25,8 +26,11 @@ __all__ = (
     "HoldService",
     "InteractionEvidence",
     "LlamaServerBackend",
+    "LlmState",
+    "LlmSupervisor",
     "RawAnswer",
     "build_messages",
+    "http_health_probe",
     "parse_answer",
     "resolve_hold",
 )

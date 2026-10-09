@@ -108,9 +108,17 @@ class PreflightTests(unittest.TestCase):
             self.settings(state_dir=str(ROOT), ai_enabled=True, llm_enabled=True),
             which=lambda b: "/usr/bin/" + b, exists=lambda p: True,
             port_free=lambda h, p: True, http_ok=lambda u: True,
+            sha256=lambda p: "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
         )
         status = {c.name: c.status for c in checks}
         self.assertEqual((status["nRF device"], status["llama-server"]), ("ok", "ok"))
+        self.assertEqual(status["llm model sha256"], "ok")
+        tampered = preflight.run_checks(
+            self.settings(state_dir=str(ROOT), llm_enabled=True),
+            which=lambda b: "/usr/bin/" + b, exists=lambda p: True,
+            port_free=lambda h, p: True, http_ok=lambda u: True, sha256=lambda p: "0" * 64,
+        )
+        self.assertEqual({c.name: c.status for c in tampered}["llm model sha256"], "fail")
 
     def test_bad_config_fails_cleanly(self) -> None:
         out = io.StringIO()

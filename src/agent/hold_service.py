@@ -22,6 +22,7 @@ from .contracts import (
     resolve_hold,
 )
 from .prompt import parse_answer
+from .supervisor import LlmSupervisor
 
 Spawn = Callable[[Callable[[], None]], None]
 _NOT_APPLIED = frozenset({
@@ -54,10 +55,13 @@ class HoldService:
         *,
         clock: Callable[[], float],
         spawn: Spawn = _thread_spawn,
+        supervisor: LlmSupervisor | None = None,
     ) -> None:
         self._backend = backend
         self._clock = clock
         self._spawn = spawn
+        self.supervisor = supervisor
+        self._in_flight: HoldRecord | None = None
         self._lock = threading.Lock()
         self._records: dict[UUID, HoldRecord] = {}
         self.calls_total = 0
@@ -85,6 +89,20 @@ class HoldService:
             record.error = "llm_disabled"
             record.done.set()
             return record
+        if self.supervisor is not None:
+            allowed, why = self.supervisor.allow_call()
+            if not allowed:
+                record.error = why  # no call: immediate Rule default (wait)
+                record.done.set()
+                return record
+        with self._lock:
+            busy = self._in_flight is not None and not self._in_flight.done.is_set()
+            if not busy:
+                self._in_flight = record
+        if busy:
+            record.error = "llm_busy"  # one Hold at a time on a 4-core Pi
+            record.done.set()
+            return record
         self.calls_total += 1
         self.calls_scene += 1
         backend = self._backend
@@ -95,12 +113,22 @@ class HoldService:
                 answer = backend.complete(request, timeout)
             except BackendError as exc:
                 record.error = str(exc) or "backend_error"
+                if self.supervisor is not None:
+                    self.supervisor.record(False, record.error)
+                record.done.set()
+                return
+            except Exception as exc:  # noqa: BLE001 - never leave a Hold hanging
+                record.error = f"internal:{exc.__class__.__name__}"
+                if self.supervisor is not None:
+                    self.supervisor.record(False, record.error)
                 record.done.set()
                 return
             received = self._clock()
             record.raw_text = answer.text
             record.model_id = answer.model_id
             parsed = parse_answer(answer.text)
+            if self.supervisor is not None:
+                self.supervisor.record(parsed is not None, None if parsed else "malformed_answer")
             action, reason = parsed if parsed else ("<malformed>", "")
             record.response = HoldResponse(
                 request.request_id, request.episode_id, action, reason, received

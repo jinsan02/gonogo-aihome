@@ -121,6 +121,10 @@
     no_recent_local: "최근 직접 조작 없음", no_linked_automation: "연동 자동화 아님", source_unverified: "출처 미검증",
     mock_source_in_live_mode: "실물 모드에 모의 출처", not_no_go: "No-Go 아님",
   };
+  const LLM_ERR = {
+    llm_busy: "다른 Hold 처리 중 → 대기", llm_down: "LLM 중단 → 규칙 기본값", llm_loading: "LLM 로딩 중 → 규칙 기본값",
+    llm_circuit_open: "LLM 일시 차단 → 규칙 기본값", llm_unknown: "LLM 확인 중 → 규칙 기본값", llm_disabled: "LLM 꺼짐",
+  };
   const ACTIONS = { wait: "대기", notify: "알림", ignore: "무시", pause: "정지" };
   const AI_SRC = { nrf: "nRF54 결과", fallback: "Pi 예비 판단", unavailable: "AI 응답 없음 · 규칙만", off: "AI 꺼짐 · 규칙만" };
 
@@ -179,7 +183,7 @@
         break;
       case "hold_resolved":
         $("llm").textContent = d.action ? `${ACTIONS[d.action]}` : "적용 안 함";
-        $("llmSub").textContent = `${HOLD[d.status]}${d.elapsed_s != null ? ` · ${d.elapsed_s.toFixed(1)}초` : ""}${d.reason ? ` · “${d.reason}”` : ""}`;
+        $("llmSub").textContent = `${HOLD[d.status]}${d.elapsed_s != null ? ` · ${d.elapsed_s.toFixed(1)}초` : ""}${d.reason ? ` · “${d.reason}”` : ""}${d.error ? ` · ${LLM_ERR[d.error] || d.error}` : ""}`;
         break;
       case "ai_toggled": $("aiBtn").textContent = d.enabled ? "AI 경로 끄기" : "AI 경로 켜기"; break;
     }
@@ -205,6 +209,7 @@
     for (const [name, c] of Object.entries(dev.chip_tool || {}))
       parts.push(`${name} ${c.alive ? (c.light == null ? "상태 미수신" : c.light ? "ON" : "OFF") : "중단"}`);
     if (dev.nrf) parts.push(`nRF ${dev.nrf.ready ? "준비" : "미연결"}`);
+    if (dev.llm) parts.push(`LLM ${({ready: "준비", loading: "로딩 중", down: "중단", circuit_open: "일시 차단", unknown: "확인 중", disabled: "꺼짐"})[dev.llm.state] || dev.llm.state}`);
     for (const [id, on] of Object.entries(dev.esp || {})) parts.push(`${id} ${on ? "온라인" : "오프라인"}`);
     if (dev.input_errors) parts.push(`입력 오류 ${dev.input_errors}`);
     $("devices").textContent = parts.length ? parts.join(" · ") : "모의 실행 (실물 장치 없음)";

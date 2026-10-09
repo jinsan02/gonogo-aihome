@@ -1,7 +1,8 @@
 # Hold-only Small LLM (llama.cpp llama-server), loopback only. OPTIONAL and disabled by default.
 # Requires separate approval to obtain llama-server and the model file; neither is downloaded
 # by this repository. Selected model (docs/rpi5/sllm-selection.md): LiquidAI
-# LFM2.5-1.2B-Instruct-GGUF, Q4_K_M (LFM Open License v1.0). Keep --host 127.0.0.1.
+# LFM2.5-1.2B-Instruct-GGUF, Q4_K_M (LFM Open License v1.0). llama.cpp pinned to b11172
+# (built natively on the Pi; no Docker). Keep --host 127.0.0.1.
 [Unit]
 Description=Go/No-Go Hold LLM (llama-server, loopback)
 After=network.target
@@ -12,7 +13,7 @@ User=gonogo
 Group=gonogo
 ExecStart=/opt/gonogo/llama/llama-server --host 127.0.0.1 --port 8080 \
     --model /var/lib/gonogo/models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf \
-    --threads 4 --ctx-size 2048 --parallel 1 --n-predict 48
+    --threads 4 --ctx-size 2048 --parallel 1 --n-predict 32
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=yes

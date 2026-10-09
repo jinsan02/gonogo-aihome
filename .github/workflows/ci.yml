@@ -25,3 +25,22 @@ jobs:
 
       - name: Run standard-library tests
         run: python -m unittest discover -s tests -p "test_*.py"
+
+  python-compat:
+    # Pi 5 runs Debian 13 (Python 3.13); 3.11 is the minimum the hub supports.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run standard-library tests
+        run: python -m unittest discover -s tests -p "test_*.py"

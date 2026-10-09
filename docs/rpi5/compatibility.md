@@ -1,0 +1,45 @@
+# 전체 시스템 호환성 점검 (Docker 없이 네이티브 실행)
+
+2026-10-09 · Part 2. 결론: **Go/No-Go는 Docker 없이 Pi에서 네이티브로 실행합니다.** 허브는 Python 표준 라이브러리만 쓰고, LLM 실행기(llama.cpp)는 C/C++ 실행 파일이라 컨테이너가 필요 없습니다. 실물 Pi에서 확인하지 않은 항목은 `[Pi 확인]`으로 표시합니다.
+
+## 구성요소별
+
+| 구성요소 | Pi 실행 방식 | 호환성 근거 | 위험·조치 |
+|---|---|---|---|
+| 허브 (`rpi5/`, `src/`) | `/opt/gonogo/venv` Python, systemd | 표준 라이브러리만 사용(외부 패키지 0). Python 3.11 이상 필요(`tomllib`, `StrEnum`). Debian 13 기본 Python 3.13. CI에서 3.11·3.12·3.13 테스트 | 낮음 |
+| LLM 실행기 llama.cpp | 네이티브 `llama-server` (Docker 불필요) | 고정 버전 **b11172 (2026-09-24)**. 노트북에서 같은 빌드로 LFM2.5 로드·응답 확인. GGUF 모델 파일은 OS·CPU와 무관하게 같은 파일을 씀 | Pi에서는 **소스 빌드 권장**: `cmake -B build -DGGML_NATIVE=ON -DLLAMA_CURL=OFF && cmake --build build -j4 --target llama-server` (Cortex-A76 dotprod·fp16 활용). 공식 `ubuntu-arm64` 실행 파일도 있으나 라이브러리 의존성은 `[Pi 확인]` |
+| LLM 모델 LFM2.5-1.2B Q4_K_M | `/var/lib/gonogo/models/` | 공식 GGUF, SHA256 고정(`hub.toml`의 `model_sha256`, preflight가 검사). LFM2 구조는 b11172에서 지원 확인 | Pi 속도는 `[Pi 확인]` (아래 지연 참고) |
+| chip-tool (Matter A/B) | 네이티브, Controller별 `interactive` 세션 | connectedhomeip 빌드 산출물 | **가장 큰 위험.** ESP의 esp-matter와 같은 계열로 고정해야 함(PR #11 E7, Part 1 답변 대기). 구버전 connectedhomeip는 Debian 13의 GCC 14·Python 3.13에서 빌드가 실패할 수 있음 → 실패하면 **빌드용으로만** Debian 12 환경(컨테이너 또는 다른 기기)에서 arm64 chip-tool을 만들어 복사. 실행은 여전히 네이티브 |
+| Mosquitto | Debian 패키지 2.0.x | 사용하는 기능(`per_listener_settings`, 비밀번호 파일, ACL `%u` 패턴, `mosquitto_sub -F "%t %x"`, `--id-prefix`, 옵션 파일)은 2.0에 있음 | 낮음 |
+| nRF 시리얼 | 커널 `cdc_acm` + `termios` | Linux pty로 CI 시험. udev 이름 고정 | 앱 UART 인터페이스 번호·포트 열 때 리셋 `[Pi 확인]`, 바이너리 펌웨어는 Part 3 일정 |
+| systemd 서비스 | Debian 13 systemd | 사용한 보안 옵션은 모두 표준 | 낮음 |
+| 대시보드 | 브라우저(노트북) | 표준 HTTP + SSE, 외부 라이브러리 없음 | 낮음 |
+| 시각 동기화 | chrony(Pi) ← ESP SNTP | Debian 기본 | ESP 설정은 Part 1 (PR #11 1.6) |
+
+## 같은 Pi의 기존 서비스와의 충돌
+
+기존 SafeWave는 Docker로 돌고 있습니다. Go/No-Go는 Docker를 쓰지 않으므로 런타임 충돌은 없지만 **포트와 메모리**는 겹칠 수 있습니다.
+
+| 자원 | Go/No-Go 사용 | 확인 |
+|---|---|---|
+| 1883 (MQTT) | Mosquitto | SafeWave가 자체 브로커를 1883에 띄우고 있으면 충돌 `[Pi 확인]` |
+| 8080 | llama-server (loopback) | 다른 서비스가 쓰면 `hub.toml`·서비스 파일의 포트를 함께 변경 |
+| 8081 | 대시보드 | preflight가 비어 있는지 검사 |
+| 메모리 | LLM 약 0.9GB + chip-tool 2개 + 허브·브로커 | 시연 때 SafeWave 중지 결정(호스트 결정안) 유지 |
+
+## LLM 지연 (노트북 실측 → Pi 추정)
+
+노트북(x86, 4스레드) 실측: 프롬프트 약 182토큰 처리 ~0.45초(약 400 tok/s), 출력 약 16토큰 ~0.23초(약 69 tok/s), **전체 중앙값 0.67초 / 최대 0.72초**. 이 모델은 하이브리드 구조라 요청마다 프롬프트 전체를 다시 처리합니다(접두 캐시 재사용 안 됨, 확인함). Pi 5는 노트북보다 느리므로 **1.5초 예산을 넘을 가능성**이 있습니다. Pi에서 `scripts/rpi5/llm_bench.py`로 확인하고, 넘으면 장면 C 화면에는 "No-Go로 대체"가 사실대로 표시됩니다.
+
+## 예외 처리·대체 흐름 (LLM)
+
+| 상황 | 동작 | 확인 |
+|---|---|---|
+| 정상 | 허용된 행동 적용, 이유는 패턴별 고정 한국어 문장 | 노트북 실서버 |
+| 늦은 답·잘못된 답·서버 오류 | 규칙 기본값 `wait` | 단위 테스트 |
+| 서버 중단·로딩 중 | **호출하지 않고 즉시 `wait`**, 화면에 "LLM 중단" | 노트북에서 서버를 강제 종료해 확인 (0.0초) |
+| 3회 연속 실패 | 30초 동안 호출 차단 후 한 번 시험 호출 | 단위 테스트 |
+| Hold 처리 중 새 Hold | 대기열에 넣지 않고 `wait` (Pi 4코어 보호) | 단위 테스트 |
+| 서버 재시작 | 상태 감시(5초)가 감지 → 예열 1회 → 준비 | 노트북 실서버 |
+| 모델 파일 손상·교체 | preflight가 SHA256 불일치를 실패로 보고 | 단위 테스트 |
+| 예비 모델 전환 | 자동 전환하지 않음(시연 재현성). 설정의 모델 파일·`model_id`만 바꿈 | — |

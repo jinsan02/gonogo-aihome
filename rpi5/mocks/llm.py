@@ -58,6 +58,33 @@ class DeferredSpawn:
             job()
 
 
+class RealTimeBackend:
+    """Wrap a real backend (e.g. llama-server) for a VirtualClock room.
+
+    The call runs synchronously and virtual time advances by the measured
+    wall-clock time, so a real model's latency is judged honestly against
+    the Hold deadline and the next Rule No-Go.
+    """
+
+    def __init__(self, backend, clock: VirtualClock) -> None:
+        import time
+
+        self._backend = backend
+        self._clock = clock
+        self._wall = time.monotonic
+        self.model_id = getattr(backend, "model_id", "real")
+        self.wall_latencies: list[float] = []
+
+    def complete(self, request: HoldRequest, timeout_s: float) -> RawAnswer:
+        start = self._wall()
+        try:
+            return self._backend.complete(request, timeout_s)
+        finally:
+            elapsed = self._wall() - start
+            self.wall_latencies.append(elapsed)
+            self._clock.advance(elapsed)
+
+
 def run_now(job: Callable[[], None]) -> None:
     job()
 

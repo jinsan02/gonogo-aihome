@@ -40,7 +40,8 @@ def _which(binary: str) -> str | None:
 def run_checks(settings: HubSettings, *, which: Callable[[str], str | None] = _which,
                exists: Callable[[str], bool] = os.path.exists,
                port_free: Callable[[str, int], bool] | None = None,
-               http_ok: Callable[[str], bool] | None = None) -> list[Check]:
+               http_ok: Callable[[str], bool] | None = None,
+               sha256: Callable[[str], str] | None = None) -> list[Check]:
     checks: list[Check] = []
 
     def add(name: str, ok: bool, detail: str, *, warn: bool = False) -> None:
@@ -74,6 +75,14 @@ def run_checks(settings: HubSettings, *, which: Callable[[str], str | None] = _w
         url = settings.llm.endpoint.rstrip("/") + "/health"
         ok = (http_ok or _http_ok)(url)
         add("llama-server", ok, url)
+        model = settings.llm.model_file
+        if model:
+            present = exists(model)
+            add("llm model file", present, model)
+            if present and settings.llm.model_sha256:
+                digest = (sha256 or _sha256)(model)
+                add("llm model sha256", digest == settings.llm.model_sha256,
+                    "matches pinned hash" if digest == settings.llm.model_sha256 else f"got {digest[:16]}…")
     token = os.environ.get("GONOGO_OPERATOR_TOKEN", "")
     loopback = settings.dashboard.bind in ("127.0.0.1", "localhost", "::1")
     add("operator token", bool(token) or loopback,
@@ -81,6 +90,16 @@ def run_checks(settings: HubSettings, *, which: Callable[[str], str | None] = _w
     free = (port_free or _port_free)(settings.dashboard.bind, settings.dashboard.port)
     add("dashboard port free", free, f"{settings.dashboard.bind}:{settings.dashboard.port}")
     return checks
+
+
+def _sha256(path: str) -> str:
+    import hashlib
+
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _port_free(host: str, port: int) -> bool:

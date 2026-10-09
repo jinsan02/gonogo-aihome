@@ -53,6 +53,9 @@ CASES = {
                              ("CASE", B, "OFF", True, False, 45.0),
                              ("CASE", A, "ON", False, True, 50.0)],
 }
+# Design expectation per case (not ground truth): one reversal after a gap -> wait;
+# two or more reversals -> notify.
+EXPECTED = {"scene_c_first_b_off": "wait", "long_gap_no_local": "wait", "second_long_reversal": "notify"}
 SCENE_C_BUDGET_S = 1.5
 HOLD_DEADLINE_S = 2.5
 
@@ -68,6 +71,7 @@ def run_bench(backend, runs: int, clock=time.monotonic) -> dict:
     latencies: list[float] = []
     statuses = Counter()
     actions = Counter()
+    matches = 0
     errors = Counter()
     samples: list[dict] = []
     names = list(CASES)
@@ -95,8 +99,10 @@ def run_bench(backend, runs: int, clock=time.monotonic) -> dict:
             statuses[resolution.status.value] += 1
             if resolution.status is HoldResolutionStatus.ACCEPTED:
                 actions[resolution.action.value] += 1
+                matches += resolution.action.value == EXPECTED[name]
         if len(samples) < 6:
-            samples.append({"case": name, "s": round(elapsed, 3), "raw": answer.text[:200]})
+            samples.append({"case": name, "s": round(elapsed, 3), "raw": answer.text[:200],
+                            "shown_reason": reason})
     warm = len(latencies)
     return {
         "model_id": getattr(backend, "model_id", None),
@@ -108,6 +114,7 @@ def run_bench(backend, runs: int, clock=time.monotonic) -> dict:
         "within_hold_deadline": f"{sum(t < HOLD_DEADLINE_S for t in latencies)}/{warm}",
         "statuses": dict(statuses),
         "actions": dict(actions),
+        "matches_expected": f"{matches}/{warm}",
         "backend_errors": dict(errors),
         "samples": samples,
     }

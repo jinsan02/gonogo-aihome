@@ -48,4 +48,6 @@ sudo -u gonogo chip-tool pairing code 0x2001 <출력된 manual code> --commissio
 | V8 Hold 응답 | 장면 C 20회 (LLM 1.5초 여유 주의) | `V8_hold_elapsed_s`, `V8_hold_status` |
 | 명령 지연 | 전체 | `command_latency_s` (chip-tool interactive 기준) |
 
+LLM(선택): llama.cpp **b11172**를 Pi에서 소스 빌드(`git clone --branch b11172 --depth 1 https://github.com/ggml-org/llama.cpp && cmake -B build -DGGML_NATIVE=ON -DLLAMA_CURL=OFF && cmake --build build -j4 --target llama-server`), 실행 파일을 `/opt/gonogo/llama/`에, 모델을 `/var/lib/gonogo/models/`에 두고 preflight로 SHA256 확인 → `systemctl start gonogo-llm` → `llm_bench.py --runs 20`. 상세는 [호환성 점검](compatibility.md).
+
 nRF는 udev 규칙을 채운 뒤(`configs/local/99-gonogo-nrf.rules`) `ai_enabled = true`, LLM은 실행 파일·모델 승인 후 `gonogo-llm.service`와 `llm_enabled = true`로 켭니다. 실측 결과가 나오기 전에는 문서에 숫자를 채우지 않습니다.
