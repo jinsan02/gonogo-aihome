@@ -28,6 +28,9 @@
 | R7 Hold LLM | `src/agent/hold_service.py`, `backend.py`, `prompt.py` | 비동기, 2.5초 timeout→wait, No-Go가 대기 중 Hold를 대체, 장면 reset 후 답 폐기, loopback llama.cpp 백엔드(실서버 미검증, 모델 미다운로드) |
 | R8 조립·모의 실행 | `rpi5/app/hub.py`, `rpi5/app/simulate.py`, `rpi5/mocks/` | 장면 A/B/C 전체를 모의 방으로 실행, 이벤트 로그(JSONL 선택) |
 
+| 화면 | `rpi5/dashboard/` | 표준 라이브러리 HTTP + SSE. 발표 화면 `/`, 운영 화면 `/operator`(토큰). 장면 구분·A 정지 해제·AI 경로 스위치, 모의 모드에서만 LOCAL/압력 입력 |
+| 설정·실물 조립 | `rpi5/app/config.py`, `mqtt_input.py`, `live.py` | `hub.toml` 엄격 검사(인라인 비밀·live의 mock 출처·근거 없는 P0 거부), `mosquitto_sub` 기반 MQTT 입력, chip-tool 작업 스레드, 판정·Hold·A 조치·운영 기록 DB 저장 |
+
 모의 실행: `python -m rpi5.app.simulate` (옵션 `--no-ai`, `--no-llm`, `--llm-delay 2.0`, `--llm-answer notify`, `--journal tmp/run.jsonl`). 출력은 **모의 출처·고정 AI 값·스크립트 LLM 답**이며 측정값이 아닙니다.
 
 검사: 저장소 계약 OK, 표준 라이브러리 테스트 통과(Windows에서 pty 1개 건너뜀, Linux CI에서 실행). uv Python 3.12 사용, 패키지 설치 없음.
@@ -38,13 +41,16 @@
 2. **장면 C의 LLM 응답 시간 여유는 2.5초가 아니라 약 1.5초**입니다. Hold(B OFF) 다음 A ON이 1.5초 뒤에 오고, 그 A ON이 No-Go라서 대기 중 Hold를 대체합니다. LLM이 1.5초 안에 답하지 못하면 화면에는 "LLM 답: 대기" 대신 "No-Go로 대체"가 나옵니다. V8 실측 목표를 1.5초 미만으로 잡거나, 시나리오 C 대사를 이 경우까지 포함하도록 맞춰야 합니다.
 3. A 정지는 Rule 판정 직후 적용하고 nRF 추론(참고값)은 그 뒤에 호출합니다. nRF 150ms가 V6(1.5초 미만) 예산을 쓰지 않습니다.
 
+화면 리허설: `python -m rpi5.app.serve --mock` → 출력된 `/operator#t=...` 링크. Pi 실물: `python -m rpi5.app.serve --config /etc/gonogo/hub.toml` (LAN 노출 시 `GONOGO_OPERATOR_TOKEN` 필수).
+
+PR #12(내부 스키마)는 Part 3 승인 후 `model_id` 형식(`0x`+대문자 16진수 8자리) CHECK·테스트를 반영해 **병합**했고, 이 브랜치에 main을 병합했습니다.
+
 ## 다음 작업 (노트북)
 
-1. **실제 입력 어댑터**: `mosquitto_sub` 하위 프로세스로 MQTT Trace 수신(파이썬 패키지 설치 없음), 압력 MQTT → 자동화 B, 조도 경로(Matter Illuminance 또는 MQTT, Part 1 결정 대기).
-2. **Controller 구독**: chip-tool interactive 모드로 OnOff 구독·명령(매번 프로세스를 띄우면 CASE 세션 수립으로 수 초가 걸릴 수 있음, Pi 실측 필요).
-3. **판정·Hold 기록의 DB 저장**: 현재는 이벤트 메모리/JSONL. 스키마의 `gate_decisions`, `inference_results`, `hold_*`, `automation_actions`, `operation_markers`에 기록.
-4. **대시보드**: 표준 라이브러리 HTTP + SSE로 이벤트 스트림 표시, 장면 구분/A 정지 해제 버튼.
-5. **설정 로더**: `configs/rpi5/hub.example.toml`을 `tomllib`로 읽어 HubConfig·임계값·Controller identity 구성.
+1. **Controller 구독**: chip-tool interactive 모드로 Controller별 OnOff 구독·명령. 현재 자동화의 조명 상태는 임시로 최신 Trace `post_state`를 씁니다. 매번 프로세스를 띄우는 chip-tool은 CASE 세션 수립으로 수 초가 걸릴 수 있어 Pi 실측이 필요합니다.
+2. **조도 경로 확정**: Matter Illuminance 또는 MQTT (Part 1 결정 대기). 압력·조도 MQTT payload `{"value": n}`도 제안 상태입니다.
+3. **배포 파일**: systemd 서비스, udev(`/dev/gonogo-nrf`), Mosquitto 설정(Pi는 127.0.0.1 리스너, ESP는 인증된 LAN 리스너).
+4. **Pi fallback 추정기**: 현재 없음(nRF가 없으면 `unavailable`, 규칙만). 필요하면 학습 결과로 별도 승인 후 추가.
 
 그 뒤 실물: Pi SSH 복구 → Pi 구성 → Part 1과 **A→B→A 30회 Source Kill Test**(오분류 0·누락 0). 그 증거 전에는 `SourceAttribution.P0_VERIFIED`를 설정하지 않습니다. live 모드에서 mock 출처는 설정 단계에서 거부됩니다.
 
