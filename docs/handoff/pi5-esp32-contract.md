@@ -1,8 +1,9 @@
 # 계약: Raspberry Pi 5 ↔ ESP32-S3
 
-- 버전: v0.1 (제안) · 2026-10-06
+- 버전: **v0.2 (연결 방식 제안, Part 1·2 합의 대기)** · 최초 2026-10-06 / 연결 검토 2026-10-09
 - 경계: Part 2 (Pi 5, 허브) ↔ Part 1 (ESP32-S3, Matter 전구)
 - 표기: `[기준선]` 이미 정해짐 · `[제안]` 합의 필요 · `[확인]` 실물·SDK 검증 필요
+- 연결 결정 근거: [ADR 0003](../decisions/0003-esp32-pi5-transport.md). 다른 프로젝트의 UDP 운영 기록은 손실·상태 감시의 **참고 사례**이며 Go/No-Go 실측값이 아니다.
 
 ```text
 Pi 5                                             ESP32-S3
@@ -22,10 +23,10 @@ Pi 5                                             ESP32-S3
 |---|---|---|---|
 | 1.1 | 네트워크 | 시연 전용 공유기 하나. ESP32는 **2.4GHz**, Pi는 유선. 인터넷 불필요 | [제안] |
 | 1.2 | 공유기 설정 | IPv6 켜기, 멀티캐스트(mDNS) 허용, AP(클라이언트) 격리 끄기 | [제안] |
-| 1.3 | 주소 | Pi `192.168.50.10` 고정. ESP32는 DHCP를 쓰고 공유기에서 주소를 예약 (주 보드 `.21`, 예비 보드 `.22`) | [제안] |
+| 1.3 | 주소 | 시연 공유기에서 Pi 주소를 DHCP 예약하거나 검증된 고정 주소로 관리. ESP32는 DHCP. **실측 전 주소를 펌웨어/공개 계약에 고정하지 않음** | [제안] [확인] |
 | 1.4 | Wi-Fi 정보 전달 | Matter 등록 과정(BLE)에서 Controller A가 넘겨줍니다. **펌웨어에 SSID를 하드코딩하지 않습니다.** | [제안] |
-| 1.5 | MQTT·NTP 주소 | 펌웨어 설정값(`sdkconfig`의 로컬 전용 파일 또는 NVS)으로 넣고, 비밀번호는 Git에 올리지 않습니다 | [제안] |
-| 1.6 | 시각 | ESP32는 SNTP 서버로 Pi(chrony)를 씁니다. Trace 시각은 UTC입니다 | [제안] |
+| 1.5 | MQTT·NTP 주소 | **운영 목적지는 Pi 한 곳**. 펌웨어 설정값(`sdkconfig`의 로컬 전용 파일 또는 NVS)으로 넣고, 비밀번호는 Git에 올리지 않습니다. 노트북 동시 송신/다른 프로젝트 주소는 사용하지 않습니다 | [제안] |
+| 1.6 | 시각 | Pi SNTP/chrony 사용 가능 여부는 실물 확인. Trace의 기기 내 순서·간격은 `boot_id`/`seq`/`mono_ms`를 기준으로 하고, UTC 미동기 시 `time_synced=false` 및 Pi 수신 시각을 별도 기록 | [제안] [확인] |
 
 ## 2. ① Matter 제어 경로
 
@@ -109,14 +110,16 @@ Fabric Index는 기기 안에서 등록 순서로 붙는 번호라서, 다시 �
 
 | # | 항목 | 내용 | 구분 |
 |---|---|---|---|
-| 5.1.1 | 프로토콜 | MQTT 3.1.1, 브로커 Pi `192.168.50.10:1883`, 사용자 인증(익명 금지) | [제안] |
+| 5.1.1 | 프로토콜 | Matter 제어와 별도인 **ESP→Pi Trace**는 MQTT 3.1.1, QoS 1. 브로커는 시연 LAN의 Pi(기본 포트 1883, 실제 주소 로컬 설정), 사용자 인증/토픽 ACL, 익명·공개 인터넷 노출 금지. UDP는 주 Trace 경로로 사용하지 않음 | [제안] |
 | 5.1.2 | Client ID | `gonogo-<device_id>` | [제안] |
 | 5.1.3 | `device_id` | `esp32s3-<MAC 뒤 6자리 소문자 hex>` | [제안] |
-| 5.1.4 | Trace 토픽 | `gonogo/v1/<device_id>/trace`, **QoS 1**, retain 없음 | [제안] |
+| 5.1.4 | Trace 토픽 | `gonogo/v1/<device_id>/trace`, ESP Publish와 Pi Subscribe **모두 QoS 1**, retain 없음 | [제안] |
 | 5.1.5 | 상태 토픽 | `gonogo/v1/<device_id>/status`, QoS 1, **retain**. 10초마다 갱신. Last Will로 `{"online": false}` | [제안] |
 | 5.1.6 | 설정 토픽 (선택) | `gonogo/v1/<device_id>/config`, Pi → 기기, retain. 예: 출처 표시 LED 색. 판정에 영향을 주는 값은 넣지 않습니다 | [제안] 선택 |
 | 5.1.7 | Keepalive | 15초 | [제안] |
-| 5.1.8 | USB 대조 출력 | 같은 JSON을 USB 시리얼에 `TRACE ` 접두어를 붙여 한 줄로 출력합니다. Kill Test에서 MQTT 기록과 비교합니다 | [제안] |
+| 5.1.8 | USB 대조 출력 | 같은 JSON을 USB 시리얼에 `TRACE ` 접두어를 붙여 한 줄로 출력합니다. Kill Test에서 MQTT 기록과 비교합니다. USB 포트/동시 출력 가능 여부는 Part 1 실물 확인 | [제안] [확인] |
+
+MQTT QoS 1의 PUBACK은 **브로커가 Publish를 받았다는 전송 단계 확인**이지 Pi의 recorder가 영구 저장했다는 확인이 아닙니다. QoS 1은 중복 가능하므로 device/boot/seq 멱등 처리가 필요합니다. 다른 프로젝트의 UDP 패킷·포트·주소·Redis·Docker는 이 계약에 복사하지 않습니다. [OASIS MQTT 3.1.1](https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html)
 
 ### 5.2 메시지 형식
 
@@ -144,7 +147,7 @@ Fabric Index는 기기 안에서 등록 순서로 붙는 번호라서, 다시 �
 | `schema_version` | `"trace/1"` | 형식 버전 |
 | `device_id` | 5.1.3 형식 | 기기 구분 |
 | `seq` | 정수, 부팅마다 1부터 증가 | **누락 검출** (Kill Test "누락 0") |
-| `boot_id` | 부팅마다 새로 만드는 8자리 hex | 재부팅 구분, 중복 제거 키 `(boot_id, seq)` |
+| `boot_id` | 부팅마다 새로 만드는 8자리 hex | 재부팅 구분, 중복 제거 키 `(device_id, boot_id, seq)` |
 | `mono_ms` | 부팅 후 경과 ms | 시각 동기화 전에도 순서 보장 |
 | `time_synced` | boolean | SNTP 동기화 여부. `false`면 Pi는 수신 시각을 함께 씁니다 |
 | `case_peer_node_id` | 16자리 hex 또는 `null` | 기존 스키마의 선택 필드를 형식만 고정 |
@@ -155,6 +158,8 @@ Fabric Index는 기기 안에서 등록 순서로 붙는 번호라서, 다시 �
 
 `p_repeat`, `confidence`, `decision`은 **기기가 채우지 않습니다.** Pi가 Recorder에 저장할 때 붙입니다. 기기 Trace에 A/B 라벨도 넣지 않습니다.
 
+MQTT client 인증·IP·MAC은 **전송 기기 식별/접근 제한**에만 쓰며 인증된 CASE peer의 대체물이 아닙니다. Pi는 등록 근거(Source Registry)와 실제 `fabric_context` + `case_peer_node_id`를 대조하고 불명확한 Source를 A/B로 임의 보정하지 않습니다. 같은 상태를 유지한 Command도 새 Interaction 1건이며, 살아 있다는 표시를 위해 예전 Trace를 다시 생성하지 않습니다.
+
 예시: [`examples/trace-case.json`](examples/trace-case.json), [`examples/trace-local.json`](examples/trace-local.json), [`examples/trace-group.json`](examples/trace-group.json), [`examples/esp32-status.json`](examples/esp32-status.json)
 
 ### 5.3 신뢰성
@@ -163,14 +168,14 @@ Fabric Index는 기기 안에서 등록 순서로 붙는 번호라서, 다시 �
 |---|---|---|---|
 | 5.3.1 | 생성 시점 | 속성 적용이 끝나 `post_state`가 정해진 뒤 만듭니다. Trace 생성과 전송은 **별도 태스크**에서 해서 Matter 처리를 늦추지 않습니다 | [제안] |
 | 5.3.2 | Interaction 1건 = Trace 1건 | ON 상태에서 ON 명령이 와도 기록합니다. 상태 변화가 없어도 의도는 중요합니다 | [기준선] |
-| 5.3.3 | 버퍼 | 최근 256건 링 버퍼. 브로커와 연결이 끊기면 재연결 후 순서대로 다시 보냅니다 | [제안] |
-| 5.3.4 | 중복 | QoS 1이라 중복이 올 수 있습니다. Pi가 `(boot_id, seq)`로 제거합니다 | [제안] |
-| 5.3.5 | 누락 판정 | 같은 `boot_id` 안에서 `seq`가 비면 누락입니다. 버퍼가 넘치면 상태 메시지의 `trace_dropped`를 올립니다 | [제안] |
+| 5.3.3 | 버퍼 | 최근 256건 링 버퍼 제안. 브로커와 끊기면 재연결 후 순서대로 다시 보냅니다. **PUBACK 전에는 폐기하지 않음**. 재부팅/전원 손실·버퍼 overflow 때는 보장하지 않고 `trace_dropped`/gap으로 드러냄 | [제안] [확인] |
+| 5.3.4 | 중복 | QoS 1이라 중복이 올 수 있습니다. Pi가 `(device_id, boot_id, seq)`로 멱등 처리합니다. MQTT DUP 비트만으로 애플리케이션 중복을 판정하지 않음 | [제안] |
+| 5.3.5 | 누락 판정 | 같은 `device_id`·`boot_id` 안에서 `seq`가 비면 누락입니다. 버퍼가 넘치면 상태 메시지의 `trace_dropped`를 올립니다. 단순 수신 `last_seen`은 유효한 새 Trace/Source 확인과 다름 | [제안] |
 | 5.3.6 | 순서 | Pi는 `(boot_id, seq)` 순서를 기준으로 처리하고, 도착 순서는 참고만 합니다 | [제안] |
 
 ### 5.4 상태 메시지 (retain)
 
-`online`, `device_id`, `boot_id`, `uptime_s`, `rssi`, `free_heap`, `fabrics`(등록된 Fabric 수), `last_seq`, `trace_dropped`, `pase_commands`, `fw_version`. 예시는 `examples/esp32-status.json`입니다. `[제안]`
+`online`, `device_id`, `boot_id`, `uptime_s`, `rssi`, `free_heap`, `fabrics`(등록된 Fabric 수), `last_seq`, `trace_dropped`, `pase_commands`, `fw_version`. 예시는 `examples/esp32-status.json`입니다. Source hook의 가용/오류 상태를 별도 status field 또는 진단 카운터로 추가할지 Part 1이 답합니다. `online=true`만으로 새 CASE Source 관측이 유효하다고 표시하지 않습니다. `[제안]`
 
 ## 6. Kill Test 공동 절차
 
@@ -179,7 +184,7 @@ Fabric Index는 기기 안에서 등록 순서로 붙는 번호라서, 다시 �
 | 6.1 | 기준 | A→B→A 30회, 출처 오분류 0, 기록 누락 0, CASE와 Groupcast 구분, LOCAL 독립 기록 | [기준선] |
 | 6.2 | 명령 송신 | Pi 스크립트가 A와 B로 명령을 번갈아 보내고, 보낸 Controller, 명령, 시각을 기록합니다. 간격은 2초 | [제안] |
 | 6.3 | 판독 | 보낸 순서와 Trace의 `seq` 순서를 맞춰, `source_token`이 Registry의 해당 Controller와 일치하는지 봅니다 | [제안] |
-| 6.4 | 대조 | MQTT 기록과 USB 시리얼 기록이 같은지 비교합니다. 둘 다 누락 0이어야 합니다 | [제안] |
+| 6.4 | 대조 | Controller 송신 목록, ESP USB mirror, MQTT 수신/recorder의 `(device_id,boot_id,seq)`와 Source를 비교합니다. 둘 다 누락 0이어야 합니다. USB mirror가 불가능하면 대체 기기 측 원본 대조법을 Part 1·2가 먼저 합의 | [제안] |
 | 6.5 | LOCAL | 버튼 10회를 눌러 LOCAL Trace 10건과 상태 변화를 확인합니다 | [제안] |
 | 6.6 | Groupcast | 시험용 Group(예: Group ID `0x0101`)을 Fabric A에 설정하고 그룹 명령 5회를 보내 `GROUP`으로 기록되는지 확인합니다. 시연에서는 쓰지 않습니다 | [제안] |
 | 6.7 | 결과 보관 | 결과 표는 `experiments/registry.csv`에 등록하고, 원본 로그는 Git 밖(`experiments/runs/`, 무시 경로)에 둡니다 | [기준선] 원장 · [제안] 방식 |
@@ -210,11 +215,11 @@ Fabric Index는 기기 안에서 등록 순서로 붙는 번호라서, 다시 �
 
 ---
 
-## 결정 항목 (M1, 10/07까지)
+## 결정 항목 (v0.2, Part 1·2 회신 요청)
 
 | ID | 결정할 것 | 제안 | 결정자 | 상태 |
 |---|---|---|---|---|
-| E1 | ② 전송 방식 | MQTT QoS 1 (Wi-Fi) + USB 시리얼 대조 | Part 1·2 | 제안 |
+| E1 | ② 전송 방식 | MQTT QoS 1 단일 Pi 목적지 + USB 시리얼 대조, UDP 주 경로 미채택 | Part 1·2 | 제안 · [ADR 0003](../decisions/0003-esp32-pi5-transport.md) |
 | E2 | 토픽, `device_id`, Client ID 규칙 | 5.1 | Part 1·2 | 제안 |
 | E3 | Trace 확장 필드 (`seq`, `boot_id`, `mono_ms` 등) | 5.2 | Part 1·2 | 제안 |
 | E4 | `source_token`, `fabric_context` 형식 | Compressed Fabric ID + Peer Node ID | Part 1·2 | 제안 |
@@ -226,7 +231,8 @@ Fabric Index는 기기 안에서 등록 순서로 붙는 번호라서, 다시 �
 | E10 | `StartUpOnOff` | Off | Part 1 | 제안 |
 | E11 | PASE 명령 처리 | Trace 제외, 카운터만 | Part 1·2 | 제안 |
 | E12 | Groupcast 시험 방법 | Group `0x0101`, 5회 | Part 1·2 | 제안 |
-| E13 | 네트워크 주소 계획 | 1.3 | Part 2 | 제안 |
+| E13 | 네트워크 주소 계획 | 공유기 DHCP 예약/검증된 고정 주소, 실측 IP 로컬 설정 | Part 1·2 | 제안 |
 | E14 | 스키마 반영 시점 | 합의 후 `configs/interaction_trace.schema.json`에 확장 필드를 선택 필드로 추가 | Part 1·2 | 제안 |
+| E15 | status와 Source 신선도 | 단순 online과 유효 CASE Source 분리, hook 오류/overflow 노출 | Part 1·2 | 제안 |
 
 **Part 1이 가장 먼저 확인할 것:** 3.2 (`PreCommandReceived`로 Fabric과 Peer Node ID가 나오는지). 이것이 막히면 Kill Test 전체가 막힙니다.
