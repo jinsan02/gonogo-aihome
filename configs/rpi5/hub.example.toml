@@ -73,8 +73,8 @@ mosquitto_sub = "mosquitto_sub"
 trace_topic = "gonogo/v1/+/trace"   # PR #11 proposal
 pressure_topic = "gonogo/v1/+/pressure"   # PR #11 S2 proposal
 lux_topic = "gonogo/v1/+/lux"             # PR #11 S1 proposal (MQTT, not Matter)
-username = ""
-password_file = ""                  # path to a 0600 file; never put the password here
+username = "gonogo-hub"            # read-only ACL user (deploy/rpi5/mqtt/gonogo.acl.example)
+password_file = "/etc/gonogo/mqtt-hub.pw"   # 0640 root:gonogo; never put the password here
 
 [nrf]
 device = "/dev/gonogo-nrf"

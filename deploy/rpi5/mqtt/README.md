@@ -1,13 +1,10 @@
-# MQTT 브로커 준비
+# MQTT 브로커 (Mosquitto)
 
-ESP Trace 전송은 [Pi↔ESP 계약](../../../docs/handoff/pi5-esp32-contract.md)의 v0.1 제안입니다. 압력 센서는 최신 시나리오에서 MQTT 입력을 사용하지만 토픽·payload는 별도 합의가 필요합니다.
+| 파일 | 내용 |
+|---|---|
+| [`gonogo.conf`](gonogo.conf) | `/etc/mosquitto/conf.d/` 드롭인. 포트 1883, **익명 금지**, 비밀번호 파일·ACL 필수 |
+| [`gonogo.acl.example`](gonogo.acl.example) | 허브(`gonogo-hub`)는 `gonogo/v1/#` 읽기 전용(+기기 config 쓰기). 각 ESP는 사용자명=`device_id`로 자기 토픽(`trace`·`status`·`pressure`·`lux`)에만 쓰기 |
 
-다음 코드/배포 세션에서 정할 것:
+토픽은 PR #11 제안(E2)과 추가 제안 S1~S4(압력·조도 MQTT, 1초 주기, QoS 0)를 따릅니다. Part 1 답변 전에는 제안 상태입니다. 압력·조도 값은 자동화 입력일 뿐 판정·모델 입력에 섞지 않습니다.
 
-- 브로커 구현과 버전, 서비스 경로, 네트워크 범위, 인증·ACL.
-- Trace QoS 1·retain 없음, 상태 retain 등 기존 제안의 승인 여부.
-- Trace와 자동화 센서 입력의 별도 토픽/권한. 압력 데이터를 판정·모델 입력에 섞지 않음.
-- 연결 종료/재시작/중복/누락 처리와 offline 표시.
-- 평문 포트 사용 여부를 포함한 시연 네트워크 위험 검토. 인증했다고 암호화됐다고 설명하지 않음.
-
-비밀번호 파일·실제 장치 ID는 커밋하지 않습니다. 익명 연결을 기본값으로 만들지 않으며, 이번에는 브로커를 설치·실행하지 않습니다.
+비밀번호는 Pi에서 `mosquitto_passwd -c /etc/mosquitto/gonogo.passwd gonogo-hub`처럼 만들고 Git에 올리지 않습니다. 허브 쪽 비밀번호는 `/etc/gonogo/mqtt-hub.pw`(0640 root:gonogo)에 두며, 허브는 이를 명령줄이 아닌 `mosquitto_sub` 옵션 파일로 전달합니다. 인증은 암호화가 아닙니다(평문 TCP). 시연 LAN 밖으로 포트를 열지 않습니다.

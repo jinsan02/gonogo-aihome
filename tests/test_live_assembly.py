@@ -50,6 +50,8 @@ class LiveAssemblyTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(dir=scratch)
         doc = tomllib.loads((ROOT / "configs" / "rpi5" / "hub.example.toml").read_text(encoding="utf-8"))
         doc["runtime"]["state_dir"] = self.tmp.name
+        doc["mqtt"]["username"] = ""
+        doc["mqtt"]["password_file"] = ""
         doc["automation"]["sensor_stale_after_s"] = 1000.0
         doc["controllers"]["alpha"]["fabric_context"] = MOCK_FABRICS["alpha"][0]
         doc["controllers"]["beta"]["fabric_context"] = MOCK_FABRICS["beta"][0]
@@ -140,6 +142,8 @@ class InteractiveSessionAssemblyTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(dir=scratch)
         doc = tomllib.loads((ROOT / "configs" / "rpi5" / "hub.example.toml").read_text(encoding="utf-8"))
         doc["runtime"]["state_dir"] = self.tmp.name
+        doc["mqtt"]["username"] = ""
+        doc["mqtt"]["password_file"] = ""
         doc["automation"]["sensor_stale_after_s"] = 1000.0
         doc["controllers"]["alpha"]["fabric_context"] = MOCK_FABRICS["alpha"][0]
         doc["controllers"]["beta"]["fabric_context"] = MOCK_FABRICS["beta"][0]

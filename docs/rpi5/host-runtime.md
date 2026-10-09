@@ -29,9 +29,9 @@ SafeWave 중지 허용은 지금 즉시 중지/삭제하라는 뜻이 아니다.
 | 역할 | 선택 | 실행 경계 |
 |---|---|---|
 | 허브 로직 | Python 3.11+; 코어는 `asyncio`, `dataclasses`, `tomllib`, `logging`, `sqlite3` 등 표준 라이브러리 우선 | `rpi5/app`은 조립만, 정책은 `src/gate`, Trace는 `src/trace` |
-| 로컬 화면 | FastAPI + Uvicorn, 프런트는 빌드 없는 HTML/CSS/JS | 추후 필요한 버전 고정 후 도입. 우선 loopback, 외부 접근은 SSH 터널 후보. 화면이 정책을 결정하지 않음. |
+| 로컬 화면 | **표준 라이브러리 HTTP + SSE**, 프런트는 빌드 없는 HTML/CSS/JS (2026-10-09 결정, FastAPI 미도입) | 설치 없음. 기본 loopback, LAN 노출 시 운영 토큰 필수. 화면이 정책을 결정하지 않음. [화면 설명](../../rpi5/dashboard/README.md) |
 | Matter A/B | 별도 Controller/Fabric 및 독립 credential 저장소를 가진 승인된 CHIP 실행 경로 | 정확한 chip-tool/SDK 버전과 Python 연계 방식은 Part 1 계약·Pi 환경 확인 후 pin. Controller는 Routine과 동일하지 않음. |
-| ESP Trace | 로컬 MQTT 브로커(Mosquitto) + Python client 후보, USB는 대조/복구 후보 | 로컬 handoff v0.1과 별도 PR #11의 v0.2 모두 제안 상태. Part 1 답변 전 transport와 토픽을 승인된 계약으로 확정하지 않음. 브로커는 인증/ACL, 외부 인터넷 노출 금지. |
+| ESP Trace | 로컬 MQTT 브로커(Mosquitto) + `mosquitto_sub` CLI(파이썬 패키지 없음), USB는 대조/복구 후보 | 로컬 handoff v0.1과 별도 PR #11의 v0.2 모두 제안 상태. Part 1 답변 전 transport와 토픽을 승인된 계약으로 확정하지 않음. 브로커는 인증/ACL, 외부 인터넷 노출 금지. |
 | nRF | USB 가상 시리얼 + Python client 후보 | Part 3 앱 UART·프레임 승인 전 연결/실행하지 않음. |
 | Hold LLM | **네이티브 `llama.cpp`의 `llama-server`**, CPU 추론, 허브와 별도 프로세스 | `127.0.0.1` 전용. H4 Source Kill Test 이후 H7에서만 활성화. 모델·실행기 다운로드/설치는 별도 승인 후. |
 

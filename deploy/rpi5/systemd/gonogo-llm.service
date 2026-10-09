@@ -1,0 +1,23 @@
+# Hold-only Small LLM (llama.cpp llama-server), loopback only. OPTIONAL and disabled by default.
+# Requires separate approval to obtain llama-server and the model file; neither is downloaded
+# by this repository. Replace __MODEL_FILE__ after approval; keep --host 127.0.0.1.
+[Unit]
+Description=Go/No-Go Hold LLM (llama-server, loopback)
+After=network.target
+
+[Service]
+Type=simple
+User=gonogo
+Group=gonogo
+ExecStart=/opt/gonogo/llama/llama-server --host 127.0.0.1 --port 8080 \
+    --model /var/lib/gonogo/models/__MODEL_FILE__ --threads 3 --ctx-size 1024 --n-predict 32
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=/var/lib/gonogo/models
+
+[Install]
+WantedBy=multi-user.target
