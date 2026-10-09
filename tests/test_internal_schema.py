@@ -216,6 +216,34 @@ class InternalSchemaTests(unittest.TestCase):
                 (DECISION, "2026-10-09T12:00:02.000Z"),
             )
 
+    def add_inference(self, inference_id: str, engine: str, model_id: str,
+                      p: float = 0.85, c: float = 0.70) -> None:
+        self.db.execute(
+            "INSERT INTO inference_results VALUES (?, ?, ?, ?, ?, ?, 412, 9.5, ?)",
+            (inference_id, INTERACTION, engine, model_id, p, c, "2026-10-09T12:00:00.100Z"),
+        )
+
+    def test_inference_model_id_format_and_ranges(self) -> None:
+        self.add_receipt(RECEIPT)
+        self.add_interaction()
+        self.add_inference("i1", "nrf_neuton", "0x0000F00D")
+        self.add_inference("i2", "nrf_axon", "0xA1B2C3D4")
+        self.add_inference("i3", "pi_fallback", "pi-heuristic-v0")
+        for n, (engine, model_id) in enumerate((
+            ("nrf_neuton", "0000F00D"),      # missing 0x
+            ("nrf_neuton", "0x0000f00d"),    # lowercase
+            ("nrf_axon", "0x000F00D"),       # 7 digits
+            ("nrf_axon", "0x00000F00D"),     # 9 digits
+            ("nrf_axon", "0x0000G00D"),      # not hex
+        )):
+            with self.subTest(model_id=model_id), self.assertRaises(sqlite3.IntegrityError):
+                self.add_inference(f"bad{n}", engine, model_id)
+        for n, (p, c) in enumerate(((1.01, 0.5), (-0.01, 0.5), (0.5, 1.5))):
+            with self.subTest(p=p, c=c), self.assertRaises(sqlite3.IntegrityError):
+                self.add_inference(f"range{n}", "nrf_neuton", "0x0000F00D", p, c)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.add_inference("engine", "cloud_llm", "0x0000F00D")
+
 
 if __name__ == "__main__":
     unittest.main()

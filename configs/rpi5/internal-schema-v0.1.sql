@@ -85,7 +85,13 @@ CREATE TABLE inference_results (
     confidence REAL NOT NULL CHECK (confidence BETWEEN 0 AND 1),
     infer_us INTEGER CHECK (infer_us >= 0),
     rtt_ms REAL CHECK (rtt_ms >= 0),
-    observed_at_utc TEXT NOT NULL
+    observed_at_utc TEXT NOT NULL,
+    -- nRF model_id = INFO frame u32 as "0x" + 8 uppercase hex digits (e.g. 0x0000F00D).
+    -- A Pi fallback names its own estimator and is exempt.
+    CHECK (
+        engine = 'pi_fallback'
+        OR model_id GLOB '0x[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'
+    )
 );
 
 CREATE TABLE gate_decisions (
