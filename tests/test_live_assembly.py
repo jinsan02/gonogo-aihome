@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 from rpi5.app.config import parse_settings  # noqa: E402
 from rpi5.app.live import LiveFactories, build_live  # noqa: E402
 from rpi5.app.mqtt_input import MqttMessage  # noqa: E402
+from rpi5.mocks.chip_tool import MockChipToolFactory, SharedMockLight  # noqa: E402
 from rpi5.mocks.clock import VirtualClock  # noqa: E402
 from rpi5.mocks.demo_room import MOCK_FABRICS, MockLight  # noqa: E402
 
@@ -52,6 +53,8 @@ class LiveAssemblyTests(unittest.TestCase):
         doc["automation"]["sensor_stale_after_s"] = 1000.0
         doc["controllers"]["alpha"]["fabric_context"] = MOCK_FABRICS["alpha"][0]
         doc["controllers"]["beta"]["fabric_context"] = MOCK_FABRICS["beta"][0]
+        doc["matter"]["session"] = "per_command"   # this test covers the fallback path
+        doc["matter"]["light_view"] = "trace"
         self.settings = parse_settings(doc)
         self.clock = VirtualClock(100.0)
         self.calls: list[list[str]] = []
@@ -113,9 +116,9 @@ class LiveAssemblyTests(unittest.TestCase):
 
         # The ESP reports the A ON it executed; B sees sleep and turns it OFF.
         self.live.router.route(MqttMessage(TRACE_TOPIC, self.light.apply("alpha", "ON")))
-        self.live.router.route(MqttMessage("gonogo/v1/esp32s3-ffffff/pressure", b'{"value": 0.9}'))
+        self.live.router.route(MqttMessage("gonogo/v1/esp32s3-ffffff/pressure", b'{"value": 3000}'))
         self.run_for(0.6)
-        self.live.router.route(MqttMessage("gonogo/v1/esp32s3-ffffff/pressure", b'{"value": 0.9}'))
+        self.live.router.route(MqttMessage("gonogo/v1/esp32s3-ffffff/pressure", b'{"value": 3000}'))
         self.run_for(1.6)
         self.wait_for(lambda: any(c[2] == "off" and "beta" in c for c in self.calls))
         self.live.router.route(MqttMessage(TRACE_TOPIC, self.light.apply("beta", "OFF")))
@@ -126,6 +129,69 @@ class LiveAssemblyTests(unittest.TestCase):
         self.assertIn("source_unverified", decisions[-1]["safety_blocked"])
         self.assertEqual(self.kinds("a_paused"), [])
         self.assertFalse(self.live.automation_a.routine.paused)
+
+
+class InteractiveSessionAssemblyTests(unittest.TestCase):
+    """Default config: one chip-tool interactive session per Controller."""
+
+    def setUp(self) -> None:
+        scratch = ROOT / "tmp"
+        scratch.mkdir(exist_ok=True)
+        self.tmp = tempfile.TemporaryDirectory(dir=scratch)
+        doc = tomllib.loads((ROOT / "configs" / "rpi5" / "hub.example.toml").read_text(encoding="utf-8"))
+        doc["runtime"]["state_dir"] = self.tmp.name
+        doc["automation"]["sensor_stale_after_s"] = 1000.0
+        doc["controllers"]["alpha"]["fabric_context"] = MOCK_FABRICS["alpha"][0]
+        doc["controllers"]["beta"]["fabric_context"] = MOCK_FABRICS["beta"][0]
+        settings = parse_settings(doc)
+        self.assertEqual((settings.matter.session, settings.matter.light_view),
+                         ("interactive", "subscription"))
+        self.clock = VirtualClock(100.0)
+        self.esp = MockLight(self.clock, on=True)
+        self.shared = SharedMockLight(on=False)
+        self.reported: list[bytes] = []
+        # The ESP reports every executed Command as a Trace (queued; the hub
+        # itself is only touched from this test thread).
+        self.shared.on_command = lambda alias, cmd: self.reported.append(self.esp.apply(alias, cmd))
+        first = self.esp.apply("LOCAL", "OFF")
+        self.live = build_live(
+            settings,
+            LiveFactories(popen=lambda argv, **kw: FakeProc([f"{TRACE_TOPIC} {first.hex()}\n"]),
+                          chip_popen=MockChipToolFactory(self.shared)),
+            clock=self.clock,
+        )
+        self.addCleanup(self.cleanup)
+
+    def cleanup(self) -> None:
+        self.live.close()
+        self.tmp.cleanup()
+
+    def tick(self, seconds: float) -> None:
+        for _ in range(int(round(seconds / 0.1))):
+            self.clock.advance(0.1)
+            time.sleep(0.003)  # let worker/reader threads deliver
+            while self.reported:
+                self.live.router.route(MqttMessage(TRACE_TOPIC, self.reported.pop(0)))
+            self.live.step(0.1)
+
+    def test_automations_use_their_own_subscription_and_reproduce_the_loop(self) -> None:
+        self.tick(0.5)
+        self.assertIs(self.live.sessions["alpha"].light_on, False)
+        self.assertIs(self.live.sessions["beta"].light_on, False)
+        self.live.router.route(MqttMessage("gonogo/v1/esp32s3-eeeeee/lux", b'{"value": 5}'))
+        self.tick(2.5)
+        self.assertEqual(self.shared.commands[:1], [("alpha", "ON")])
+        self.live.router.route(MqttMessage("gonogo/v1/esp32s3-ffffff/pressure", b'{"value": 3000}'))
+        self.tick(0.6)
+        self.live.router.route(MqttMessage("gonogo/v1/esp32s3-ffffff/pressure", b'{"value": 3000}'))
+        self.tick(3.0)
+        self.assertEqual(self.shared.commands[:2], [("alpha", "ON"), ("beta", "OFF")])
+        decisions = [e.data["decision"] for e in self.live.hub.events if e.kind == "decision"]
+        self.assertEqual(decisions[:3], ["Go", "Go", "No-Go"])
+        outcomes = [e.data for e in self.live.hub.events if e.kind == "command_outcome"]
+        self.assertTrue(all(o["accepted"] for o in outcomes))
+        startup = next(e.data for e in self.live.hub.events if e.kind == "startup")
+        self.assertEqual(startup["light_view"], "subscription")
 
 
 if __name__ == "__main__":

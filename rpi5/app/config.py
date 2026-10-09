@@ -77,6 +77,9 @@ class ControllerSettings:
 class MatterSettings:
     chip_tool: str = "chip-tool"
     command_timeout_s: float = 5.0
+    session: str = "interactive"
+    light_view: str = "subscription"
+    subscribe_max_interval_s: int = 10
 
 
 @dataclass(frozen=True)
@@ -237,6 +240,12 @@ def parse_settings(document: dict[str, Any]) -> HubSettings:
         llm=_build(LlmSettings, "llm", document.get("llm", {})),
         dashboard=_build(DashboardSettings, "dashboard", document.get("dashboard", {})),
     )
+    if settings.matter.session not in ("interactive", "per_command"):
+        raise ConfigError("matter.session must be interactive or per_command")
+    if settings.matter.light_view not in ("subscription", "trace"):
+        raise ConfigError("matter.light_view must be subscription or trace")
+    if settings.matter.light_view == "subscription" and settings.matter.session != "interactive":
+        raise ConfigError("light_view = subscription needs session = interactive")
     settings.rule_policy()  # validates the window ordering
     settings.safety_policy()
     return settings

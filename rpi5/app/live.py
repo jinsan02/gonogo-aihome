@@ -3,9 +3,10 @@
 Not yet run on the Pi. Every external process or device is created through
 an injectable factory so the whole assembly is testable on a laptop.
 
-Interim: each automation's light view is fed from the hub's latest Trace
-``post_state`` until per-Controller OnOff subscriptions (chip-tool
-interactive) replace it. This is disclosed in the event log.
+Light view: with ``matter.light_view = "subscription"`` each automation sees
+the light only through its own Controller's OnOff subscription (one
+``chip-tool interactive`` session per Controller). ``"trace"`` is the interim
+fallback (latest Trace ``post_state``) and is disclosed in the event log.
 """
 
 from __future__ import annotations
@@ -21,7 +22,12 @@ from typing import Any
 
 from agent import HoldService, LlamaServerBackend
 from matter.automations import CommandIntent, OccupancyLightAutomation, SleepOffAutomation
-from matter.controllers import ChipToolCommandSink, CommandOutcome, ControllerIdentity
+from matter.controllers import (
+    ChipToolCommandSink,
+    ChipToolSession,
+    CommandOutcome,
+    ControllerIdentity,
+)
 from matter.sensors import DarknessDetector, FixedOccupancy, SleepDetector
 from model.clients import NrfInferenceClient
 from trace.recorder import SQLiteTraceRecorder, TraceTransport
@@ -36,7 +42,7 @@ SCHEMA = Path(__file__).resolve().parents[2] / "configs" / "rpi5" / "internal-sc
 class AsyncCommandSender:
     """One worker thread per Controller; the hub loop never waits on chip-tool."""
 
-    def __init__(self, sink: ChipToolCommandSink, clock: Callable[[], float]) -> None:
+    def __init__(self, sink: ChipToolCommandSink | ChipToolSession, clock: Callable[[], float]) -> None:
         self._sink = sink
         self._clock = clock
         self._jobs: queue.Queue[CommandIntent | None] = queue.Queue()
@@ -63,6 +69,7 @@ class AsyncCommandSender:
 class LiveFactories:
     popen: Callable[..., subprocess.Popen] = subprocess.Popen
     chip_tool_runner: Callable | None = None
+    chip_popen: Callable[..., subprocess.Popen] = subprocess.Popen
     serial: Callable[[str, int], Any] | None = None
     llm_backend: Callable[[HubSettings], Any] | None = None
 
@@ -79,7 +86,32 @@ class LiveHub:
     nrf: NrfInferenceClient | None
     clock: Callable[[], float]
     _status: queue.Queue
+    sessions: dict[str, ChipToolSession]
+    light_view: str = "subscription"
+    subscribe_max_s: int = 10
     _next_ping: float = 0.0
+    _next_session_check: float = 0.0
+
+    def _light_for(self, controller_name: str) -> bool | None:
+        if self.light_view == "subscription":
+            session = self.sessions.get(controller_name)
+            return session.light_on if session is not None else None
+        return self.hub.light_on
+
+    def _check_sessions(self, now: float) -> None:
+        if now < self._next_session_check:
+            return
+        self._next_session_check = now + 5.0
+        for name, session in self.sessions.items():
+            if not session.alive:
+                self.hub.note("input_status", source=f"chip-tool:{name}", state="restarting",
+                              detail="session not alive")
+                try:
+                    session.start()
+                    session.subscribe_onoff(0, self.subscribe_max_s)
+                except OSError as exc:
+                    self.hub.note("input_status", source=f"chip-tool:{name}", state="failed",
+                                  detail=exc.__class__.__name__)
 
     def step(self, _dt: float) -> None:
         now = self.clock()
@@ -91,9 +123,9 @@ class LiveHub:
             self.hub.note("input_status", source="mqtt", state=state, detail=detail)
         for message in self.subscriber.drain():
             self.router.route(message)
-        light = self.hub.light_on
+        self._check_sessions(now)
         for automation in (self.automation_a, self.automation_b):
-            automation.observe_light(light)
+            automation.observe_light(self._light_for(automation.routine.controller_alias))
             intent = automation.step(now)
             if intent is not None:
                 self.hub.note("command_intent", routine=intent.routine_key,
@@ -120,6 +152,8 @@ class LiveHub:
         self.subscriber.stop()
         for sender in self.senders.values():
             sender.stop()
+        for session in self.sessions.values():
+            session.stop()
         self.recorder.close()
 
 
@@ -164,17 +198,31 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
         controller_alias=b_ctl.name, delay_s=auto.delay_s,
     )
 
-    senders = {}
+    senders: dict[str, AsyncCommandSender] = {}
+    sessions: dict[str, ChipToolSession] = {}
     for controller in (a_ctl, b_ctl):
         identity = ControllerIdentity(
             controller.name, controller.controller_node_id, controller.light_node_id,
             controller.endpoint,
             str(state_dir / controller.storage_dir) if controller.storage_dir else None,
         )
-        kwargs = {"binary": settings.matter.chip_tool, "timeout_s": settings.matter.command_timeout_s}
-        if f.chip_tool_runner is not None:
-            kwargs["runner"] = f.chip_tool_runner
-        senders[controller.name] = AsyncCommandSender(ChipToolCommandSink(identity, **kwargs), clock)
+        if settings.matter.session == "interactive":
+            session = ChipToolSession(identity, binary=settings.matter.chip_tool,
+                                      popen=f.chip_popen, clock=clock,
+                                      command_timeout_s=settings.matter.command_timeout_s)
+            try:
+                session.start()
+                session.subscribe_onoff(0, settings.matter.subscribe_max_interval_s)
+            except OSError:
+                pass  # reported and retried by LiveHub._check_sessions
+            sessions[controller.name] = session
+            senders[controller.name] = AsyncCommandSender(session, clock)
+        else:
+            kwargs = {"binary": settings.matter.chip_tool,
+                      "timeout_s": settings.matter.command_timeout_s}
+            if f.chip_tool_runner is not None:
+                kwargs["runner"] = f.chip_tool_runner
+            senders[controller.name] = AsyncCommandSender(ChipToolCommandSink(identity, **kwargs), clock)
 
     nrf = None
     if settings.runtime.ai_enabled:
@@ -205,7 +253,8 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
     hub = Hub(config, recorder, clock=clock, automation_a=automation_a, nrf=nrf, hold=hold)
     hub.note("startup", mode=settings.runtime.mode, bindings=bound,
              ai=bool(nrf and nrf.ready), ai_requested=settings.runtime.ai_enabled,
-             llm=backend is not None, light_view="interim: latest Trace post_state",
+             llm=backend is not None, light_view=settings.matter.light_view,
+             matter_session=settings.matter.session,
              p0_evidence=settings.runtime.p0_evidence or None)
 
     status: queue.Queue = queue.Queue()
@@ -222,4 +271,5 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
     )
     subscriber.start()
     return LiveHub(hub, recorder, automation_a, automation_b, senders, subscriber, router,
-                   nrf, clock, status)
+                   nrf, clock, status, sessions, settings.matter.light_view,
+                   settings.matter.subscribe_max_interval_s)

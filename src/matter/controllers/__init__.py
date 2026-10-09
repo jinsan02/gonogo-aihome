@@ -7,12 +7,15 @@ from .base import (
     RecordingCommandSink,
 )
 from .chip_tool import ChipToolCommandSink, build_onoff_argv
+from .chip_tool_interactive import ChipToolSession, LightReport
 
 __all__ = (
     "ChipToolCommandSink",
+    "ChipToolSession",
     "CommandOutcome",
     "CommandSink",
     "ControllerIdentity",
+    "LightReport",
     "RecordingCommandSink",
     "build_onoff_argv",
 )
