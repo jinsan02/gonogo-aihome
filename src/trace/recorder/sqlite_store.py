@@ -18,6 +18,20 @@ from trace.source_review import CandidateBinding, SourceObservation
 
 from .contracts import RawTraceReceipt, TraceValidity
 
+SCHEMA_VERSION = 2
+# version -> statement that upgrades it by one; must match the schema file.
+_MIGRATIONS = {
+    1: (
+        "CREATE TABLE feature_vectors ("
+        "interaction_id TEXT PRIMARY KEY REFERENCES interaction_traces(interaction_id), "
+        "feature_spec INTEGER NOT NULL CHECK (feature_spec BETWEEN 1 AND 255), "
+        "features BLOB NOT NULL CHECK (length(features) BETWEEN 1 AND 255), "
+        "history_len INTEGER NOT NULL CHECK (history_len >= 1), "
+        "lookback_first_interaction_id TEXT NOT NULL REFERENCES interaction_traces(interaction_id), "
+        "built_at_utc TEXT NOT NULL)"
+    ),
+}
+
 
 @dataclass(frozen=True)
 class StoredTraceResult:
@@ -82,9 +96,17 @@ class SQLiteTraceRecorder:
         }
         if not tables:
             self._db.executescript(schema_path.read_text(encoding="utf-8"))
-            self._db.execute("PRAGMA user_version = 1")
-        elif self._db.execute("PRAGMA user_version").fetchone()[0] != 1:
-            raise ValueError("unsupported or unversioned recorder database")
+            self._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        else:
+            version = self._db.execute("PRAGMA user_version").fetchone()[0]
+            if version not in _MIGRATIONS and version != SCHEMA_VERSION:
+                raise ValueError("unsupported or unversioned recorder database")
+            while version != SCHEMA_VERSION:
+                # Additive only: existing rows are never rewritten.
+                with self._db:
+                    self._db.execute(_MIGRATIONS[version])
+                    version += 1
+                    self._db.execute(f"PRAGMA user_version = {version}")
         for table, columns in {
             "raw_receipts": ("receipt_id", "received_at_utc", "transport", "payload"),
             "interaction_traces": ("interaction_id", "first_receipt_id", "device_id", "boot_id", "seq"),

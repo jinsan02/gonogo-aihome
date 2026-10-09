@@ -31,6 +31,24 @@ def _log_scaled(seconds: float, divisor: float) -> float:
     return min(1.0, math.log2(1.0 + max(0.0, seconds)) / divisor)
 
 
+def lookback_start(history: Sequence[InteractionRecord]) -> InteractionRecord:
+    """Earliest record that influences ``build_features_v1(history)``.
+
+    The K slots use the last 8 records; ``rate_30s`` counts every record in
+    the history within 30 s of the current one. Export uses this to keep
+    samples whose inputs were touched by an intervention out of training.
+    """
+
+    if not history:
+        raise ValueError("history must include the current Interaction")
+    current = history[-1]
+    first = max(0, len(history) - K)
+    for index, record in enumerate(history):
+        if current.mono_ms - record.mono_ms <= 30_000:
+            return history[min(first, index)]
+    return history[first]
+
+
 def build_features_v1(history: Sequence[InteractionRecord]) -> bytes:
     if not history:
         raise ValueError("history must include the current Interaction")

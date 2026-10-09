@@ -50,6 +50,20 @@ class SQLiteDecisionStore:
             )
         return inference_id
 
+    def record_features(
+        self, interaction_id: UUID, *, feature_spec: int, features: bytes, history_len: int,
+        lookback_first_interaction_id: UUID, at: datetime,
+    ) -> None:
+        """Keep the exact online feature bytes; training export reads these."""
+
+        with self._db:
+            self._db.execute(
+                "INSERT INTO feature_vectors (interaction_id, feature_spec, features, history_len, "
+                "lookback_first_interaction_id, built_at_utc) VALUES (?,?,?,?,?,?)",
+                (str(interaction_id), feature_spec, bytes(features), history_len,
+                 str(lookback_first_interaction_id), _utc(at)),
+            )
+
     def record_decision(
         self, decision_id: UUID, *, receipt_id: UUID, interaction_id: UUID, episode_id: UUID,
         inference_id: UUID | None, binding_id: UUID | None, label: str, reason: str,

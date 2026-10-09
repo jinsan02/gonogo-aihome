@@ -40,6 +40,7 @@
 | **RPi** | Hold 답 (`hold_responses`) | `response_id` | Small LLM 답·오류·시간 초과·늦은 답·실제 적용 여부 |
 | **RPi** | 자동화 조정 (`automation_actions`) | `action_id` | A의 **다음 Command 생성만** 정지 요청·적용·해제 |
 | **RPi** | 운영 조작 기록 (`operation_markers`) | `marker_id` | 장면 구분·A 정지 수동 해제 기록 |
+| **RPi** | 온라인 특징값 (`feature_vectors`, 스키마 v2) | `interaction_id` | 허브가 판정 순간 만든 68바이트와 영향을 준 가장 오래된 기록. 학습 export가 이 값을 그대로 씀(재계산 없음). 기존 v1 DB는 열 때 자동으로 표가 추가됨 |
 | **노르딕 → RPi** | 추론 결과 (`inference_results`) | `inference_id` | nRF의 `p_repeat`·`confidence`·`infer_us`·엔진·모델 식별. RPi 대체 추론도 출처를 구별해 기록 |
 
 `inference_results.model_id` 저장 형식: nRF 엔진(`nrf_neuton`, `nrf_axon`)은 계약 3.2 INFO 프레임의 해당 `*_model_id` u32를 **`0x` + 대문자 16진수 8자리**(예: `0x0000F00D`)로 저장하며 DB CHECK로 강제한다. `pi_fallback`은 Pi 대체 추정기 자신의 식별자를 쓰므로 이 형식에서 제외한다. `p_repeat`·`confidence`는 0~1 범위 CHECK이며 각각 `p_q/255`, `c_q/255`로 저장한다. (PR #12 Part 3 리뷰 반영)

@@ -127,6 +127,22 @@ class SQLiteTraceRecorderTests(unittest.TestCase):
                 recorder.record(other)
         self.assertEqual(self.query("SELECT payload FROM raw_receipts"), [(first.payload,)])
 
+    def test_version_1_database_is_upgraded_in_place_without_touching_rows(self) -> None:
+        first = self.receipt(self.packet(7))
+        with SQLiteTraceRecorder(self.path, SCHEMA) as recorder:
+            recorder.record(first)
+        fresh = self.query("PRAGMA table_info(feature_vectors)")
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("DROP TABLE feature_vectors")
+            db.execute("PRAGMA user_version = 1")
+            db.commit()
+        with SQLiteTraceRecorder(self.path, SCHEMA):
+            pass
+        self.assertEqual(self.query("PRAGMA user_version"), [(2,)])
+        self.assertEqual(self.query("PRAGMA table_info(feature_vectors)"), fresh)
+        self.assertEqual(self.query("SELECT receipt_id FROM raw_receipts"),
+                         [(str(first.receipt_id),)])
+
     def test_unknown_schema_is_not_overwritten(self) -> None:
         with closing(sqlite3.connect(self.path)) as db:
             db.execute("CREATE TABLE unrelated (value TEXT)")

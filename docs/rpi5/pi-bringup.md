@@ -50,4 +50,6 @@ sudo -u gonogo chip-tool pairing code 0x2001 <출력된 manual code> --commissio
 
 LLM(선택): llama.cpp **b11172**를 Pi에서 소스 빌드(`git clone --branch b11172 --depth 1 https://github.com/ggml-org/llama.cpp && cmake -B build -DGGML_NATIVE=ON -DLLAMA_CURL=OFF && cmake --build build -j4 --target llama-server`), 실행 파일을 `/opt/gonogo/llama/`에, 모델을 `/var/lib/gonogo/models/`에 두고 preflight로 SHA256 확인 → `systemctl start gonogo-llm` → `llm_bench.py --runs 20`. 상세는 [호환성 점검](compatibility.md).
 
+학습 데이터(Part 3 전달): Kill Test PASS 뒤 수집 세션을 돌리고 허브를 멈춘 다음 `scripts/rpi5/export_features.py`로 `features_v1.csv`·`excluded.csv`·`manifest.json`을 만듭니다(`--journal`, `--p0-evidence` 필요). 결과는 Git이 아니라 팀 공유 드라이브로 전달합니다. 상세는 [학습 경계 README](../../src/train/README.md).
+
 nRF는 udev 규칙을 채운 뒤(`configs/local/99-gonogo-nrf.rules`) `ai_enabled = true`, LLM은 실행 파일·모델 승인 후 `gonogo-llm.service`와 `llm_enabled = true`로 켭니다. 실측 결과가 나오기 전에는 문서에 숫자를 채우지 않습니다.

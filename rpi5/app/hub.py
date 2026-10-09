@@ -33,7 +33,7 @@ from gate import (
 )
 from matter.automations import OccupancyLightAutomation
 from model.clients import AiSource, InferenceResult, NrfInferenceClient
-from model.features import build_features_v1
+from model.features import FEATURE_SPEC, build_features_v1, lookback_start
 from trace.ingest import parse_esp_trace
 from trace.interaction import InteractionRecord, InteractionWindow, Scope
 from trace.recorder import SQLiteTraceRecorder, TraceTransport
@@ -90,7 +90,9 @@ class Hub:
         self.config = config
         self._recorder = recorder
         self._clock = clock
-        self._ingress = ingress or TraceIngress(recorder)
+        self._utc = utc_clock or (lambda: datetime.now(timezone.utc))
+        # Receipts, decisions, and markers share one Pi clock, so export can order them.
+        self._ingress = ingress or TraceIngress(recorder, clock=self._utc)
         self._automation_a = automation_a
         self._nrf = nrf
         self._hold = hold or HoldService(None, clock=clock)
@@ -110,7 +112,6 @@ class Hub:
         self.ai_enabled = nrf is not None
         self.light_on: bool | None = None
         self.last_local_at_s: float | None = None
-        self._utc = utc_clock or (lambda: datetime.now(timezone.utc))
         self._store = recorder.decision_store()
         self._store.start_episode(self.episode_id, None, self._utc())
 
@@ -214,7 +215,8 @@ class Hub:
                 pause = self._automation_a.pause(self._clock(), verdict.pause_s, decision_id)
                 pause_latency_s = self._clock() - received_s
                 pause_applied_at = self._utc()
-        inference = self._infer(history)
+        features = self._record_features(record, history)
+        inference = self._infer(features)
         inference_id = None
         if inference is not None and inference.p_q is not None and inference.engine:
             inference_id = self._store.record_inference(
@@ -262,11 +264,30 @@ class Hub:
             return "mock"
         return "device_claim_only"
 
-    def _infer(self, history: tuple[InteractionRecord, ...]) -> InferenceResult | None:
+    def _record_features(self, record: InteractionRecord,
+                         history: tuple[InteractionRecord, ...]) -> bytes | None:
+        """Build the online vector once; keep it for training export (AI on or off)."""
+
+        try:
+            features = build_features_v1(history)
+            first = lookback_start(history)
+        except Exception:  # noqa: BLE001 - features are reference/training only
+            return None
+        self._store.record_features(
+            record.interaction_id, feature_spec=FEATURE_SPEC, features=features,
+            history_len=len(history), lookback_first_interaction_id=first.interaction_id,
+            at=self._utc(),
+        )
+        return features
+
+    def _infer(self, features: bytes | None) -> InferenceResult | None:
         if self._nrf is None or not self.ai_enabled:
             return None
+        if features is None:
+            return InferenceResult(AiSource.UNAVAILABLE, None, None, None, None, None, None, None,
+                                   "features_unavailable")
         try:
-            return self._nrf.infer(build_features_v1(history))
+            return self._nrf.infer(features)
         except Exception as exc:  # noqa: BLE001 - reference only: a fault must not stop judging
             return InferenceResult(AiSource.UNAVAILABLE, None, None, None, None, None, None, None,
                                    f"internal:{exc.__class__.__name__}")
@@ -408,6 +429,12 @@ class Hub:
             self._last_local_ms.clear()
         self._emit("a_released", released=released, note=note, window_restarted=released)
         return released
+
+    def close(self) -> None:
+        """Clean shutdown: the episode end tells export how far observation reached."""
+
+        self._store.end_episode(self.episode_id, self._utc())
+        self._emit("shutdown", episode_id=str(self.episode_id))
 
     def attach_nrf(self, client: NrfInferenceClient) -> None:
         """Late nRF attach (device plugged in after start). Respects the operator switch."""

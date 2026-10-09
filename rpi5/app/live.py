@@ -235,9 +235,22 @@ class LiveHub:
             session.stop()
         if self.llm is not None:
             self.llm.stop()
+        try:
+            self.hub.close()  # records how far observation reached (training export)
+        except Exception:  # noqa: BLE001 - shutdown continues; export then uses last activity
+            pass
         if self.journal is not None:
             self.journal.close()
         self.recorder.close()
+
+
+def _device_status(online: dict, put: Callable[[tuple], None], device: str, status: dict) -> None:
+    """Track ESP online state; journal each change (export treats offline as an outage)."""
+
+    now_online = bool(status["online"])
+    if online.get(device) != now_online:
+        put((f"esp:{device}", "online" if now_online else "offline", ""))
+    online[device] = now_online
 
 
 def _register_bindings(recorder: SQLiteTraceRecorder, settings: HubSettings) -> list[str]:
@@ -354,6 +367,7 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
 
     mqtt = settings.mqtt
     online: dict = {}
+    status_queue_put = status.put
     subscriber = MosquittoSubscriber(
         mqtt, [mqtt.trace_topic, mqtt.pressure_topic, mqtt.lux_topic, mqtt.status_topic],
         popen=f.popen,
@@ -364,7 +378,7 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
         on_trace=lambda payload: hub.on_trace(payload, TraceTransport.MQTT),
         on_pressure=lambda value: automation_b.on_pressure(value, clock()),
         on_lux=lambda value: automation_a.on_lux(value, clock()),
-        on_status=lambda device, status: online.__setitem__(device, bool(status["online"])),
+        on_status=lambda device, status: _device_status(online, status_queue_put, device, status),
     )
     subscriber.start()
     live = LiveHub(hub, recorder, automation_a, automation_b, senders, subscriber, router,

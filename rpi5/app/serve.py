@@ -167,6 +167,7 @@ def main(argv: list[str] | None = None) -> int:
             loop.stop()
             server.shutdown()
             server.server_close()
+            loop.hub.close()
             recorder.close()
     return 0
 

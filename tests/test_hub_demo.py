@@ -201,6 +201,20 @@ class HubDemoTests(unittest.TestCase):
                 "AND source_binding_id IS NOT NULL").fetchone()[0]
             self.assertEqual(no_go, 3)
 
+    def test_online_feature_bytes_are_stored_even_with_ai_off(self) -> None:
+        for ai in (True, False):
+            run = self.run_demo(ai=ai, llm=False)
+            with contextlib.closing(sqlite3.connect(run.db)) as db:
+                rows = db.execute("SELECT feature_spec, length(features), history_len "
+                                  "FROM feature_vectors").fetchall()
+                markers_before_receipts = db.execute(
+                    "SELECT COUNT(*) FROM raw_receipts WHERE received_at_utc < "
+                    "(SELECT MIN(started_at_utc) FROM episodes)").fetchone()[0]
+            self.assertEqual(len(rows), len(run.decisions()))
+            self.assertTrue(all(spec == 1 and n == 68 and h >= 1 for spec, n, h in rows))
+            # Receipts use the hub clock, so they order correctly against markers.
+            self.assertEqual(markers_before_receipts, 0)
+
     def test_live_mode_refuses_mock_source(self) -> None:
         with self.assertRaises(ValueError):
             HubConfig(run_mode=RunMode.LIVE, source_attribution=SourceAttribution.MOCK)
