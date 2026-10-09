@@ -6,6 +6,7 @@
 |---|---|
 | `bulb/` | 전구 노드(#1) 펌웨어. esp-matter `examples/light`에서 시작 |
 | `pressure_node/` | 압력 노드(#2) 펌웨어. Matter 없는 ESP-IDF 앱. 지금은 센서 읽기와 직렬 출력까지 |
+| `lux_node/` | 조도 노드(#3) 펌웨어. Matter 조도 센서. 전구 노드와 같은 방법으로 빌드 |
 | `tools/gpio_smoke/` | Matter 없이 전구 노드 배선만 확인하는 GPIO 시험 앱 |
 
 ## 고정 환경
@@ -27,6 +28,7 @@ Windows에서는 WSL2(Ubuntu 24.04) 안에서 빌드합니다. esp-matter는 Win
 | 전구 #1 | 벽 스위치 | GPIO5 입력, 내부 풀업 | 누르면 LOW. 하강 에지 + 50ms 디바운스 |
 | 전구 #1 | nRF54 UART | GPIO17 TX / GPIO18 RX | 예약. 다른 용도로 쓰지 않음 |
 | 압력 #2 | FSR406 + 10kΩ 분압 | GPIO1 (ADC1 채널 0) | 감쇠 12dB. 누르면 값이 커짐 (0~4095) |
+| 조도 #3 | BH1750 SDA / SCL | GPIO8 / GPIO9 | I2C 100kHz. ADDR 연결 안 함 → 주소 `0x23` |
 
 쓰지 않는 핀: GPIO0·3·45·46(부팅 설정), 19·20(USB), 35~37(Octal PSRAM).
 
@@ -58,6 +60,13 @@ idf.py -B ~/gonogo-build/pressure_node -p <PORT> flash monitor
 - `StartUpOnOff = Off`. 재부팅하면 항상 꺼진 상태로 시작합니다.
 - Discriminator `3840`, passcode `20202021`, VID/PID `0xFFF1`/`0x8000` (SDK 시험용 기본값).
 - Wi-Fi 정보는 펌웨어에 넣지 않고 BLE 등록 때 받습니다.
+
+조도 노드:
+
+- 엔드포인트 1 = Light Sensor (0x0106). 클러스터는 Identify, Illuminance Measurement (0x0400).
+- Discriminator `3842` (`main/matter_project_config.h`), passcode `20202021`. 관리 영역 A에만 등록합니다.
+- 200ms마다 읽고 `MeasuredValue = round(10000 × log10(lux) + 1)`, 1 lux 미만은 `0`. 직전 갱신값과 100 이상 차이 나거나 0과 0 아닌 값 사이를 넘을 때만 속성을 갱신합니다.
+- 센서가 첫 값을 주기 전에는 `MeasuredValue`가 null입니다.
 
 ## 공장 초기화
 
