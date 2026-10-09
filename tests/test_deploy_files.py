@@ -44,6 +44,11 @@ class DeployFileTests(unittest.TestCase):
         self.assertIn("--host 127.0.0.1", unit)
         self.assertIn("/var/lib/gonogo/models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf", unit)
         self.assertNotIn("0.0.0.0", unit)
+        # Resident model and the saved fixed-prompt state in RAM (inference-time optimization).
+        self.assertIn("--load-mode mmap+mlock", unit)
+        self.assertIn("LimitMEMLOCK=infinity", unit)
+        self.assertIn("--slot-save-path /run/gonogo-llm", unit)
+        self.assertIn("RuntimeDirectory=gonogo-llm", unit)
 
     def test_broker_requires_auth_and_hub_is_read_only(self) -> None:
         conf = read(DEPLOY / "mqtt" / "gonogo.conf")

@@ -48,7 +48,7 @@ sudo -u gonogo chip-tool pairing code 0x2001 <출력된 manual code> --commissio
 | V8 Hold 응답 | 장면 C 20회 (LLM 1.5초 여유 주의) | `V8_hold_elapsed_s`, `V8_hold_status` |
 | 명령 지연 | 전체 | `command_latency_s` (chip-tool interactive 기준) |
 
-LLM(선택): llama.cpp **b11172**를 Pi에서 소스 빌드(`git clone --branch b11172 --depth 1 https://github.com/ggml-org/llama.cpp && cmake -B build -DGGML_NATIVE=ON -DLLAMA_CURL=OFF && cmake --build build -j4 --target llama-server`), 실행 파일을 `/opt/gonogo/llama/`에, 모델을 `/var/lib/gonogo/models/`에 두고 preflight로 SHA256 확인 → `systemctl start gonogo-llm` → `llm_bench.py --model-id <id> --passes 3`(정확도 0.90 이상·2.5초 미만이면 통과). 상세는 [호환성 점검](compatibility.md).
+LLM(선택): llama.cpp **b11172**를 Pi에서 소스 빌드(`git clone --branch b11172 --depth 1 https://github.com/ggml-org/llama.cpp && cmake -B build -DGGML_NATIVE=ON -DLLAMA_CURL=OFF && cmake --build build -j4 --target llama-server`), 실행 파일을 `/opt/gonogo/llama/`에, 모델을 `/var/lib/gonogo/models/`에 두고 preflight로 SHA256 확인 → `llama-bench -m <모델> -p 512 -n 128 -t 4 -fa 1`로 입력 처리·생성 속도를 실측(추정 약 100/10 tok/s를 실측값으로 교체) → `systemctl start gonogo-llm` → 메모리 고정 확인 `grep VmLck /proc/$(pidof llama-server)/status`(0 kB가 아니어야 함) → `llm_bench.py --model-id <id> --passes 3`(정확도 0.90 이상·2.5초 미만이면 통과). 상세는 [호환성 점검](compatibility.md).
 
 학습 데이터(Part 3 전달): Kill Test PASS 뒤 수집 세션을 돌리고 허브를 멈춘 다음 `scripts/rpi5/export_features.py`로 `features_v1.csv`·`excluded.csv`·`manifest.json`을 만듭니다(`--journal`, `--p0-evidence` 필요). 결과는 Git이 아니라 팀 공유 드라이브로 전달합니다. 상세는 [학습 경계 README](../../src/train/README.md).
 

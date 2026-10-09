@@ -242,7 +242,8 @@
       parts.push(`${name} ${c.alive ? (c.light == null ? "상태 미수신" : c.light ? "ON" : "OFF") : "중단"}`);
     if (dev.nrf) parts.push(`nRF ${dev.nrf.ready ? "준비" : "미연결"}`);
     if (dev.llm && dev.llm.warmup_s != null && dev.llm.state === "ready") parts.push(`LLM 예열 ${dev.llm.warmup_s.toFixed(2)}초`);
-    if (dev.llm) parts.push(`LLM ${({ready: "준비", loading: "로딩 중", down: "중단", circuit_open: "일시 차단", unknown: "확인 중", disabled: "꺼짐"})[dev.llm.state] || dev.llm.state}`);
+    if (dev.llm) parts.push(`LLM ${({ready: "준비", loading: "로딩 중", down: "중단", circuit_open: "일시 차단", unknown: "확인 중", disabled: "꺼짐"})[dev.llm.state] || dev.llm.state}`
+      + (dev.llm.state === "ready" ? (dev.llm.prefix_cache ? " (빠른 경로)" : " (일반 경로)") : ""));
     for (const [id, on] of Object.entries(dev.esp || {})) parts.push(`${id} ${on ? "온라인" : "오프라인"}`);
     if (dev.input_errors) parts.push(`입력 오류 ${dev.input_errors}`);
     if (state.listener_errors) parts.push(`기록 오류 ${state.listener_errors}`);

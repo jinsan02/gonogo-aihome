@@ -68,9 +68,12 @@ class LlmBenchTests(unittest.TestCase):
         self.assertEqual(result["recall"], {"wait": "18/18", "notify": "0/15"})
         self.assertAlmostEqual(result["action_accuracy"], 18 / 33, places=3)
         self.assertFalse(result["passed"])
-        self.assertEqual(seen[0]["response_format"]["schema"]["properties"]["action"]["enum"],
+        # This fake has no prefix-state endpoints, so the bench used the plain chat path.
+        self.assertFalse(result["prefix_cache"])
+        chats = [body for body in seen if "response_format" in body]
+        self.assertEqual(chats[0]["response_format"]["schema"]["properties"]["action"]["enum"],
                          ["wait", "notify", "ignore"])
-        self.assertEqual(seen[0]["messages"][0]["content"], seen[1]["messages"][0]["content"])
+        self.assertEqual(chats[0]["messages"][0]["content"], chats[1]["messages"][0]["content"])
         self.assertTrue(result["prompt"].startswith("hold-prompt-v2#"))
 
     def test_spec_following_model_passes(self) -> None:

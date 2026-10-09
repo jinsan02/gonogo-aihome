@@ -115,8 +115,13 @@ def make_request(rows, now: float) -> HoldRequest:
                        now, now + HOLD_DEADLINE_S, demo_scope=True)
 
 
-def run_bench(backend, passes: int = 1, clock=time.monotonic, cases=None) -> dict:
+def run_bench(backend, passes: int = 1, clock=time.monotonic, cases=None,
+              prefix_cache: bool = True) -> dict:
     cases = cases or CASES
+    prefix_ready = False
+    if prefix_cache and hasattr(backend, "prepare"):
+        prefix_ready = backend.prepare()  # the hub's supervisor does the same at warm-up
+    processed: list[int] = []
     latencies: list[float] = []
     statuses: Counter = Counter()
     actions: Counter = Counter()
@@ -145,6 +150,9 @@ def run_bench(backend, passes: int = 1, clock=time.monotonic, cases=None) -> dic
                 continue
             received = clock()
             latencies.append(received - start)
+            timings = getattr(backend, "last_timings", None) or {}
+            if isinstance(timings.get("prompt_n"), int):
+                processed.append(timings["prompt_n"])
             parsed = parse_answer(answer.text)
             action, reason = parsed if parsed else ("<malformed>", "")
             resolution = resolve_hold(
@@ -169,6 +177,9 @@ def run_bench(backend, passes: int = 1, clock=time.monotonic, cases=None) -> dic
         "hold_spec": HOLD_SPEC_VERSION,
         "prompt": f"{PROMPT_VERSION}#{prompt_fingerprint()}",
         "cases": len(cases), "passes": passes,
+        "prefix_cache": prefix_ready,
+        "prefix_error": getattr(backend, "prefix_error", None),
+        "processed_prompt_tokens_median": statistics.median(processed) if processed else None,
         "cold_s": round(cold, 3) if cold is not None else None,
         "warm_median_s": round(statistics.median(latencies), 3) if latencies else None,
         "warm_max_s": round(max(latencies), 3) if latencies else None,
@@ -194,9 +205,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model-id", required=True, help="label stored with the result")
     parser.add_argument("--passes", type=int, default=1,
                         help="passes over the case set (more latency samples, same answers)")
+    parser.add_argument("--no-prefix-cache", action="store_true",
+                        help="skip the saved fixed-prompt state (compare with the slow path)")
     parser.add_argument("--out", help="write the JSON result here")
     args = parser.parse_args(argv)
-    result = run_bench(LlamaServerBackend(args.endpoint, model_id=args.model_id), args.passes)
+    result = run_bench(LlamaServerBackend(args.endpoint, model_id=args.model_id), args.passes,
+                       prefix_cache=not args.no_prefix_cache)
     text = json.dumps(result, ensure_ascii=False, indent=2)
     print(text)
     if args.out:

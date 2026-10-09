@@ -46,6 +46,7 @@ BOUNDARIES = {
     "agent.contracts:resolve_hold": (("request", "response", "current_episode_id", "now_mono_s",
                                       "rule_no_go"), "HoldResolution"),
     "agent.backend:LlamaServerBackend.complete": (("self", "request", "timeout_s"), "RawAnswer"),
+    "agent.backend:LlamaServerBackend.prepare": (("self", "timeout_s"), "bool"),
     "agent.prompt:build_messages": (("request",), "list[dict[str, str]]"),
     "agent.prompt:parse_answer": (("text",), "tuple[str, str] | None"),
     "agent.supervisor:LlmSupervisor.allow_call": (("self",), "tuple[bool, str | None]"),

@@ -30,7 +30,8 @@
 | `HoldService.poll` | 요청 ID, 현재 episode, 규칙 No-Go 여부 | `HoldResolution` | 대기 중이면 pending. 기한 초과·오류는 `wait` |
 | `resolve_hold` | 요청, 응답, 현재 episode, 시각, No-Go 여부 | 적용/시간 초과/허용 외/폐기/No-Go 대체 | 순수 함수. 행동을 실행하지 않음 |
 | `build_messages` | `HoldRequest` | system+user 메시지(약 170토큰) | 센서 값·Controller 이름은 넣지 않음 |
-| `LlamaServerBackend.complete` | 요청, 남은 시간 | `RawAnswer` | 연결 실패·시간 초과·이상한 응답은 `BackendError` |
+| `LlamaServerBackend.prepare` | 시간 제한 | 고정 프롬프트 상태를 저장했는지 | 저장 경로 없음·템플릿 분리 불가 → False(일반 경로로 동작). 예열 때 supervisor가 호출 |
+| `LlamaServerBackend.complete` | 요청, 남은 시간 | `RawAnswer` | 저장 상태를 불러와 사실 한 줄만 처리. 불러오기에 실패하면 같은 호출 안에서 일반 경로로 처리. 연결 실패·시간 초과·이상한 응답은 `BackendError` |
 | `parse_answer` | 모델 답 문자열 | (행동, 패턴별 고정 한국어 문장) 또는 None | `{"pattern","action"}` 형식만 받음. 모델이 쓴 문장은 화면에 내보내지 않음 |
 | `LlmSupervisor.allow_call` / `LlmSupervisor.check_once` / `LlmSupervisor.record` | 없음 / 상태 확인 / 호출 성공 여부 | 호출 가능 여부와 이유 / 상태 / 없음 | 3회 연속 실패 → 30초 차단 후 시험 호출 1회. 재시작 후 예열에 성공하면 실패 횟수 초기화 |
 

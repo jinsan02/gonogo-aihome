@@ -137,7 +137,8 @@ class LlmSupervisor:
 
     def status(self) -> dict:
         return {"state": self.state.value, "warm": self._warm, "warmup_s": self.warmup_s,
-                "failures": self._failures, "last_error": self.last_error}
+                "failures": self._failures, "last_error": self.last_error,
+                "prefix_cache": bool(getattr(self._backend, "prefix_ready", False))}
 
     # -- health + warm-up -----------------------------------------------------
     def check_once(self) -> LlmState:
@@ -154,11 +155,22 @@ class LlmSupervisor:
         else:
             if not self._warm:
                 self._warmup()
-            elif self.state in (LlmState.UNKNOWN, LlmState.DOWN, LlmState.LOADING):
-                self._set(LlmState.READY)
+            else:
+                if self.state in (LlmState.UNKNOWN, LlmState.DOWN, LlmState.LOADING):
+                    self._set(LlmState.READY)
+                # A failed restore (saved state lost) dropped the fast path; rebuild it once.
+                # Only then: a server without --slot-save-path is not retried every check.
+                error = getattr(self._backend, "prefix_error", None) or ""
+                if error.startswith("restore:") and hasattr(self._backend, "prepare"):
+                    self._backend.prepare()
         return self.state
 
     def _warmup(self) -> None:
+        # Once per (re)start: build the saved fixed-prompt state, then one Hold-shaped call
+        # (it also loads every weight page). The model then stays resident (mlock).
+        prepare = getattr(self._backend, "prepare", None)
+        if prepare is not None:
+            prepare()
         start = self._clock()
         try:
             answer = self._backend.complete(warmup_request(start), 30.0)
