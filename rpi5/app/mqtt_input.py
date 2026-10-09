@@ -73,6 +73,18 @@ def parse_sensor_value(payload: bytes) -> float | None:
     return float(value)
 
 
+def parse_status(payload: bytes) -> dict | None:
+    """Device status (contract 5.1.5): a JSON object with a boolean ``online``."""
+
+    try:
+        document = json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(document, dict) or type(document.get("online")) is not bool:
+        return None
+    return {k: v for k, v in document.items() if isinstance(k, str) and len(k) <= 40}
+
+
 def build_argv(settings: MqttSettings, topics: Iterable[str]) -> list[str]:
     argv = [settings.mosquitto_sub, "-h", settings.host, "-p", str(settings.port),
             "-q", "1", "-v", "-F", "%t %x", "--id-prefix", "gonogo-hub-"]
@@ -188,11 +200,13 @@ class MqttRouter:
     """Route drained messages: Trace -> hub, pressure -> B, lux -> A."""
 
     def __init__(self, settings: MqttSettings, *, on_trace: Callable[[bytes], None],
-                 on_pressure: Callable[[float], None], on_lux: Callable[[float], None]) -> None:
+                 on_pressure: Callable[[float], None], on_lux: Callable[[float], None],
+                 on_status: Callable[[str, dict], None] | None = None) -> None:
         self._settings = settings
         self._on_trace = on_trace
         self._on_pressure = on_pressure
         self._on_lux = on_lux
+        self._on_status = on_status
         self.ignored = 0
 
     def route(self, message: MqttMessage) -> str:
@@ -210,6 +224,12 @@ class MqttRouter:
             if value is not None:
                 self._on_lux(value)
                 return "lux"
+        elif self._on_status is not None and topic_matches(s.status_topic, message.topic):
+            status = parse_status(message.payload)
+            parts = message.topic.split("/")
+            if status is not None and len(parts) >= 3:
+                self._on_status(parts[2], status)
+                return "status"
         self.ignored += 1
         return "ignored"
 

@@ -51,8 +51,12 @@ def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
     clock = VirtualClock(0.0)
     recorder = SQLiteTraceRecorder(db_path, SCHEMA)
     config = HubConfig()
+    existing = {(b.fabric_context, b.case_peer_node_id)
+                for b in recorder.list_bindings(config.registry_version)}
     for alias, key in (("A", "alpha"), ("B", "beta")):
         fabric, peer, _ = MOCK_FABRICS[key]
+        if (fabric, peer) in existing:
+            continue  # reopened database: keep the existing candidate
         recorder.register_pending_binding(
             registry_version=config.registry_version, fabric_context=fabric,
             case_peer_node_id=peer, controller_alias=alias,

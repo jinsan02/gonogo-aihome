@@ -12,6 +12,7 @@ authenticated Source.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -96,7 +97,12 @@ class Hub:
         self._last_local_ms: dict[Scope, int] = {}
         self._pending: list[_PendingHold] = []
         self._listeners: list[Callable[[HubEvent], None]] = []
-        self.events: list[HubEvent] = []
+        # Bounded: the journal and SQLite keep the full record.
+        self.events: deque[HubEvent] = deque(maxlen=5000)
+        self._event_seq = 0
+        self.listener_errors = 0
+        self.status_providers: list[Callable[[], dict[str, Any]]] = []
+        self.scene_started_at_s: float | None = None
         self.episode_id = uuid4()
         self.scene: str | None = None
         self.decision_counts = {d.value: 0 for d in Decision}
@@ -112,11 +118,15 @@ class Hub:
         self._listeners.append(listener)
 
     def _emit(self, kind: str, **data: Any) -> HubEvent:
-        event = HubEvent(len(self.events) + 1, self._clock(), kind, self.scene,
+        self._event_seq += 1
+        event = HubEvent(self._event_seq, self._clock(), kind, self.scene,
                          self.config.run_mode.value, data)
         self.events.append(event)
         for listener in self._listeners:
-            listener(event)
+            try:
+                listener(event)
+            except Exception:  # noqa: BLE001 - a display/journal fault must not stop judging
+                self.listener_errors += 1
         return event
 
     # -- bindings -------------------------------------------------------
@@ -357,6 +367,7 @@ class Hub:
         self._store.record_marker(self.episode_id, "scene_reset", now_utc, "장면 구분(시연 조작)")
         self._hold.new_scene()
         self.scene = scene
+        self.scene_started_at_s = self._clock()
         for pending in list(self._pending):
             self._resolve(pending, rule_no_go=False)  # now stale
         self._emit("scene_reset", episode_id=str(self.episode_id), note="장면 구분(시연 조작)",
@@ -388,6 +399,13 @@ class Hub:
         self._emit("a_released", released=released, note=note, window_restarted=released)
         return released
 
+    def attach_nrf(self, client: NrfInferenceClient) -> None:
+        """Late nRF attach (device plugged in after start). Respects the operator switch."""
+
+        self._nrf = client
+        if not getattr(self, "_ai_operator_off", False):
+            self.ai_enabled = True
+
     def note(self, kind: str, **data: Any) -> HubEvent:
         """Adapter status (MQTT, chip-tool, nRF) for the screen and journal."""
 
@@ -399,6 +417,7 @@ class Hub:
         """Contract 4.7 switch: turn the Tiny AI reference path off (Rule only)."""
 
         self.ai_enabled = bool(enabled) and self._nrf is not None
+        self._ai_operator_off = not enabled
         self._emit("ai_toggled", enabled=self.ai_enabled)
         return self.ai_enabled
 
@@ -420,4 +439,16 @@ class Hub:
             "last_local_at_s": self.last_local_at_s,
             "now_mono_s": self._clock(),
             "source_evidence": self._source_label(),
+            "scene_started_at_s": self.scene_started_at_s,
+            "listener_errors": self.listener_errors,
+            "devices": self._device_status(),
         }
+
+    def _device_status(self) -> dict[str, Any]:
+        merged: dict[str, Any] = {}
+        for provider in self.status_providers:
+            try:
+                merged.update(provider())
+            except Exception:  # noqa: BLE001 - status is best effort
+                merged["status_error"] = True
+        return merged

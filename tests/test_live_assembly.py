@@ -178,18 +178,28 @@ class InteractiveSessionAssemblyTests(unittest.TestCase):
                 self.live.router.route(MqttMessage(TRACE_TOPIC, self.reported.pop(0)))
             self.live.step(0.1)
 
+    def settle(self, predicate, timeout: float = 3.0) -> None:
+        deadline = time.monotonic() + timeout
+        while not predicate() and time.monotonic() < deadline:
+            time.sleep(0.01)
+            while self.reported:
+                self.live.router.route(MqttMessage(TRACE_TOPIC, self.reported.pop(0)))
+            self.live.step(0.0)
+        self.assertTrue(predicate())
+
     def test_automations_use_their_own_subscription_and_reproduce_the_loop(self) -> None:
-        self.tick(0.5)
-        self.assertIs(self.live.sessions["alpha"].light_on, False)
-        self.assertIs(self.live.sessions["beta"].light_on, False)
+        self.settle(lambda: self.live.sessions["alpha"].light_on is False
+                    and self.live.sessions["beta"].light_on is False)
         self.live.router.route(MqttMessage("gonogo/v1/esp32s3-eeeeee/lux", b'{"value": 5}'))
         self.tick(2.5)
-        self.assertEqual(self.shared.commands[:1], [("alpha", "ON")])
+        self.settle(lambda: self.shared.commands[:1] == [("alpha", "ON")]
+                    and self.live.sessions["beta"].light_on is True)
         self.live.router.route(MqttMessage("gonogo/v1/esp32s3-ffffff/pressure", b'{"value": 3000}'))
         self.tick(0.6)
         self.live.router.route(MqttMessage("gonogo/v1/esp32s3-ffffff/pressure", b'{"value": 3000}'))
         self.tick(3.0)
-        self.assertEqual(self.shared.commands[:2], [("alpha", "ON"), ("beta", "OFF")])
+        self.settle(lambda: self.shared.commands[:2] == [("alpha", "ON"), ("beta", "OFF")])
+        self.settle(lambda: len([e for e in self.live.hub.events if e.kind == "decision"]) >= 3)
         decisions = [e.data["decision"] for e in self.live.hub.events if e.kind == "decision"]
         self.assertEqual(decisions[:3], ["Go", "Go", "No-Go"])
         outcomes = [e.data for e in self.live.hub.events if e.kind == "command_outcome"]

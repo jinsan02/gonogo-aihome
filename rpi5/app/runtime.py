@@ -50,6 +50,10 @@ class EventBus:
             self._clients.append(client)
             return client, list(self._history)
 
+    def is_subscribed(self, client: queue.Queue) -> bool:
+        with self._lock:
+            return client in self._clients
+
     def unsubscribe(self, client: queue.Queue) -> None:
         with self._lock:
             if client in self._clients:
@@ -63,6 +67,7 @@ class OperatorCommand:
     actor: str = "operator"
     result: dict[str, Any] | None = None
     done: threading.Event = field(default_factory=threading.Event)
+    cancelled: bool = False
 
 
 class HubLoop:
@@ -94,7 +99,9 @@ class HubLoop:
             return {"ok": False, "error": "unknown_command"}
         self._commands.put(command)
         if not command.done.wait(timeout_s):
-            return {"ok": False, "error": "hub_busy"}
+            command.cancelled = True  # the loop skips it; the operator may retry
+            if not command.done.is_set():
+                return {"ok": False, "error": "hub_busy_not_applied"}
         return command.result or {"ok": False}
 
     def stop(self) -> None:
@@ -106,6 +113,10 @@ class HubLoop:
                 command = self._commands.get_nowait()
             except queue.Empty:
                 break
+            if command.cancelled:
+                command.result = {"ok": False, "error": "cancelled"}
+                command.done.set()
+                continue
             try:
                 command.result = {"ok": True, **self._handlers[command.name](command.args)}
             except (ValueError, KeyError) as exc:

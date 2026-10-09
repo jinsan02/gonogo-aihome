@@ -32,6 +32,12 @@ from rpi5.app.runtime import EventBus, HubLoop  # noqa: E402
 from rpi5.dashboard.server import make_server  # noqa: E402
 
 
+def _strict_bool(value) -> bool:
+    if type(value) is not bool:
+        raise ValueError("enabled must be true or false")
+    return value
+
+
 def mock_handlers(hub, room) -> dict:
     def scene(args):
         room.scene(str(args["scene"]))
@@ -41,7 +47,7 @@ def mock_handlers(hub, room) -> dict:
         return {"released": hub.release_a()}
 
     def ai(args):
-        return {"ai_enabled": hub.set_ai_enabled(bool(args.get("enabled")))}
+        return {"ai_enabled": hub.set_ai_enabled(_strict_bool(args.get("enabled")))}
 
     def mock_local(args):
         command = str(args.get("command", "OFF"))
@@ -77,7 +83,7 @@ def live_handlers(hub) -> dict:
     return {
         "scene": lambda args: (hub.scene_reset(str(args["scene"])), {"scene": hub.scene})[1],
         "release_a": lambda _args: {"released": hub.release_a()},
-        "ai": lambda args: {"ai_enabled": hub.set_ai_enabled(bool(args.get("enabled")))},
+        "ai": lambda args: {"ai_enabled": hub.set_ai_enabled(_strict_bool(args.get("enabled")))},
     }
 
 

@@ -70,10 +70,17 @@ class HoldService:
     def new_scene(self) -> None:
         self.calls_scene = 0
 
+    MAX_RECORDS = 200
+
     def submit(self, request: HoldRequest) -> HoldRecord:
         record = HoldRecord(request)
         with self._lock:
             self._records[request.request_id] = record
+            while len(self._records) > self.MAX_RECORDS:
+                oldest = next(iter(self._records))
+                if self._records[oldest].resolution is None:
+                    break  # never drop an unresolved request
+                del self._records[oldest]
         if self._backend is None:
             record.error = "llm_disabled"
             record.done.set()

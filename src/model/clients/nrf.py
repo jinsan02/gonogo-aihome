@@ -150,6 +150,18 @@ class NrfInferenceClient:
                     return None, "timeout", None, req_id
                 return frame, None, rtt_ms, req_id
 
+    def replace_transport(self, transport: Transport) -> None:
+        """Swap in a reopened port (contract 4.6); requires a new handshake."""
+
+        self._transport = transport
+        self._decoder = FrameDecoder()
+        self.ready = False
+        self.missed_pings = 0
+
+    @property
+    def transport(self) -> Transport:
+        return self._transport
+
     # -- startup and health (contract 2.7, 4.6) ------------------------
     def handshake(self) -> bool:
         frame, failure, _, _ = self._exchange(FrameType.GET_INFO, b"", FrameType.INFO)

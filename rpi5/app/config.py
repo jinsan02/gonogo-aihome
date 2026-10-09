@@ -90,6 +90,7 @@ class MqttSettings:
     trace_topic: str = "gonogo/v1/+/trace"
     pressure_topic: str = "gonogo/v1/+/pressure"
     lux_topic: str = "gonogo/v1/+/lux"
+    status_topic: str = "gonogo/v1/+/status"
     username: str = ""
     password_file: str = ""
 

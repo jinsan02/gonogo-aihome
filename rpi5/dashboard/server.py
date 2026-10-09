@@ -78,7 +78,9 @@ def make_handler(loop: HubLoop, bus: EventBus, *, operator_token: str,
                 return self._json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "operator_token"})
             try:
                 body = json.loads(raw.decode("utf-8"))
-                name = str(body["name"])
+                if not isinstance(body, dict) or not isinstance(body.get("name"), str):
+                    raise ValueError("command must be an object with a string name")
+                name = body["name"]
                 args = body.get("args") or {}
                 if not isinstance(args, dict):
                     raise ValueError
@@ -104,8 +106,13 @@ def make_handler(loop: HubLoop, bus: EventBus, *, operator_token: str,
                     try:
                         self._sse(client.get(timeout=15))
                     except queue.Empty:
+                        if not bus.is_subscribed(client):
+                            break  # dropped as too slow: close so the browser reconnects
                         self.wfile.write(b": keep-alive\n\n")
                         self.wfile.flush()
+                        continue
+                    if not bus.is_subscribed(client) and client.empty():
+                        break
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 pass
             finally:

@@ -63,7 +63,13 @@ class AsyncCommandSender:
             intent = self._jobs.get()
             if intent is None:
                 return
-            self.outcomes.put(self._sink.send(intent, self._clock()))
+            now = self._clock()
+            try:
+                outcome = self._sink.send(intent, now)
+            except Exception as exc:  # noqa: BLE001 - keep this Controller's worker alive
+                outcome = CommandOutcome(intent.intent_id, intent.controller_alias, intent.command,
+                                         False, now, self._clock(), f"internal:{exc.__class__.__name__}")
+            self.outcomes.put(outcome)
 
 
 @dataclass
@@ -91,8 +97,58 @@ class LiveHub:
     journal: EventJournal | None = None
     light_view: str = "subscription"
     subscribe_max_s: int = 10
+    open_nrf: Callable[[], Any] | None = None
+    nrf_timeout_s: float = 0.150
     _next_ping: float = 0.0
     _next_session_check: float = 0.0
+    mqtt_state: str = "starting"
+    input_errors: int = 0
+    devices_online: dict | None = None
+
+    def status(self) -> dict[str, Any]:
+        sessions = {name: {"alive": s.alive, "light": s.light_on,
+                           "report_age_s": None if s.report is None
+                           else round(self.clock() - s.report.at_s, 1)}
+                    for name, s in self.sessions.items()}
+        return {
+            "mqtt": self.mqtt_state,
+            "mqtt_dropped": self.subscriber.dropped,
+            "mqtt_malformed": self.subscriber.malformed,
+            "input_errors": self.input_errors,
+            "chip_tool": sessions,
+            "light_view": self.light_view,
+            "nrf": None if self.nrf is None else {"ready": self.nrf.ready,
+                                                   "last_failure": self.nrf.last_failure},
+            "esp": dict(self.devices_online or {}),
+        }
+
+    def _maintain_nrf(self) -> None:
+        if self.open_nrf is None:
+            return
+        if self.nrf is not None and self.nrf.ready:
+            self.nrf.ping()
+            return
+        # Not ready: reopen the port, then handshake (contract 4.6).
+        old = self.nrf.transport if self.nrf is not None else None
+        if old is not None and hasattr(old, "close"):
+            try:
+                old.close()
+            except OSError:
+                pass
+        try:
+            transport = self.open_nrf()
+        except (OSError, RuntimeError) as exc:
+            self.hub.note("input_status", source="nrf", state="unavailable",
+                          detail=exc.__class__.__name__)
+            return
+        if self.nrf is None:
+            self.nrf = NrfInferenceClient(transport, clock=self.clock, timeout_s=self.nrf_timeout_s)
+            self.hub.attach_nrf(self.nrf)
+        else:
+            self.nrf.replace_transport(transport)
+        ok = self.nrf.handshake()
+        self.hub.note("input_status", source="nrf", state="ready" if ok else "not_ready",
+                      detail=self.nrf.last_failure or "")
 
     def _light_for(self, controller_name: str) -> bool | None:
         if self.light_view == "subscription":
@@ -122,9 +178,15 @@ class LiveHub:
                 state, detail = self._status.get_nowait()
             except queue.Empty:
                 break
+            self.mqtt_state = state
             self.hub.note("input_status", source="mqtt", state=state, detail=detail)
         for message in self.subscriber.drain():
-            self.router.route(message)
+            try:
+                self.router.route(message)
+            except Exception as exc:  # noqa: BLE001 - one bad message must not drop the batch
+                self.input_errors += 1
+                self.hub.note("input_error", topic=message.topic, error=exc.__class__.__name__,
+                              detail=str(exc)[:160])
         self._check_sessions(now)
         for automation in (self.automation_a, self.automation_b):
             automation.observe_light(self._light_for(automation.routine.controller_alias))
@@ -142,12 +204,9 @@ class LiveHub:
                 self.hub.note("command_outcome", controller=outcome.controller_alias,
                               command=outcome.command, accepted=outcome.accepted,
                               latency_s=round(outcome.latency_s, 3), error=outcome.error)
-        if self.nrf is not None and now >= self._next_ping:
+        if now >= self._next_ping:
             self._next_ping = now + 5.0
-            if self.nrf.ready:
-                self.nrf.ping()
-            else:
-                self.nrf.handshake()
+            self._maintain_nrf()
         self.hub.tick()
 
     def close(self) -> None:
@@ -228,19 +287,21 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
                 kwargs["runner"] = f.chip_tool_runner
             senders[controller.name] = AsyncCommandSender(ChipToolCommandSink(identity, **kwargs), clock)
 
-    nrf = None
+    open_nrf = None
     if settings.runtime.ai_enabled:
-        try:
+        def open_nrf():
             if f.serial is not None:
-                transport = f.serial(settings.nrf.device, settings.nrf.baud)
-            else:
-                from model.clients.serial_posix import PosixSerialTransport
+                return f.serial(settings.nrf.device, settings.nrf.baud)
+            from model.clients.serial_posix import PosixSerialTransport
 
-                transport = PosixSerialTransport(settings.nrf.device, baud=settings.nrf.baud)
-            nrf = NrfInferenceClient(transport, clock=clock, timeout_s=settings.nrf.timeout_ms / 1000)
+            return PosixSerialTransport(settings.nrf.device, baud=settings.nrf.baud)
+    nrf = None
+    if open_nrf is not None:
+        try:
+            nrf = NrfInferenceClient(open_nrf(), clock=clock, timeout_s=settings.nrf.timeout_ms / 1000)
             nrf.handshake()
         except (OSError, RuntimeError):
-            nrf = None
+            nrf = None  # retried every 5 s by LiveHub._maintain_nrf
 
     backend = None
     if settings.runtime.llm_enabled:
@@ -265,8 +326,10 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
 
     status: queue.Queue = queue.Queue()
     mqtt = settings.mqtt
+    online: dict = {}
     subscriber = MosquittoSubscriber(
-        mqtt, [mqtt.trace_topic, mqtt.pressure_topic, mqtt.lux_topic], popen=f.popen,
+        mqtt, [mqtt.trace_topic, mqtt.pressure_topic, mqtt.lux_topic, mqtt.status_topic],
+        popen=f.popen,
         on_status=lambda state, detail: status.put((state, detail)),
     )
     router = MqttRouter(
@@ -274,8 +337,12 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
         on_trace=lambda payload: hub.on_trace(payload, TraceTransport.MQTT),
         on_pressure=lambda value: automation_b.on_pressure(value, clock()),
         on_lux=lambda value: automation_a.on_lux(value, clock()),
+        on_status=lambda device, status: online.__setitem__(device, bool(status["online"])),
     )
     subscriber.start()
-    return LiveHub(hub, recorder, automation_a, automation_b, senders, subscriber, router,
+    live = LiveHub(hub, recorder, automation_a, automation_b, senders, subscriber, router,
                    nrf, clock, status, sessions, journal, settings.matter.light_view,
-                   settings.matter.subscribe_max_interval_s)
+                   settings.matter.subscribe_max_interval_s, open_nrf,
+                   settings.nrf.timeout_ms / 1000, devices_online=online)
+    hub.status_providers.append(live.status)
+    return live
