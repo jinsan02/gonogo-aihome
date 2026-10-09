@@ -98,6 +98,9 @@ class Hub:
         self.episode_id = uuid4()
         self.scene: str | None = None
         self.decision_counts = {d.value: 0 for d in Decision}
+        self.ai_enabled = nrf is not None
+        self.light_on: bool | None = None
+        self.last_local_at_s: float | None = None
 
     # -- events -----------------------------------------------------------
     def subscribe(self, listener: Callable[[HubEvent], None]) -> None:
@@ -161,8 +164,10 @@ class Hub:
         except ValueError:
             self._emit("trace_not_judged", receipt_id=str(receipt_id), rejection="out_of_order")
             return
+        self.light_on = record.post_state
         if record.source_class == "LOCAL":
             self._last_local_ms[record.scope] = record.mono_ms
+            self.last_local_at_s = self._clock()
 
         rule = evaluate_rule(history, self.config.rule)
         decision_id = uuid4()
@@ -222,7 +227,7 @@ class Hub:
         return "device_claim_only"
 
     def _infer(self, history: tuple[InteractionRecord, ...]) -> InferenceResult | None:
-        if self._nrf is None:
+        if self._nrf is None or not self.ai_enabled:
             return None
         return self._nrf.infer(build_features_v1(history))
 
@@ -334,6 +339,13 @@ class Hub:
         self._emit("a_released", released=released, note=note, window_restarted=released)
         return released
 
+    def set_ai_enabled(self, enabled: bool) -> bool:
+        """Contract 4.7 switch: turn the Tiny AI reference path off (Rule only)."""
+
+        self.ai_enabled = bool(enabled) and self._nrf is not None
+        self._emit("ai_toggled", enabled=self.ai_enabled)
+        return self.ai_enabled
+
     def snapshot(self) -> dict[str, Any]:
         a = self._automation_a.status() if self._automation_a else None
         return {
@@ -346,4 +358,10 @@ class Hub:
             "a_paused_until": a.paused_until_mono_s if a else None,
             "pending_holds": len(self._pending),
             "nrf_ready": bool(self._nrf and self._nrf.ready),
+            "ai_enabled": self.ai_enabled,
+            "llm_enabled": self._hold.enabled,
+            "light_on": self.light_on,
+            "last_local_at_s": self.last_local_at_s,
+            "now_mono_s": self._clock(),
+            "source_evidence": self._source_label(),
         }
