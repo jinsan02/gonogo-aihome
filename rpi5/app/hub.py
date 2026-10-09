@@ -1,0 +1,349 @@
+"""Hub pipeline: one received Trace -> record -> review -> judge -> act.
+
+Order per Trace: raw commit (R1/R2) -> format/sequence assessment -> Source
+claim review (R3) -> scene window -> Rule Gate (R6) -> Tiny AI reference
+(R5) -> Safety Gate -> A pause or Hold request (R7). The current Matter
+Command has already been executed by the device; nothing here blocks it.
+
+Every step is logged as a ``HubEvent`` for the dashboard and the journal.
+Mock runs say ``mock`` in every event; mock Source is never shown as
+authenticated Source.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+from uuid import UUID, uuid4
+
+from agent import HoldRequest, HoldResolutionStatus, HoldService, InteractionEvidence
+from gate import (
+    Decision,
+    RulePolicy,
+    RunMode,
+    SafetyContext,
+    SafetyPolicy,
+    SourceAttribution,
+    check_pause,
+    evaluate_rule,
+)
+from matter.automations import OccupancyLightAutomation
+from model.clients import AiSource, InferenceResult, NrfInferenceClient
+from model.features import build_features_v1
+from trace.ingest import parse_esp_trace
+from trace.interaction import InteractionRecord, InteractionWindow, Scope
+from trace.recorder import SQLiteTraceRecorder, TraceTransport
+from trace.source_review import CandidateBinding, review_source
+
+from .trace_ingress import TraceIngress
+
+
+@dataclass(frozen=True)
+class HubConfig:
+    run_mode: RunMode = RunMode.MOCK
+    source_attribution: SourceAttribution = SourceAttribution.MOCK
+    device_class: str = "light"
+    registry_version: str = "demo-v1"
+    rule: RulePolicy = field(default_factory=RulePolicy)
+    safety: SafetyPolicy = field(default_factory=lambda: SafetyPolicy(user_allows_auto_pause=True))
+    hold_timeout_s: float = 2.5
+    hold_evidence_records: int = 4
+
+    def __post_init__(self) -> None:
+        if self.run_mode is RunMode.LIVE and self.source_attribution is SourceAttribution.MOCK:
+            raise ValueError("live mode cannot use mock Source attribution")
+
+
+@dataclass(frozen=True)
+class HubEvent:
+    seq: int
+    at_mono_s: float
+    kind: str
+    scene: str | None
+    mode: str
+    data: dict[str, Any]
+
+
+@dataclass
+class _PendingHold:
+    request: HoldRequest
+    decision_id: UUID
+
+
+class Hub:
+    def __init__(
+        self,
+        config: HubConfig,
+        recorder: SQLiteTraceRecorder,
+        *,
+        clock: Callable[[], float],
+        automation_a: OccupancyLightAutomation | None = None,
+        nrf: NrfInferenceClient | None = None,
+        hold: HoldService | None = None,
+        ingress: TraceIngress | None = None,
+    ) -> None:
+        self.config = config
+        self._recorder = recorder
+        self._clock = clock
+        self._ingress = ingress or TraceIngress(recorder)
+        self._automation_a = automation_a
+        self._nrf = nrf
+        self._hold = hold or HoldService(None, clock=clock)
+        self._window = InteractionWindow()
+        self._last_local_ms: dict[Scope, int] = {}
+        self._pending: list[_PendingHold] = []
+        self._listeners: list[Callable[[HubEvent], None]] = []
+        self.events: list[HubEvent] = []
+        self.episode_id = uuid4()
+        self.scene: str | None = None
+        self.decision_counts = {d.value: 0 for d in Decision}
+
+    # -- events -----------------------------------------------------------
+    def subscribe(self, listener: Callable[[HubEvent], None]) -> None:
+        self._listeners.append(listener)
+
+    def _emit(self, kind: str, **data: Any) -> HubEvent:
+        event = HubEvent(len(self.events) + 1, self._clock(), kind, self.scene,
+                         self.config.run_mode.value, data)
+        self.events.append(event)
+        for listener in self._listeners:
+            listener(event)
+        return event
+
+    # -- bindings -------------------------------------------------------
+    def bindings(self) -> tuple[CandidateBinding, ...]:
+        return self._recorder.list_bindings(self.config.registry_version)
+
+    def _alias(self, record: InteractionRecord, bindings: tuple[CandidateBinding, ...]) -> str | None:
+        if record.source_class != "CASE":
+            return None
+        matches = [
+            b.controller_alias for b in bindings
+            if b.fabric_context == record.fabric_context
+            and b.case_peer_node_id == record.case_peer_node_id
+        ]
+        return matches[0] if len(matches) == 1 else None
+
+    # -- main path ------------------------------------------------------
+    def on_trace(self, payload: bytes, transport: TraceTransport = TraceTransport.MOCK) -> None:
+        received_s = self._clock()
+        receipt_id = self._ingress.accept(payload, transport)
+        self._recorder.process_pending()
+        stored = self._recorder.get_assessment(receipt_id)
+        if stored is None or not stored.is_new_interaction:
+            self._emit(
+                "trace_not_judged", receipt_id=str(receipt_id),
+                validity=stored.validity.value if stored else None,
+                sequence_status=stored.sequence_status if stored else None,
+                rejection=stored.rejection_code if stored else "unassessed",
+            )
+            return
+
+        bindings = self.bindings()
+        observation = self._recorder.get_source_observation(receipt_id)
+        review = review_source(observation, self.config.registry_version, bindings)
+        trace = parse_esp_trace(payload)
+        record = InteractionRecord.from_trace(
+            trace, interaction_id=stored.interaction_id, receipt_id=receipt_id
+        )
+        alias = self._alias(record, bindings)
+        self._emit(
+            "trace", receipt_id=str(receipt_id), seq=record.seq,
+            source_class=record.source_class, source=record.source_token,
+            candidate=alias, source_evidence=self._source_label(),
+            quality=review.quality.value, command=record.command_kind,
+            pre=record.pre_state, post=record.post_state, delta_t_s=record.delta_t_s,
+            sequence_status=stored.sequence_status,
+        )
+        try:
+            history = self._window.append(record)
+        except ValueError:
+            self._emit("trace_not_judged", receipt_id=str(receipt_id), rejection="out_of_order")
+            return
+        if record.source_class == "LOCAL":
+            self._last_local_ms[record.scope] = record.mono_ms
+
+        rule = evaluate_rule(history, self.config.rule)
+        decision_id = uuid4()
+        involved = {a for a in (alias, self._alias(rule.previous_case, bindings)
+                                if rule.previous_case else None) if a}
+        last_local = self._last_local_ms.get(record.scope)
+        paused = frozenset({"A"}) if self._automation_a and self._automation_a.routine.paused else frozenset()
+        verdict = check_pause(
+            SafetyContext(
+                decision=rule.decision,
+                device_class=self.config.device_class,
+                run_mode=self.config.run_mode,
+                source_attribution=self.config.source_attribution,
+                involved_aliases=frozenset(involved),
+                pausable_aliases=frozenset({"A"}) if self._automation_a else frozenset(),
+                seconds_since_local=None if last_local is None else (record.mono_ms - last_local) / 1000,
+                already_paused=paused,
+            ),
+            self.config.safety,
+        )
+        # The Rule decides, so the A pause is applied before the Tiny AI
+        # reference call; nRF latency never eats into the V6 budget.
+        pause = None
+        if rule.decision is Decision.NO_GO:
+            self._supersede_pending(rule_no_go=True)
+            if verdict.pause_allowed and self._automation_a is not None:
+                pause = self._automation_a.pause(self._clock(), verdict.pause_s, decision_id)
+                pause_latency_s = self._clock() - received_s
+        inference = self._infer(history)
+        self.decision_counts[rule.decision.value] += 1
+        self._emit(
+            "decision", decision_id=str(decision_id), receipt_id=str(receipt_id),
+            decision=rule.decision.value, reason=rule.reason.value,
+            gap_s=rule.gap_s, reversal_chain=rule.reversal_chain,
+            policy=rule.policy_version, involved=sorted(involved),
+            ai=self._ai_view(inference), llm_called=False,
+            safety_blocked=list(verdict.blocked_by), safety_policy=verdict.policy_version,
+        )
+
+        if rule.decision is Decision.NO_GO:
+            if pause is not None:
+                self._emit(
+                    "a_paused", decision_id=str(decision_id),
+                    until_mono_s=pause.until_mono_s,
+                    latency_s=round(pause_latency_s, 6),
+                )
+            self._emit("notify", decision_id=str(decision_id),
+                       message="자동화 A·B가 같은 조명을 번갈아 바꾸고 있습니다.")
+        elif rule.decision is Decision.HOLD:
+            self._open_hold(decision_id, history, verdict.hold_actions)
+
+    def _source_label(self) -> str:
+        if self.config.source_attribution is SourceAttribution.P0_VERIFIED:
+            return "p0_verified"
+        if self.config.source_attribution is SourceAttribution.MOCK:
+            return "mock"
+        return "device_claim_only"
+
+    def _infer(self, history: tuple[InteractionRecord, ...]) -> InferenceResult | None:
+        if self._nrf is None:
+            return None
+        return self._nrf.infer(build_features_v1(history))
+
+    @staticmethod
+    def _ai_view(result: InferenceResult | None) -> dict[str, Any]:
+        if result is None:
+            return {"ai_source": "off"}
+        return {
+            "ai_source": result.ai_source.value,
+            "engine": result.engine,
+            "model_id": result.model_id,
+            "p_repeat": None if result.p_q is None else round(result.p_q / 255, 3),
+            "confidence": None if result.c_q is None else round(result.c_q / 255, 3),
+            "infer_us": result.infer_us,
+            "rtt_ms": None if result.rtt_ms is None else round(result.rtt_ms, 2),
+            "failure": result.failure,
+            "shown_as_nrf": result.ai_source is AiSource.NRF,
+        }
+
+    # -- Hold -----------------------------------------------------------
+    def _open_hold(self, decision_id: UUID, history, actions) -> None:
+        recent = history[-self.config.hold_evidence_records:]
+        evidence = tuple(
+            InteractionEvidence(r.receipt_id, r.source_class, r.source_token, r.command_kind,
+                                r.pre_state, r.post_state, r.delta_t_s)
+            for r in recent
+        )
+        now = self._clock()
+        request = HoldRequest(
+            request_id=uuid4(), episode_id=self.episode_id, decision_id=decision_id,
+            evidence=evidence, allowed_actions=actions, created_mono_s=now,
+            deadline_mono_s=now + self.config.hold_timeout_s,
+            demo_scope=self.config.safety.demo_hold_scope,
+        )
+        record = self._hold.submit(request)
+        self._pending.append(_PendingHold(request, decision_id))
+        self._emit(
+            "hold_requested", decision_id=str(decision_id), request_id=str(request.request_id),
+            allowed=sorted(a.value for a in actions), llm_enabled=self._hold.enabled,
+            llm_called=self._hold.enabled, error=record.error,
+            calls_scene=self._hold.calls_scene, calls_total=self._hold.calls_total,
+        )
+        self.poll_holds()
+
+    def _supersede_pending(self, *, rule_no_go: bool) -> None:
+        for pending in list(self._pending):
+            self._resolve(pending, rule_no_go=rule_no_go)
+
+    def poll_holds(self) -> None:
+        for pending in list(self._pending):
+            self._resolve(pending, rule_no_go=False)
+
+    def _resolve(self, pending: _PendingHold, *, rule_no_go: bool) -> None:
+        resolution = self._hold.poll(
+            pending.request.request_id, current_episode_id=self.episode_id, rule_no_go=rule_no_go
+        )
+        if resolution.status is HoldResolutionStatus.PENDING:
+            return
+        self._pending.remove(pending)
+        hold_record = self._hold.record(pending.request.request_id)
+        response = hold_record.response
+        self._emit(
+            "hold_resolved", decision_id=str(pending.decision_id),
+            request_id=str(pending.request.request_id), status=resolution.status.value,
+            action=resolution.action.value if resolution.action else None,
+            applied=resolution.status is HoldResolutionStatus.ACCEPTED,
+            reason=response.reason if response else None,
+            model_id=hold_record.model_id, error=hold_record.error,
+            elapsed_s=None if response is None else round(
+                response.received_mono_s - pending.request.created_mono_s, 3),
+        )
+
+    # -- operator actions --------------------------------------------------
+    def tick(self) -> None:
+        self.poll_holds()
+
+    def scene_reset(self, scene: str) -> None:
+        """Clear the judging window and episode only (D4). A pause is kept."""
+
+        if scene not in ("A", "B", "C"):
+            raise ValueError("scene must be A, B, or C")
+        self.poll_holds()
+        self._window.reset()
+        self._last_local_ms.clear()
+        self.episode_id = uuid4()
+        self._hold.new_scene()
+        self.scene = scene
+        for pending in list(self._pending):
+            self._resolve(pending, rule_no_go=False)  # now stale
+        self._emit("scene_reset", episode_id=str(self.episode_id), note="장면 구분(시연 조작)",
+                   a_paused=bool(self._automation_a and self._automation_a.routine.paused))
+
+    def release_a(self, note: str = "A 정지 해제(시연 조작)") -> bool:
+        """Manual release is an intervention: comparisons restart after it.
+
+        Without this, the A ON that follows a release is compared with the
+        B OFF from before the pause and becomes a spurious Hold (and an LLM
+        call) during the B -> C transition. The episode, LLM counts, and raw
+        records are kept; only the judging window restarts.
+        """
+
+        if self._automation_a is None:
+            return False
+        released = self._automation_a.release(self._clock(), note)
+        if released:
+            self.poll_holds()
+            self._window.reset()
+            self._last_local_ms.clear()
+        self._emit("a_released", released=released, note=note, window_restarted=released)
+        return released
+
+    def snapshot(self) -> dict[str, Any]:
+        a = self._automation_a.status() if self._automation_a else None
+        return {
+            "mode": self.config.run_mode.value,
+            "scene": self.scene,
+            "episode_id": str(self.episode_id),
+            "decisions": dict(self.decision_counts),
+            "llm_calls_scene": self._hold.calls_scene,
+            "llm_calls_total": self._hold.calls_total,
+            "a_paused_until": a.paused_until_mono_s if a else None,
+            "pending_holds": len(self._pending),
+            "nrf_ready": bool(self._nrf and self._nrf.ready),
+        }

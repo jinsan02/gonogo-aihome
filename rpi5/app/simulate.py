@@ -1,0 +1,165 @@
+"""Run demo scenes A/B/C end to end on a laptop with mocks only.
+
+    python -m rpi5.app.simulate               # all scenes, Rule + mock nRF + mock LLM
+    python -m rpi5.app.simulate --no-ai --no-llm
+    python -m rpi5.app.simulate --journal tmp/run.jsonl
+
+Output is a mock timeline: mock Source, fixture Tiny AI numbers, scripted
+LLM answers. It is not a measurement and not Source Attribution evidence.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import tempfile
+from dataclasses import asdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+for path in (ROOT / "src", ROOT):
+    if str(path) not in sys.path:
+        sys.path.insert(0, str(path))
+
+from agent import HoldService  # noqa: E402
+from model.clients import NrfInferenceClient  # noqa: E402
+from rpi5.app.hub import Hub, HubConfig, HubEvent  # noqa: E402
+from rpi5.mocks.clock import VirtualClock  # noqa: E402
+from rpi5.mocks.demo_room import MOCK_FABRICS, DemoRoom  # noqa: E402
+from rpi5.mocks.llm import ScriptedLlmBackend, VirtualTimeSpawn  # noqa: E402
+from rpi5.mocks.nrf_device import MockNrfBehavior, MockNrfTransport  # noqa: E402
+from trace.recorder import SQLiteTraceRecorder  # noqa: E402
+
+SCHEMA = ROOT / "configs" / "rpi5" / "internal-schema-v0.1.sql"
+REASONS = {
+    "wait": "반복 여부를 더 지켜봅니다.",
+    "notify": "두 자동화가 충돌할 수 있어 사용자에게 알립니다.",
+    "ignore": "일상적인 조작으로 보입니다.",
+}
+
+
+def fixture_p_q(features: bytes) -> int:
+    """Mock nRF fixture: rises with CASE source alternation (feature 64)."""
+
+    return min(255, 40 + features[64] * 6)
+
+
+def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
+          llm_delay_s: float = 0.8):
+    clock = VirtualClock(0.0)
+    recorder = SQLiteTraceRecorder(db_path, SCHEMA)
+    config = HubConfig()
+    for alias, key in (("A", "alpha"), ("B", "beta")):
+        fabric, peer, _ = MOCK_FABRICS[key]
+        recorder.register_pending_binding(
+            registry_version=config.registry_version, fabric_context=fabric,
+            case_peer_node_id=peer, controller_alias=alias,
+        )
+    nrf = None
+    if ai:
+        nrf = NrfInferenceClient(
+            MockNrfTransport(clock, MockNrfBehavior(p_q_for=fixture_p_q)), clock=clock
+        )
+        nrf.handshake()
+    backend = None
+    if llm:
+        kwargs = {"advance_clock": False}
+        backend = (ScriptedLlmBackend(clock, **kwargs) if llm_answer is None
+                   else ScriptedLlmBackend(clock, llm_answer, **kwargs))
+    spawn = VirtualTimeSpawn(clock, llm_delay_s)
+    hold = HoldService(backend, clock=clock, spawn=spawn)
+    room = DemoRoom(None, clock)
+    hub = Hub(config, recorder, clock=clock, automation_a=room.a, nrf=nrf, hold=hold)
+    room.hub = hub
+    room.before_tick.append(spawn.run_due)
+    return clock, recorder, hub, room
+
+
+def run_demo(room: DemoRoom) -> None:
+    """Demo v1.1 scene script (times are scene-relative, unmeasured)."""
+
+    room.scene("A")
+    room.press_local("OFF")
+    room.run_for(4.0)           # A ON at +1.5, then stable -> Go
+
+    room.scene("B")
+    room.press_local("OFF")
+    room.lie_down()
+    room.run_for(6.0)           # A ON +1.5, B OFF +3.0 -> No-Go, A paused
+
+    room.stand_up()             # B -> C transition (D4 order)
+    room.run_for(1.0)
+    room.release_a()
+    room.run_for(2.0)           # A ON confirmed before the scene marker
+    room.scene("C")
+    room.press_local("OFF")
+    room.run_for(37.9)          # A ON +1.5, long quiet gap
+    room.lie_down()
+    room.run_for(8.0)           # B OFF ~+40.5 -> Hold, A ON -> No-Go, B OFF
+
+
+def describe(event: HubEvent) -> str | None:
+    d = event.data
+    if event.kind == "trace":
+        who = d["candidate"] or d["source_class"]
+        return (f"Trace  {who:<5} {d['command']:<3} {'ON' if d['pre'] else 'OFF'}→"
+                f"{'ON' if d['post'] else 'OFF'}  Δt={d['delta_t_s']:.1f}s  출처={d['source_evidence']}")
+    if event.kind == "decision":
+        ai = d["ai"]
+        ai_text = "AI 꺼짐" if ai["ai_source"] == "off" else (
+            f"AI[{ai['ai_source']}] p={ai['p_repeat']} c={ai['confidence']}")
+        gap = "" if d["gap_s"] is None else f" gap={d['gap_s']:.1f}s"
+        return f"판정   {d['decision']:<5} ({d['reason']}{gap})  {ai_text}"
+    if event.kind == "a_paused":
+        return f"실행   A 다음 생성 정지 (지연 {d['latency_s'] * 1000:.0f}ms, 모의)"
+    if event.kind == "hold_requested":
+        return f"Hold   LLM 요청 선택지={d['allowed']} 장면 호출={d['calls_scene']} 누적={d['calls_total']}"
+    if event.kind == "hold_resolved":
+        return f"Hold   결과={d['status']} 행동={d['action']} 적용={d['applied']} 이유={d['reason']}"
+    if event.kind == "scene_reset":
+        return f"──── 장면 {event.scene} (A 정지 유지={d['a_paused']}) ────"
+    if event.kind == "a_released":
+        return "운영   A 정지 해제(시연 조작) — 판정 창 새로 시작"
+    if event.kind == "trace_not_judged":
+        return f"기록   판정 제외: {d.get('rejection') or d.get('sequence_status')}"
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Mock end-to-end run of demo scenes A/B/C")
+    parser.add_argument("--no-ai", action="store_true", help="Rule only, no mock nRF")
+    parser.add_argument("--no-llm", action="store_true", help="LLM disabled: Hold falls back to wait")
+    parser.add_argument("--llm-delay", type=float, default=0.8,
+                        help="scripted LLM latency in virtual seconds (>2.5 shows timeout)")
+    parser.add_argument("--llm-answer", choices=("wait", "notify", "ignore"), default="wait")
+    parser.add_argument("--journal", help="write every hub event as JSON lines")
+    args = parser.parse_args(argv)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        answer = json.dumps({"action": args.llm_answer, "reason": REASONS[args.llm_answer]},
+                            ensure_ascii=False)
+        clock, recorder, hub, room = build(
+            str(Path(tmp) / "sim.sqlite3"), ai=not args.no_ai, llm=not args.no_llm,
+            llm_answer=answer, llm_delay_s=args.llm_delay)
+        try:
+            run_demo(room)
+        finally:
+            recorder.close()
+    print("MOCK RUN — 모의 출처·고정 AI 값·스크립트 LLM 답. 측정값이 아닙니다.")
+    for event in hub.events:
+        line = describe(event)
+        if line:
+            print(f"{event.at_mono_s:7.1f}s  {line}")
+    print("요약:", json.dumps(hub.snapshot(), ensure_ascii=False))
+    if args.journal:
+        out = Path(args.journal)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with out.open("w", encoding="utf-8") as fh:
+            for event in hub.events:
+                fh.write(json.dumps(asdict(event), ensure_ascii=False) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

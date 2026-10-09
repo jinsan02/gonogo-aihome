@@ -1,42 +1,55 @@
 # RPi5 다음 코드 세션 인계
 
-2026-10-09 · Part 2 @jinsan02 · 노트북 오프라인 구현 상태
+2026-10-09 (2차) · Part 2 @jinsan02 · 노트북 오프라인 구현 상태
 
 ## 먼저 읽을 것
 
-1. 루트 `AGENTS.md` → `docs/PROJECT_BASELINE.md` **v1.1** → `CLAUDE.md` → 이 문서 순서로 읽는다. 기준선과 충돌하면 v1.1을 우선한다.
-2. [RPi5 내부 작업 분해](internal-code-work-packages.md), [R3 출처·품질 기준](source-quality-boundary.md), [정규화 DB 스키마](normalized-schema.md), [Pi 내부 데이터 계약](internal-data-contract.md)을 읽는다.
-3. `git status --short --branch`와 `git log -1 --oneline`을 먼저 확인한다. 기존 변경을 덮거나 `git add .`로 무관한 파일을 묶지 않는다.
+1. 루트 `AGENTS.md` → `docs/PROJECT_BASELINE.md` **v1.1** → `CLAUDE.md` → 이 문서. 기준선과 충돌하면 v1.1이 우선입니다.
+2. [RPi5 내부 작업 분해](internal-code-work-packages.md), [R3 출처·품질 기준](source-quality-boundary.md), [Pi 내부 데이터 계약](internal-data-contract.md).
+3. `git status --short --branch`와 `git log --oneline -8`을 먼저 확인합니다. 무관한 파일을 `git add .`로 묶지 않습니다.
 
-## Git과 공유 상태
+## 작업 방식 (2026-10-09 사용자 결정)
 
-- 작업 루트: `C:\gonogo-aihome`. 현재 로컬 브랜치: `codex/rpi5-recorder`. 시작 HEAD: `e244ca2 feat(rpi5): propose normalized data schema`. 실제 세션 시작 시 다시 확인한다.
-- [PR #12](https://github.com/jinsan02/gonogo-aihome/pull/12)는 12개 Pi 내부 테이블/속성명 제안이다. 2026-10-09 확인 시 **OPEN**, CI 성공, 승인 없음. 현재 R1~R3 코드는 이 브랜치에 **로컬 변경으로만** 있으며 커밋·푸시되지 않았다. PR #12에 포함됐다고 설명하지 않는다.
-- [PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11)의 ESP↔Pi MQTT/USB·`trace/1` v0.2는 같은 시점 **OPEN**, 댓글·리뷰 없음. 사용자는 리뷰 결과를 기다리지 말고 RPi5 내부 오프라인 코드를 진행한 뒤 피드백을 반영하라고 했다. 제안 계약을 합의 완료로 표시하지 않는다.
-- 저장소에는 이 작업 외의 수정·untracked 파일이 많다. 소유권을 추측해 삭제하거나 한꺼번에 커밋하지 않는다. 필요하면 파일 단위로 상태·차이를 확인한다.
+- RPi5 내부 작업은 브랜치 **`codex/rpi5-recorder`**에 커밋하고 **바로 push**합니다. **PR은 다른 파트와 소통이 필요할 때만** 엽니다 (계약 변경, 다른 파트 확인 요청).
+- 노트북에서 모의 실행까지 끝낸 뒤, 프로토타입이 되면 실물 Pi에 올립니다.
+- PR #11(ESP↔Pi v0.2), #12(내부 스키마) 리뷰는 기다리지 않고 진행하고, 피드백이 오면 반영합니다.
+- `docs/handoff/`, ADR 0002, `tests/test_handoff_examples.py`의 Pi↔nRF 보완은 **커밋하지 않은 작업 트리 변경**으로 남아 있습니다. 계약 문서라 별도 PR과 Part 3 승인으로 올립니다.
 
-## 지금 구현된 범위
+## 지금 구현된 범위 (모두 노트북 오프라인, 모의 입력)
 
-| 단계 | 로컬 구현 | 남은 경계 |
+| 단계 | 코드 | 상태 |
 |---|---|---|
-| R1 원본 기록 | `src/trace/ingest/esp_trace.py`의 제안 프로필 parser, `src/trace/recorder/contracts.py` 및 `sqlite_store.py`의 원본 선저장·형식/순번 결과·중복/충돌/gap·재시작 복구 | 운영 DB 경로·권한·보관 기간·용량 경보·별도 quarantine 미정 |
-| R2 모의 수신 | `rpi5/app/trace_ingress.py`, `rpi5/mocks/trace_source.py`. Pi 수신 ID/시각/경로를 묶고 원본 commit 후에만 저장 완료를 알림 | 실제 MQTT/USB 수신, 연결 끊김·버퍼 초과·재접속 미구현. PR #11 피드백 후 매핑 |
-| R3 출처·품질 | `src/trace/source_review.py`와 DB 후보 등록/조회. CASE Fabric+Peer 일치 후보, LOCAL/GROUP 별도, 중복·충돌·품질 저하 분리 | 모든 Source는 여전히 `device_claim_only`; `automatic_pause_eligible=false`. 실제 인증 CASE hook/P0 미실시 |
-| 기타 순수 계약 | `src/agent/contracts.py`의 Hold 응답 검증, 제안 SQLite DDL 및 테스트 | LLM 호출·Gate·자동화 실행·Nordic 추론 아님 |
+| R1 원본 기록 | `src/trace/recorder/` | SQLite 원본 선저장, 형식·순번 평가, 재시작 복구 |
+| R2 수신 경계 | `rpi5/app/trace_ingress.py` | 원본 commit 후에만 저장 완료. 실제 MQTT/USB 어댑터 없음 |
+| R3 출처·품질 | `src/trace/source_review.py` | 후보 표시만, `automatic_pause_eligible=false` |
+| R4 자동화 A/B | `src/matter/sensors/`, `automations/`, `controllers/` | 조도 hysteresis·압력 debounce·stale→정지, 1.5초 재확인 후 생성, A 정지/연장/만료/해제, B는 정지 경로 없음, chip-tool 인자 생성(실행 미검증) |
+| R5 특징·nRF | `src/model/features/`, `src/model/clients/` | `feature_spec=1` 골든 벡터, 계약 예시 프레임 재현, 150ms·늦은 응답 폐기·ERROR·분리, `ai_source=nrf/fallback/unavailable`, termios 시리얼(Linux CI pty 시험) |
+| R6 Gate | `src/gate/rules.py`, `safety.py` | Rule: 짧은 출처·방향 교대(≤5초) No-Go, 긴 교대(≤120초) Hold. Safety: 기준선 13장 5조건 + 출처 조건(P0 확인 또는 mock 모드의 mock) |
+| R7 Hold LLM | `src/agent/hold_service.py`, `backend.py`, `prompt.py` | 비동기, 2.5초 timeout→wait, No-Go가 대기 중 Hold를 대체, 장면 reset 후 답 폐기, loopback llama.cpp 백엔드(실서버 미검증, 모델 미다운로드) |
+| R8 조립·모의 실행 | `rpi5/app/hub.py`, `rpi5/app/simulate.py`, `rpi5/mocks/` | 장면 A/B/C 전체를 모의 방으로 실행, 이벤트 로그(JSONL 선택) |
 
-오프라인 `.\scripts\check.ps1` 검사에서 저장소 계약과 **55개 테스트 통과**(2026-10-09). 정식 `.conda\python.exe`가 없어 기존 Anaconda Python으로 대체 실행되었다. 패키지를 설치·업그레이드하지 않았다. 테스트 DB는 무시되는 `tmp/` 아래의 임시 파일뿐이며 운영 DB나 Dataset를 만들지 않았다.
+모의 실행: `python -m rpi5.app.simulate` (옵션 `--no-ai`, `--no-llm`, `--llm-delay 2.0`, `--llm-answer notify`, `--journal tmp/run.jsonl`). 출력은 **모의 출처·고정 AI 값·스크립트 LLM 답**이며 측정값이 아닙니다.
 
-## 다음 내부 코드 작업
+검사: 저장소 계약 OK, 표준 라이브러리 테스트 통과(Windows에서 pty 1개 건너뜀, Linux CI에서 실행). uv Python 3.12 사용, 패키지 설치 없음.
 
-**R4 독립 A/B 자동화 골격**을 노트북 대역으로 만든다. A는 재실+어두움일 때 ON, 연동·정지 가능; B는 수면일 때 OFF, 외부/비연동; 물리 버튼 OFF는 LOCAL이다. Controller와 내부 Routine을 일반적으로 동일시하지 않는다. 조건 재확인, 독립 상태/저장소, A의 다음 Command 생성 정지·해제 경계, B 비정지와 현재 Matter Command 비차단을 순수 테스트로 고정한다. 실제 Matter 실행·실물 Pi 적용은 하지 않는다. R4가 P0 통과를 뜻하지 않는다.
+## 모의 실행에서 확인한 시나리오 문제 (팀 공유 필요)
 
-그 뒤 실제 Source Attribution의 첫 Kill Test는 ESP/Controller/Pi 연결 가능 시 **A→B→A 30회, 출처 오분류 0·기록 누락 0**으로 별도 수행한다. 이 증거 전에는 Tiny AI·Small LLM을 우선하지 않는다. `source_bindings.evidence_status=p0_verified` 문자열이나 모의 테스트 성공만으로 인증 Source를 주장하지 않는다.
+1. **B→C 전환의 거짓 Hold** — A 정지 해제 후의 A ON이 정지 전 B OFF와 비교돼 Hold가 되고 LLM을 1회 호출했습니다. **운영자 A 정지 해제를 개입으로 보고 판정 창을 새로 시작**하도록 고쳤습니다(에피소드·LLM 누적·원본은 유지). 장면 구분과 별개 조작입니다.
+2. **장면 C의 LLM 응답 시간 여유는 2.5초가 아니라 약 1.5초**입니다. Hold(B OFF) 다음 A ON이 1.5초 뒤에 오고, 그 A ON이 No-Go라서 대기 중 Hold를 대체합니다. LLM이 1.5초 안에 답하지 못하면 화면에는 "LLM 답: 대기" 대신 "No-Go로 대체"가 나옵니다. V8 실측 목표를 1.5초 미만으로 잡거나, 시나리오 C 대사를 이 경우까지 포함하도록 맞춰야 합니다.
+3. A 정지는 Rule 판정 직후 적용하고 nRF 추론(참고값)은 그 뒤에 호출합니다. nRF 150ms가 V6(1.5초 미만) 예산을 쓰지 않습니다.
 
-## 아직 정하지 않거나 하지 않은 것
+## 다음 작업 (노트북)
 
-- Pi SSH는 10-06 이후 연결 실패 상태. 09-17의 Debian 13 기반·8GB·NVMe 기록은 과거 스냅샷이다. Go/No-Go가 시연 시 약 7GB RAM을 쓸 수 있도록 SafeWave 중지는 가능하다고 사용자가 확인했지만, 실제 종료·Pi 실측은 하지 않았다. [호스트 결정안](host-runtime.md) 참조.
-- MQTT QoS 1/USB 실제 전송, Source hook/CASE 인증 증거, ESP/Pi/nRF 실물 통합, Matter 실행, 운영 서비스·대시보드, Dataset/학습·모델 다운로드/실행은 미실시.
-- Pi↔nRF v1.0 내용 합의와 [PR #10 후속 기록](pr10-review-followup.md)은 별도다. 보완 PR/실물 UART 검증 완료로 쓰지 않는다.
-- Small LLM 후보는 Hold 전용 Qwen2.5-1.5B-Instruct Q4_K_M **잠정**이다. 모델 파일·Pi RAM/지연 측정은 없다. No-Go는 현재 Matter Command를 차단하지 않고, 안전 조건이 충족될 때 연동 A의 *다음* Command 생성만 멈춘다.
+1. **실제 입력 어댑터**: `mosquitto_sub` 하위 프로세스로 MQTT Trace 수신(파이썬 패키지 설치 없음), 압력 MQTT → 자동화 B, 조도 경로(Matter Illuminance 또는 MQTT, Part 1 결정 대기).
+2. **Controller 구독**: chip-tool interactive 모드로 OnOff 구독·명령(매번 프로세스를 띄우면 CASE 세션 수립으로 수 초가 걸릴 수 있음, Pi 실측 필요).
+3. **판정·Hold 기록의 DB 저장**: 현재는 이벤트 메모리/JSONL. 스키마의 `gate_decisions`, `inference_results`, `hold_*`, `automation_actions`, `operation_markers`에 기록.
+4. **대시보드**: 표준 라이브러리 HTTP + SSE로 이벤트 스트림 표시, 장면 구분/A 정지 해제 버튼.
+5. **설정 로더**: `configs/rpi5/hub.example.toml`을 `tomllib`로 읽어 HubConfig·임계값·Controller identity 구성.
 
-커밋 전에 `.\scripts\check.ps1`와 변경 파일의 diff/비밀정보를 확인한다. 원격 push·PR·Release는 별도 명시 요청이 있을 때만 한다.
+그 뒤 실물: Pi SSH 복구 → Pi 구성 → Part 1과 **A→B→A 30회 Source Kill Test**(오분류 0·누락 0). 그 증거 전에는 `SourceAttribution.P0_VERIFIED`를 설정하지 않습니다. live 모드에서 mock 출처는 설정 단계에서 거부됩니다.
+
+## 아직 하지 않은 것
+
+- Pi SSH는 10-06 이후 접속 실패 상태. 실물 Pi·ESP·nRF·Matter 실행 없음.
+- 실제 MQTT/USB 수신, chip-tool 실행, llama.cpp 서버·모델, nRF 바이너리 프레임 실물 응답은 미검증입니다.
+- Rule 임계값(5초/120초), A 정지 60초, 최근 LOCAL 120초, 센서 문턱값은 **미측정 기본값**입니다. 리허설 실측 후 로컬 설정에 둡니다.

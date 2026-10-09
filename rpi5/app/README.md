@@ -9,3 +9,8 @@
 - AI/LLM 비활성, 장치 오프라인, 연결 실패 상태를 화면으로 전달합니다.
 
 여기에는 Rule, Source 식별, MQTT parser, nRF frame codec을 넣지 않습니다. 해당 경계 모듈을 호출만 합니다. 지금 검증된 것은 하드웨어 없는 수신·원본 저장 경계이며, 전체 조립/종료 및 실제 동작은 별도 단계에서 검증합니다.
+
+## 2026-10-09 추가
+
+- `hub.py`: Trace 1건 → 원본 기록 → 형식·순번 → 출처 후보 → 장면 창 → Rule → Safety → A 정지 → Tiny AI 참고값 → Hold 요청 순서의 조립. 모든 단계를 `HubEvent`로 남깁니다. 운영 조작은 `scene_reset`(장면 구분)과 `release_a`(A 정지 해제, 판정 창 재시작)로 분리했습니다.
+- `simulate.py`: 모의 방(`rpi5/mocks/demo_room.py`)으로 장면 A/B/C를 실행하는 CLI. 출력은 모의값입니다.

@@ -1,8 +1,8 @@
 # RPi5 개발 설명서 — Part 2
 
-2026-10-09 · 담당 @jinsan02 · 현재 로컬 브랜치 `codex/rpi5-recorder` (세션 시작 시 재확인)
+2026-10-09 · 담당 @jinsan02 · 브랜치 `codex/rpi5-recorder` (세션 시작 시 재확인)
 
-이 문서는 RPi5 작업의 로컬 안내입니다. R1 원본 SQLite 기록, R2 모의 수신 경계, R3 출처 주장·품질 분류까지 노트북 오프라인 코드가 있습니다. 기준 HEAD는 스키마 제안 commit `e244ca2`이며 R1~R3 변경은 아직 커밋·푸시되지 않았습니다. 기존의 다른 로컬 변경도 보존해야 합니다. Pi/ESP/Matter 실물 검증은 아닙니다. 최신 스냅샷은 [세션 인계서](session-handoff.md)에서 확인합니다.
+이 문서는 RPi5 작업 안내입니다. R1~R8 노트북 오프라인 코드가 있고 `python -m rpi5.app.simulate`로 장면 A/B/C를 모의 방에서 끝까지 실행할 수 있습니다. 브랜치에 커밋 후 push하며, PR은 다른 파트와 소통이 필요할 때만 엽니다. Pi/ESP/nRF/Matter 실물 검증은 아닙니다. 최신 스냅샷은 [세션 인계서](session-handoff.md)에서 확인합니다.
 
 ## 읽는 순서
 

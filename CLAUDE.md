@@ -15,7 +15,7 @@ Keep these facts stable:
 - Automatic adjustment is for low-risk devices only.
 - Source Attribution is the first Kill Test; do not start with AI.
 
-Current Pi-side R1/R2/R3 code is an offline, local-only implementation. A configured A/B Source binding is a candidate, not authenticated CASE evidence; `automatic_pause_eligible` remains false until a separate real Source hook and P0 proof. Do not call mock test success a Matter or Pi hardware result. Keep unrelated dirty/untracked files intact and stage only the intended scope.
+Current Pi-side R1-R8 code (branch `codex/rpi5-recorder`, pushed without a PR) is an offline implementation exercised with mocks (`python -m rpi5.app.simulate`). A configured A/B Source binding is a candidate, not authenticated CASE evidence; `automatic_pause_eligible` remains false until a separate real Source hook and P0 proof. Do not call mock test success a Matter or Pi hardware result. Keep unrelated dirty/untracked files intact and stage only the intended scope.
 
 Do not install packages, download datasets/models, run training, create GitHub remotes, or push unless explicitly asked in a later task.
 

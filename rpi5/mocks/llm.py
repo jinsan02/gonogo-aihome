@@ -24,16 +24,19 @@ class ScriptedLlmBackend:
         *,
         delay_s: float = 0.8,
         fail: bool = False,
+        advance_clock: bool = True,
     ) -> None:
         self._clock = clock
         self.answer = answer
         self.delay_s = delay_s
         self.fail = fail
+        self.advance_clock = advance_clock
         self.requests: list[HoldRequest] = []
 
     def complete(self, request: HoldRequest, timeout_s: float) -> RawAnswer:
         self.requests.append(request)
-        self._clock.advance(self.delay_s)
+        if self.advance_clock:
+            self._clock.advance(self.delay_s)
         if self.fail:
             raise BackendError("mock_failure")
         text = self.answer(request) if callable(self.answer) else self.answer
@@ -57,3 +60,25 @@ class DeferredSpawn:
 
 def run_now(job: Callable[[], None]) -> None:
     job()
+
+
+class VirtualTimeSpawn:
+    """Run each job ``delay_s`` of virtual time after submission.
+
+    Models a background LLM thread without stalling the simulated room:
+    call ``run_due()`` on every simulation step.
+    """
+
+    def __init__(self, clock: VirtualClock, delay_s: float) -> None:
+        self._clock = clock
+        self.delay_s = delay_s
+        self._queue: list[tuple[float, Callable[[], None]]] = []
+
+    def __call__(self, job: Callable[[], None]) -> None:
+        self._queue.append((self._clock() + self.delay_s, job))
+
+    def run_due(self) -> None:
+        due = [item for item in self._queue if item[0] <= self._clock()]
+        for item in due:
+            self._queue.remove(item)
+            item[1]()
