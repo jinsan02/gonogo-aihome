@@ -53,6 +53,13 @@ PR #12(내부 스키마)는 Part 3 승인 후 `model_id` 형식(`0x`+대문자 1
 
 Part 1 답변 대기: [PR #11 댓글](https://github.com/jinsan02/gonogo-aihome/pull/11#issuecomment-6075065666)의 S1~S6(센서 경로·payload·주기·구독·Node ID)과 기존 E1~E15. Pi 설정 예시는 제안값으로 맞춰 두었습니다.
 
+## 2026-10-09 점검 결과
+
+- 노트북 스모크·장애 주입 테스트(`tests/test_smoke_faults.py`)로 찾은 빈틈을 고쳤습니다: MQTT 묶음 중 한 건 오류 시 나머지 유실, 명령 작업 스레드 사망, 저널 오류로 판정 중단, 시간 초과된 운영 명령의 늦은 실행, 대시보드의 비객체 JSON 처리 오류, 느린 화면 연결 방치, nRF 분리 후 재연결 불가, 이벤트·Hold 기록 무한 증가, 같은 DB 재실행 시 출처 후보 중복 등록.
+- 모니터링 화면을 브라우저로 장면 A→B→전환→C 끝까지 조작해 확인했습니다. 새로고침 시 중복 없이 복원, 375px 폭에서 가로 스크롤 없음.
+- Part 3: [PR #13](https://github.com/jinsan02/gonogo-aihome/pull/13) — PR #10 보완안 main 반영 + 확인 요청(4.2a `unavailable`, 엔진 선택, 장면 B 골든 입력, 바이너리 프로토콜 일정, Tiny AI 판정 역할). **Approve 후 병합.**
+- Part 1: [PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11) 댓글로 S1~S7 확인 요청.
+
 ## 아직 하지 않은 것
 
 - Pi SSH는 10-06 이후 접속 실패 상태. 실물 Pi·ESP·nRF·Matter 실행 없음.
