@@ -1,22 +1,22 @@
 # Pi 첫 실행 순서 (실물 단계 런북)
 
-2026-10-10 상태 갱신 · Part 2. 이 문서는 원래의 첫 실행 순서와 **현재 완료/미완료 경계**를 함께 기록합니다. Pi SSH 복구, `~/gonogo` 배포, Mosquitto·LLM 준비, Pi↔nRF 실물 시험은 진행됐습니다. ESP/Matter/Source P0는 아직입니다. 기존 Pi에서 아래 설치 명령을 처음부터 다시 실행하지 말고 현재 상태와 경로를 확인한 뒤 남은 단계만 수행합니다. [최신 인계](session-handoff.md)와 [PR #11 회신 검토](pr11-part1-reply-2026-10-10.md)를 먼저 읽습니다.
+2026-10-10 상태 갱신 · Part 2. 이 문서는 원래의 첫 실행 **예시 절차**와 현재 완료/미완료 경계를 함께 기록합니다. 실제 Pi 운영 경로는 `~/gonogo`이며 아래 `/opt/gonogo`·`/etc/gonogo` 명령을 기존 Pi에 그대로 실행하지 않습니다. ESP 3대 MQTT, 전구 두 Fabric, CASE/LOCAL 정식 시험은 완료했고 GROUP은 2건 예비 확인했습니다. `p0_verified`는 아직 꺼져 있습니다. [최신 인계](session-handoff.md)·[실물 진행표](integration-schedule.md)를 먼저 읽고 현재 설정을 확인한 뒤 남은 단계만 수행합니다.
 
 ## 0. 시작 전
 
 - Pi SSH·OS·Python·메모리·NVMe는 2026-10-10 확인했습니다([호환성 기록](compatibility.md)). 다음 접속 때 주소와 서비스 상태를 다시 확인합니다.
 - SafeWave는 중지했고, PR 댓글 기준 자동 재시작도 껐습니다. 현재 상태를 확인하기 전 재설치·중지 명령을 반복하지 않습니다.
-- Part 1은 E7 SDK 버전과 S1~S14에 회신했습니다. 10-10 Pi의 ESP #1/#2 MQTT 계정 추가·인증은 완료했고 비밀번호 비공개 전달도 사용자 보고상 완료됐습니다. 남은 결정은 Matter 조도 구독(S1), Part 1 수신 확인·실물 ESP 접속(S7), Linux USB DTR/RTS 확인(S13), 실제 CASE/두 Fabric 시험입니다.
+- Part 1은 E7 SDK 버전과 S1~S14에 회신했습니다. ESP 3대가 각자 Pi MQTT 계정으로 실물 접속했고 비밀번호 비공개 전달도 사용자 보고상 완료됐습니다. CASE/두 Fabric은 실측 완료입니다. 남은 경계는 GROUP 5회 정식 대조, 브로커 재연결 재전송, 허브 상시 구독·장면 시험입니다. Matter 조도 구독과 Linux USB DTR/RTS는 별도 후속입니다.
 
 ## 1. 설치 (변경 전 검토)
 
 1. **새 Pi에만** 패키지·배포 절차를 적용합니다. 현재 Pi는 Python·Mosquitto·LLM·nRF 경로가 이미 준비됐고, `chip-tool`은 Part 1이 회신한 connectedhomeip `9c2a63634e880b92e29b25a49543b70a4baf1572`와 맞춰야 합니다. 버전·기존 서비스·경로를 확인하기 전 설치하지 않습니다.
 2. `sudo sh scripts/rpi5/install.sh` → 출력 검토 → `sudo sh scripts/rpi5/install.sh --apply`는 **기존 Pi에 재실행하지 않습니다**. 현재 배포는 `~/gonogo` 경로입니다. 다른 경로의 예시 명령을 그대로 섞지 않습니다.
 3. `/etc/gonogo/runtime.env`에 운영 토큰 생성, `/etc/gonogo/hub.toml` 편집.
-4. 현재 Pi 브로커의 `gonogo-hub`와 ESP #1 `esp32s3-457b3c`, #2 `esp32s3-4712d0` 계정은 생성됐고 3계정 인증에 성공했습니다. ESP 비밀번호는 `~/gonogo/config/esp-mqtt-credentials.txt`(0600)에만 있습니다. **이 계정들을 재생성하거나 `mosquitto_passwd -c`로 기존 파일을 덮어쓰지 않습니다.** 사용자 보고상 Part 1에 비공개 전달됐으며 수신 확인·실물 ESP 접속은 남았습니다. #3 조도는 현재 Matter 전용이므로 MQTT 필요 여부는 S1 결정에 따릅니다.
+4. 현재 Pi 브로커에는 `gonogo-hub`와 ESP #1 `esp32s3-457b3c`, #2 `esp32s3-4712d0`, #3 `esp32s3-470cf8` 계정이 있습니다. 세 ESP 모두 실물 접속했고 #3은 Matter Endpoint를 유지하면서 MQTT `lux`도 발행합니다. ESP 비밀번호는 `~/gonogo/config/esp-mqtt-credentials.txt`(0600)에만 있습니다. **계정을 재생성하거나 `mosquitto_passwd -c`로 기존 파일을 덮어쓰지 않습니다.**
    - **비밀번호 파일 소유자는 `mosquitto:root`, 권한 0600**으로 둡니다. Mosquitto 2.0.21은 그룹이 root가 아니면 경고하고, 이후 버전은 파일을 거부할 예정입니다.
    - 비밀번호는 명령줄에 쓰지 않습니다. `사용자:비밀번호` 평문 파일을 만든 뒤 `mosquitto_passwd -U`로 해시합니다.
-   - **2026-10-10 실물 Pi(`~/gonogo` 구성)**: `gonogo-hub`와 ESP #1/#2 계정, 익명 접속 거부, ACL, 노트북→1883 접속을 확인했습니다. 세 계정의 실제 브로커 인증은 성공했지만 **ESP 펌웨어에서 Pi로 접속하는 시험은 아직 아닙니다**. Part 1 비공개 전달은 사용자 보고, 수신 확인은 대기 중입니다.
+   - **2026-10-10 실물 Pi(`~/gonogo` 구성)**: 익명 접속 거부와 ACL, 세 ESP 계정의 펌웨어→Pi MQTT 접속·메시지 수신을 확인했습니다. Part 1 비밀번호 전달은 사용자 보고입니다. 비밀번호 자체는 Git·이슈·PR에 기록하지 않습니다.
 
 ## 2. Controller A/B 등록 (계약 2.3)
 
@@ -36,9 +36,9 @@ sudo -u gonogo chip-tool pairing code 0x2001 <출력된 manual code> --commissio
 
 1. `sudo -u gonogo /opt/gonogo/venv/bin/python /opt/gonogo/current/scripts/rpi5/preflight.py --config /etc/gonogo/hub.toml` → 실패 0.
 2. 허브 서비스는 멈춘 상태로 `scripts/rpi5/kill_test.py --config ... --cycles 30` 실행. **오분류 0·누락 0·중복 아닌 추가 0·전송 실패 0**이면 PASS. 보고서는 `/var/lib/gonogo/p0/`에 원본 Trace hex와 함께 남습니다.
-   - 계약 6.4 대조: ESP USB를 Pi에 꽂고 `--mirror /dev/serial/by-id/usb-Espressif_…-if00`을 붙입니다. ESP가 USB로 찍은 `TRACE {json}` 줄과 MQTT로 받은 Trace를 `(device_id, boot_id, seq)`로 맞춰 **USB에만 있음 0·MQTT에만 있음 0·출처 불일치 0·기기 seq 구멍 0**이어야 PASS입니다. 빼면 보고서에 `contract_6_4 = "mqtt_only"`로 남고 P0 증거로는 부족합니다.
+   - 계약 6.4 원안은 ESP USB `--mirror`로 `(device_id, boot_id, seq)`를 맞추는 것입니다. **2026-10-10 정식 시험은 USB 대신 이슈 #15에서 합의한 장치 status 카운터 대조**(`last_seq +100`, `trace_dropped +0`, `button_presses +10`, boot 불변)를 사용해 CASE 90/90·LOCAL 10/10 PASS를 기록했습니다. USB 미러 시험을 했다고 쓰지 않습니다.
    - Part 1은 Windows에서 DTR/RTS를 낮춰 열면 리셋이 없었다고 보고했지만 **Pi Linux는 미확인**입니다. 현재 `PosixSerialTransport`가 제어선을 명시적으로 낮추지 않으므로 `--mirror` 사용 전 동작을 확인·보완합니다. `boot_id` 변화도 함께 기록합니다(S13).
-3. PASS 보고서를 실험 원장에 기록한 뒤에만 `runtime.source_attribution = "p0_verified"`, `p0_evidence = "<원장 항목>"`으로 바꿉니다. 그 전에는 No-Go가 표시돼도 A가 자동 정지되지 않습니다.
+3. CASE/LOCAL PASS만으로 `runtime.source_attribution = "p0_verified"`로 바꾸지 않습니다. GROUP 5회 정식 대조와 브로커 재연결 재전송을 원장에 기록하고 사람이 검토한 뒤 `p0_evidence`를 정합니다. 그 전에는 No-Go가 표시돼도 A가 자동 정지되지 않습니다.
 
 ## 4. 허브 실행과 실측
 

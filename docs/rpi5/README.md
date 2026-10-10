@@ -2,28 +2,29 @@
 
 2026-10-10 상태 반영 · 담당 @jinsan02 · 브랜치 `codex/rpi5-recorder` (세션 시작 시 재확인)
 
-이 문서는 RPi5 작업 안내입니다. R1~R8 코드·노트북 모의 시연이 있고, 2026-10-10에는 **Pi↔nRF 및 Pi의 모의 Interaction+실제 LLM**을 부분 실물 검증했습니다. **ESP↔Pi CASE/Multi-Admin/P0는 아직 미검증**입니다. Part 1의 최신 회신으로 조도 Matter 경로와 현재 Pi MQTT lux 코드의 차이가 드러났습니다. [세션 인계서](session-handoff.md)와 [PR #11 회신 검토표](pr11-part1-reply-2026-10-10.md)를 먼저 확인합니다.
+이 문서는 RPi5 작업 안내입니다. 2026-10-10에 ESP 3대의 Pi MQTT 접속, 전구 Fabric A/B Multi-Admin, 실제 CASE A→B→A 30회 **90/90**과 LOCAL **10/10**을 확인했습니다. [원장](../../experiments/registry.csv)의 정식 시험은 CASE/LOCAL 구간 PASS입니다. 이후 GROUP 복호화 문제를 해결하고 GROUP Trace 2건과 GROUP Off 뒤 실제 자동화 A의 CASE On을 확인했지만, **GROUP 5회 정식 대조와 브로커 재전송이 남아 `p0_verified`는 아직 꺼져 있습니다.** 조도 #3은 Matter Endpoint를 유지하면서 자동화 A에는 MQTT `lux` 한 경로를 씁니다. [세션 인계서](session-handoff.md), [진행표](integration-schedule.md), [PR·이슈 최신 상태](pr11-part1-reply-2026-10-10.md)를 먼저 확인합니다.
 
 ## 읽는 순서
 
 1. 루트 `AGENTS.md`, [프로젝트 기준선 v1.1](../PROJECT_BASELINE.md).
 2. [세션 인계서](session-handoff.md): 현재 상태·남은 결정·다음 첫 작업.
-3. [PR #11 Part 1 회신 검토](pr11-part1-reply-2026-10-10.md), [내부 코드 작업 분해](internal-code-work-packages.md)와 [R3 출처·품질 기준](source-quality-boundary.md): 최신 센서/출처 경계.
-4. [호스트 환경 결정안](host-runtime.md): OS·네이티브 프레임워크·환경변수·Small LLM 용량.
-5. [개발 전 설계 점검](pre-implementation-review.md): 빠진 계약과 노트북/Pi 검증 경계.
-6. [연동 설명서](integration.md): Part 1/2/3 흐름과 실패 경계.
-7. [Pi 내부 데이터 계약](internal-data-contract.md): 원본 수신·형식/순번 결과·판정/Hold 기록의 분리.
-8. [3파트 정규화 스키마](normalized-schema.md): ESP·Pi·노르딕의 데이터 책임→Pi 내부 12개 테이블·흐름도.
-9. [Small LLM 후보 조사](sllm-selection.md): Hold-only 모델 후보와 실측 전제.
-10. [구현 계획](implementation-plan.md): 단계별 완료 기준과 실물 검증 경계.
-11. [릴리즈 안내](release-guide.md): 나중에 세 프로그램을 묶는 방법.
-12. [Pi↔ESP 계약](../handoff/pi5-esp32-contract.md), [Pi↔nRF 계약](../handoff/pi5-nrf54-contract.md), [시연 이해 동기화](../team/demo-sync-v1.1.md).
+3. [실물 통합 진행표](integration-schedule.md), [PR #11/#14·이슈 #15 상태](pr11-part1-reply-2026-10-10.md), [실험 원장](../../experiments/registry.csv).
+4. [내부 코드 작업 분해](internal-code-work-packages.md)와 [R3 출처·품질 기준](source-quality-boundary.md): 구현·출처 경계.
+5. [호스트 환경 결정안](host-runtime.md): OS·네이티브 프레임워크·환경변수·Small LLM 용량.
+6. [개발 전 설계 점검](pre-implementation-review.md): 빠진 계약과 노트북/Pi 검증 경계.
+7. [연동 설명서](integration.md): Part 1/2/3 흐름과 실패 경계.
+8. [Pi 내부 데이터 계약](internal-data-contract.md): 원본 수신·형식/순번 결과·판정/Hold 기록의 분리.
+9. [3파트 정규화 스키마](normalized-schema.md): ESP·Pi·노르딕의 데이터 책임→Pi 내부 12개 테이블·흐름도.
+10. [Small LLM 후보 조사](sllm-selection.md): Hold-only 모델 후보와 실측 전제.
+11. [구현 계획](implementation-plan.md): 단계별 완료 기준과 실물 검증 경계.
+12. [릴리즈 안내](release-guide.md): 나중에 세 프로그램을 묶는 방법.
+13. [Pi↔ESP 계약](../handoff/pi5-esp32-contract.md), [Pi↔nRF 계약](../handoff/pi5-nrf54-contract.md), [시연 이해 동기화](../team/demo-sync-v1.1.md).
 
 [PR #10 리뷰 반영 기록](pr10-review-followup.md)은 당시 과정의 기록입니다. 보완 [PR #13](https://github.com/jinsan02/gonogo-aihome/pull/13)은 2026-10-10 병합됐고, Pi↔nRF 실물 결과는 [호환성 점검](compatibility.md)과 원장을 봅니다.
 
-[ESP↔Pi 계약 PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11): 2026-10-10 Part 1 @composedly13의 E1~E15/S1~S14 회신이 도착했습니다. [최신 회신 검토표](pr11-part1-reply-2026-10-10.md)를 먼저 읽습니다. S1 조도는 Matter 센서 구현으로 수정됐지만 Pi live 코드는 아직 MQTT lux 경로입니다. 실제 CASE/P0는 미완료이고 PR은 OPEN입니다.
+[ESP↔Pi 계약 PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11)은 OPEN이고, [펌웨어 PR #14](https://github.com/jinsan02/gonogo-aihome/pull/14)의 `0.2.1`은 실물 세 보드에 적용됐지만 PR 자체는 OPEN입니다. [이슈 #15](https://github.com/jinsan02/gonogo-aihome/issues/15)에서 CASE/LOCAL 정식 시험 PASS, GROUP 예비 2건, 남은 정식 시험을 구분해 추적합니다.
 
-[Pi 내부 스키마 PR #12](https://github.com/jinsan02/gonogo-aihome/pull/12): Part 3 승인과 `model_id` 형식 보완 뒤 2026-10-09 병합됐습니다. [Pi↔nRF 보완 PR #13](https://github.com/jinsan02/gonogo-aihome/pull/13)도 2026-10-10 병합됐습니다. 이는 ESP Source P0 검증 완료를 뜻하지 않습니다.
+[Pi 내부 스키마 PR #12](https://github.com/jinsan02/gonogo-aihome/pull/12)와 [Pi↔nRF 보완 PR #13](https://github.com/jinsan02/gonogo-aihome/pull/13)은 병합됐습니다. 이는 GROUP·재전송 검증 완료를 뜻하지 않습니다.
 
 시연 문서 v1.1과 프로젝트 기준선 v1.1은 서로 다른 문서의 버전입니다. Matter SDK 업그레이드를 의미하지 않습니다. 시연안이 기준선/계약과 다르면 합의가 필요합니다.
 
