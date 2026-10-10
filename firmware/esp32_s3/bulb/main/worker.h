@@ -2,8 +2,8 @@
  * Interaction Trace worker for the bulb node.
  *
  * Producers (the wall switch and the Matter command hook) only put a record on the queue.
- * One task builds the trace/1 JSON (common contract A.7.1) and prints it as "TRACE {json}",
- * so records come out in queue order.
+ * One task numbers the records, prints each as "TRACE {json}" (the USB copy) and hands it to
+ * mqtt_out, so records come out in queue order. The node records; it does not decide.
  */
 
 #pragma once
@@ -49,6 +49,12 @@ void worker_start(void);
  * @return false when the queue is full. The record is then counted as dropped.
  */
 bool worker_enqueue(const trace_record_t *record);
+
+/** seq of the newest record, 0 before the first one. */
+uint32_t worker_last_seq(void);
+
+/** Records lost because the worker queue was full. */
+uint32_t worker_queue_dropped(void);
 
 #ifdef __cplusplus
 }

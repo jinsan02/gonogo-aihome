@@ -11,9 +11,11 @@
 #include "esp_netif.h"
 #include "esp_netif_sntp.h"
 #include "esp_random.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 #include "mqtt_client.h"
 #include "nvs_flash.h"
@@ -27,10 +29,12 @@
 #define FW_VERSION "0.1.0"
 #define MQTT_KEEPALIVE_S 15
 #define STATUS_PERIOD_MS 10000
+#define PRESSURE_JSON_SIZE 192
 
 static const char *TAG = "net";
 
 static esp_mqtt_client_handle_t s_mqtt;
+static QueueHandle_t s_latest_pressure;
 static volatile bool s_mqtt_connected;
 static bool s_ip_services_started;
 
@@ -39,18 +43,18 @@ static char s_boot_id[12];
 static char s_client_id[40];
 static char s_topic_pressure[64];
 static char s_topic_status[64];
-static char s_last_will[96];
 
 static void publish_status(void)
 {
     wifi_ap_record_t ap;
     int rssi = (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) ? ap.rssi : 0;
 
+    /* Sensor node: no trace counters and no fabrics (PR #11 S14) */
     char json[192];
     snprintf(json, sizeof(json),
-             "{\"online\":true,\"role\":\"pressure\",\"device_id\":\"%s\",\"boot_id\":\"%s\",\"uptime_s\":%" PRIu32
-             ",\"rssi\":%d,\"fw_version\":\"" FW_VERSION "\"}",
-             s_device_id, s_boot_id, (uint32_t)(esp_timer_get_time() / 1000000), rssi);
+             "{\"online\":true,\"device_id\":\"%s\",\"boot_id\":\"%s\",\"uptime_s\":%" PRIu32
+             ",\"rssi\":%d,\"free_heap\":%" PRIu32 ",\"fw_version\":\"" FW_VERSION "\"}",
+             s_device_id, s_boot_id, (uint32_t)(esp_timer_get_time() / 1000000), rssi, esp_get_free_heap_size());
     esp_mqtt_client_enqueue(s_mqtt, s_topic_status, json, 0, 1, 1, true);
 }
 
@@ -98,8 +102,22 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 
 void net_publish_pressure(const char *json)
 {
-    if (s_mqtt_connected) {
-        esp_mqtt_client_enqueue(s_mqtt, s_topic_pressure, json, 0, 0, 0, true);
+    /* Only the newest reading matters: overwrite whatever the publisher has not taken yet. */
+    char message[PRESSURE_JSON_SIZE];
+    snprintf(message, sizeof(message), "%s", json);
+    xQueueOverwrite(s_latest_pressure, message);
+}
+
+/* Publishing can stall with the network. It runs here so that sampling never waits for it. */
+static void pressure_task(void *arg)
+{
+    static char message[PRESSURE_JSON_SIZE];
+
+    for (;;) {
+        xQueueReceive(s_latest_pressure, message, portMAX_DELAY);
+        if (s_mqtt_connected) {
+            esp_mqtt_client_publish(s_mqtt, s_topic_pressure, message, 0, 0, 0);
+        }
     }
 }
 
@@ -109,8 +127,6 @@ void net_start(const char *device_id)
     snprintf(s_client_id, sizeof(s_client_id), "gonogo-%s", device_id);
     snprintf(s_topic_pressure, sizeof(s_topic_pressure), "gonogo/v1/%s/pressure", device_id);
     snprintf(s_topic_status, sizeof(s_topic_status), "gonogo/v1/%s/status", device_id);
-    snprintf(s_last_will, sizeof(s_last_will), "{\"online\":false,\"role\":\"pressure\",\"device_id\":\"%s\"}",
-             device_id);
 
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -129,9 +145,10 @@ void net_start(const char *device_id)
 
     const esp_mqtt_client_config_t mqtt = {
         .broker.address.uri = GONOGO_MQTT_URI,
+        /* The broker only lets a device write under gonogo/v1/<user name>/, so the user name is the device_id. */
         .credentials =
             {
-                .username = GONOGO_MQTT_USER,
+                .username = s_device_id,
                 .client_id = s_client_id,
                 .authentication.password = GONOGO_MQTT_PASSWORD,
             },
@@ -140,7 +157,7 @@ void net_start(const char *device_id)
                 .last_will =
                     {
                         .topic = s_topic_status,
-                        .msg = s_last_will,
+                        .msg = "{\"online\":false}",
                         .qos = 1,
                         .retain = 1,
                     },
@@ -161,5 +178,7 @@ void net_start(const char *device_id)
     ESP_ERROR_CHECK(esp_wifi_start());
 
     snprintf(s_boot_id, sizeof(s_boot_id), "%08" PRIx32, esp_random());
+    s_latest_pressure = xQueueCreate(1, PRESSURE_JSON_SIZE);
+    xTaskCreate(pressure_task, "pressure_tx", 4096, NULL, 4, NULL);
     xTaskCreate(status_task, "status", 4096, NULL, 4, NULL);
 }

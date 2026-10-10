@@ -26,6 +26,7 @@
 #include <lib/core/NodeId.h>
 
 #include <app_priv.h>
+#include <app_stats.h>
 #include <worker.h>
 
 using namespace chip::app::Clusters;
@@ -37,6 +38,17 @@ extern uint16_t light_endpoint_id;
 
 static uint32_t s_pase_commands;      /* for status.pase_commands */
 static uint32_t s_unresolved_sources; /* commands dropped because their fabric was not found */
+
+uint32_t app_pase_commands(void)
+{
+    return s_pase_commands;
+}
+
+uint8_t app_fabric_count(void)
+{
+    lock::ScopedChipStackLock lock(portMAX_DELAY);
+    return chip::Server::GetInstance().GetFabricTable().FabricCount();
+}
 
 static bool light_is_on()
 {

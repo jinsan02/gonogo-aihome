@@ -37,7 +37,7 @@ static void device_id_init(void)
 {
     uint8_t mac[6];
     ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_WIFI_STA));
-    snprintf(s_device_id, sizeof(s_device_id), "pressure-%02x%02x%02x", mac[3], mac[4], mac[5]);
+    snprintf(s_device_id, sizeof(s_device_id), "esp32s3-%02x%02x%02x", mac[3], mac[4], mac[5]);
 }
 
 static void sensor_init(void)
