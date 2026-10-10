@@ -60,11 +60,12 @@ static void sensor_init(void)
 
 static void pressure_publish(uint32_t seq, uint32_t mono_ms, int raw, int avg)
 {
-    char json[160];
+    /* "value" repeats avg: the hub reads the sensor reading from a field of that name (PR #11 S3). */
+    char json[176];
     snprintf(json, sizeof(json),
              "{\"schema\":\"pressure/1\",\"device_id\":\"%s\",\"seq\":%" PRIu32 ",\"mono_ms\":%" PRIu32
-             ",\"raw\":%d,\"avg\":%d}",
-             s_device_id, seq, mono_ms, raw, avg);
+             ",\"raw\":%d,\"avg\":%d,\"value\":%d}",
+             s_device_id, seq, mono_ms, raw, avg, avg);
 
     net_publish_pressure(json);
     printf("PRESSURE %s\n", json);
