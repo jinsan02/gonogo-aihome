@@ -213,6 +213,20 @@ class EndDeviceHealthTests(unittest.TestCase):
             board.observe(PRESSURE, "pressure", float(i), value)
         self.assertEqual(board.evidence(3.0)["pressure"], 1.0)
 
+    def test_switch_press_without_a_trace_is_counted(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        board.update(LIGHT, {"online": True, "boot_id": "b1553f9e", "button_presses": 4}, 0.0)
+        board.on_trace("LOCAL", True, 1.0)
+        board.on_trace("LOCAL", False, 2.0)
+        self.assertEqual(board.update(LIGHT, {"online": True, "button_presses": 6}, 10.0), [])
+        board.on_trace("LOCAL", True, 11.0)                 # Trace ahead of the 10 s status: fine
+        self.assertEqual(board.update(LIGHT, {"online": True, "button_presses": 9}, 20.0),
+                         [("button_without_trace", "2")])
+        self.assertEqual(rows(board, 20.0)["light"]["button_without_trace"], 2)
+        notes = board.update(LIGHT, {"online": True, "boot_id": "c0ffee00", "button_presses": 0}, 30.0)
+        self.assertNotIn("button_without_trace", rows(board, 30.0)["light"])  # new boot, new baseline
+        self.assertIn(("rebooted", "b1553f9e->c0ffee00"), notes)
+
     def test_gpio_output_disagreeing_with_onoff_is_flagged(self) -> None:
         board = EspStatusBoard(EXPECTED)
         board.on_trace("LOCAL", False, 0.0)

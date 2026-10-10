@@ -102,6 +102,10 @@ class EspStatusBoard:
         self._check: dict[str, Any] | None = None
         self._last_check: dict[str, Any] | None = None
         self._evidence: dict[str, float] = {}
+        # Switch presses (status.button_presses) vs LOCAL Traces judged since a baseline.
+        self._local_traces = 0
+        self._button_base: tuple[int, int] | None = None
+        self._button_gap = 0
 
     def _room_for(self, device: str) -> bool:
         known = device in self._devices or device in self._seen
@@ -138,6 +142,8 @@ class EspStatusBoard:
             notes.append(("trace_dropped", str(merged["trace_dropped"])))
         if fresh.get("sensor_ok") is False and base.get("sensor_ok") is not False:
             notes.append(("sensor_fault", "device reports sensor_ok=false"))
+        if "button_presses" in fresh:
+            notes += self._check_button(fresh["button_presses"], new_boot)
         self._devices[device] = merged
         return notes
 
@@ -192,11 +198,27 @@ class EspStatusBoard:
             self._check["samples"].append(value)
         return notes
 
+    def _check_button(self, presses: int, new_boot: bool) -> list[tuple[str, str]]:
+        """A press the board counted but whose LOCAL Trace never reached the hub.
+
+        Status comes every 10 s while Traces come at once, so Traces may run ahead
+        of the counter; only presses beyond the Traces count as missing.
+        """
+
+        if new_boot or self._button_base is None or presses < self._button_base[0]:
+            self._button_base, self._button_gap = (presses, self._local_traces), 0
+            return []
+        gap = max(0, (presses - self._button_base[0]) - (self._local_traces - self._button_base[1]))
+        grew = gap > self._button_gap
+        self._button_gap = gap
+        return [("button_without_trace", str(gap))] if grew else []
+
     def on_trace(self, source_class: str | None, post_state: bool | None, now: float) -> None:
         """A judged Trace from the light: LOCAL = switch works; a state change starts a lux check."""
 
         if source_class == "LOCAL":
             self._evidence["button"] = now
+            self._local_traces += 1
         if type(post_state) is not bool:
             return
         if self._light_on is not None and post_state != self._light_on:
@@ -282,6 +304,8 @@ class EspStatusBoard:
         if other:
             row["unexpected_topics"] = other  # e.g. the "lux" board publishing pressure
         if role == "light":
+            if self._button_gap:
+                row["button_without_trace"] = self._button_gap
             if self._last_check is not None:
                 row["light_check"] = {**self._last_check, "age_s": round(now - self._last_check["at"], 1)}
             output = status.get("output_on") if status else None

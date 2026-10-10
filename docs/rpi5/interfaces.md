@@ -80,7 +80,7 @@
 | `ai_toggled` | enabled | 화면 |
 | `shutdown` | episode_id | 일지(관측 끝) |
 | `startup` | mode, bindings, ai, ai_requested, llm, light_view, matter_session, p0_evidence | 일지 |
-| `input_status` | source(mqtt, esp:<id>, nrf, chip-tool:<이름>, llm), state, detail. `esp:<id>`의 state는 online/offline/trace_dropped(detail = 기기가 버린 누적 수)/rebooted/sensor_fault/sensor_ok/sensor_saturated/light_check/light_check_failed | 일지, export(입력 중단은 online/offline만 읽음) |
+| `input_status` | source(mqtt, esp:<id>, nrf, chip-tool:<이름>, llm), state, detail. `esp:<id>`의 state는 online/offline/trace_dropped(detail = 기기가 버린 누적 수)/rebooted/sensor_fault/sensor_ok/sensor_saturated/light_check/light_check_failed/button_without_trace | 일지, export(입력 중단은 online/offline만 읽음) |
 | `input_error` | topic, error, detail | 일지 |
 | `command_intent` | routine, controller, command | report(V6) |
 | `command_outcome` | controller, command, accepted, latency_s, error | report(명령 지연) |
