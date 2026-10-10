@@ -70,6 +70,7 @@
   <section class="card"><h2>최근 직접 조작 (LOCAL)</h2><div class="big" id="local">없음</div><div class="sub">물리 버튼 입력</div></section>
   <section class="card decision"><h2>판정</h2><div class="big" id="decision">—</div><div class="sub" id="reason">&nbsp;</div></section>
   <section class="card"><h2>반복 위험 · confidence</h2><div class="big" id="risk">—</div><div class="sub" id="aiSub">&nbsp;</div></section>
+  <section class="card"><h2>Tiny AI 연결 (nRF54)</h2><div class="big" id="nrf">—</div><div class="sub" id="nrfSub">&nbsp;</div></section>
   <section class="card"><h2>Small LLM (Hold만)</h2><div class="big" id="llm">호출 없음</div><div class="sub" id="llmSub">&nbsp;</div></section>
   <section class="card"><h2>처리 결과</h2><div class="big" id="action">개입 없음</div><div class="sub" id="actionSub">현재 Matter 명령은 차단하지 않습니다</div></section>
   <section class="card"><h2>자동화 A (재실 → ON, 연동)</h2><div class="big" id="autoA">동작 중</div><div class="sub">정지 대상은 A의 다음 명령뿐</div></section>
@@ -235,12 +236,33 @@
     // Only the server's hello/state reply carries mock_controls; loop states leave it out.
     if (operator && s.mock_controls !== undefined) $("mockRow").hidden = !s.mock_controls;
   }
+  const NRF_FAIL = { timeout: "응답 없음(시간 초과)", io_error: "포트 입출력 오류", no_device: "장치 없음",
+    feature_spec_mismatch: "특징 규격 불일치", bad_info: "INFO 형식 오류", bad_status: "STATUS 형식 오류", not_ready: "준비 안 됨" };
+  // Contract link state: connected, compatible (feature_spec/n match), which model, round trip.
+  function nrfView(x) {
+    if (!x) return null;
+    const mock = x.kind === "mock" ? "모의 · " : "";
+    const why = NRF_FAIL[x.last_failure] || x.last_failure || "준비 안 됨";
+    if (!x.ready && x.compatible === false) {
+      return { bad: true, short: "비호환", big: "비호환",
+        sub: `${mock}feature_spec ${x.feature_spec}/${x.expected.feature_spec}, 입력 ${x.n_features}/${x.expected.n_features} · 규칙만` };
+    }
+    if (!x.ready) return { bad: true, short: `미연결(${why})`, big: "미연결", sub: `${mock}${why} · 5초마다 재연결 · 규칙만` };
+    const engines = (x.engines || []).map((e) => e === "axon" ? "Axon NPU" : "Neuton").join("+") || "모델 없음";
+    const rtt = x.last_rtt_ms != null ? ` · 왕복 ${x.last_rtt_ms}ms` : "";
+    return { ok: true, short: `호환 ✓${rtt}`, big: "호환 ✓",
+      sub: `${mock}fw ${x.fw_build} · spec ${x.feature_spec}/입력 ${x.n_features} · ${engines} ${x.model_id || ""}${rtt}` };
+  }
   function renderDevices(dev) {
     const parts = [];
     if (dev.mqtt) parts.push(`MQTT ${dev.mqtt === "connected" ? "연결" : dev.mqtt}`);
     for (const [name, c] of Object.entries(dev.chip_tool || {}))
       parts.push(`${name} ${c.alive ? (c.light == null ? "상태 미수신" : c.light ? "ON" : "OFF") : "중단"}`);
-    if (dev.nrf) parts.push(`nRF ${dev.nrf.ready ? "준비" : "미연결"}`);
+    const n = nrfView(dev.nrf);
+    if (n) parts.push(`nRF54 ${n.short}`);
+    $("nrf").textContent = n ? n.big : "AI 경로 없음";
+    $("nrf").className = n && n.ok ? "big Go" : n && n.bad ? "big No-Go" : "big";
+    $("nrfSub").textContent = n ? n.sub : "nRF가 설정되지 않음 · 규칙만";
     if (dev.llm && dev.llm.warmup_s != null && dev.llm.state === "ready") parts.push(`LLM 예열 ${dev.llm.warmup_s.toFixed(2)}초`);
     if (dev.llm) parts.push(`LLM ${({ready: "준비", loading: "로딩 중", down: "중단", circuit_open: "일시 차단", unknown: "확인 중", disabled: "꺼짐"})[dev.llm.state] || dev.llm.state}`
       + (dev.llm.state === "ready" ? (dev.llm.prefix_cache ? " (빠른 경로)" : " (일반 경로)") : ""));

@@ -26,6 +26,7 @@ for path in (ROOT / "src", ROOT):
 from agent import HoldService  # noqa: E402
 from model.clients import NrfInferenceClient  # noqa: E402
 from rpi5.app.hub import Hub, HubConfig, HubEvent  # noqa: E402
+from rpi5.app.nrf_link import NrfLink, link_view  # noqa: E402
 from rpi5.mocks.clock import VirtualClock  # noqa: E402
 from rpi5.mocks.demo_room import MOCK_EPOCH, MOCK_FABRICS, DemoRoom  # noqa: E402
 from agent import LlamaServerBackend, LlmSupervisor, http_health_probe  # noqa: E402
@@ -45,7 +46,11 @@ def fixture_p_q(features: bytes) -> int:
 
 
 def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
-          llm_delay_s: float = 0.8, llm_endpoint: str | None = None, llm_model_id: str = "real"):
+          llm_delay_s: float = 0.8, llm_endpoint: str | None = None, llm_model_id: str = "real",
+          nrf_device: str | None = None):
+    """Mock room + hub. ``nrf_device`` swaps the mock nRF for a real board on that serial
+    port (Pi <-> nRF integration run): mock Interactions, real features, real inference."""
+
     clock = VirtualClock(0.0)
     recorder = SQLiteTraceRecorder(db_path, SCHEMA)
     config = HubConfig()
@@ -60,7 +65,7 @@ def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
             case_peer_node_id=peer, controller_alias=alias,
         )
     nrf = None
-    if ai:
+    if ai and nrf_device is None:
         nrf = NrfInferenceClient(
             MockNrfTransport(clock, MockNrfBehavior(p_q_for=fixture_p_q)), clock=clock
         )
@@ -89,6 +94,19 @@ def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
     if supervisor is not None:
         hub.status_providers.append(lambda: {"llm": supervisor.status()})
         hub.llm_supervisor = supervisor
+    if ai and nrf_device is not None:
+        from model.clients.serial_posix import PosixSerialTransport
+
+        # Real board: wall-clock timeouts (150 ms), ping/reopen every 5 s like the live hub.
+        link = NrfLink(lambda: PosixSerialTransport(nrf_device, baud=115200), kind="device",
+                       note=lambda **kw: hub.note("input_status", source="nrf", **kw),
+                       attach=hub.attach_nrf)
+        link.tick()
+        room.before_tick.append(link.tick)
+        hub.status_providers.append(lambda: {"nrf": link.status()})
+        hub.nrf_link = link
+    elif nrf is not None:
+        hub.status_providers.append(lambda: {"nrf": link_view(nrf, kind="mock", configured=True)})
     return clock, recorder, hub, room
 
 
@@ -150,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="scripted LLM latency in virtual seconds (>2.5 shows timeout)")
     parser.add_argument("--llm-answer", choices=("wait", "notify", "ignore"), default="wait")
     parser.add_argument("--llm-endpoint", help="use a real local llama-server instead of the script")
+    parser.add_argument("--nrf-device", help="use a real nRF54 board on this serial port")
     parser.add_argument("--journal", help="write every hub event as JSON lines")
     args = parser.parse_args(argv)
 
@@ -159,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
         clock, recorder, hub, room = build(
             str(Path(tmp) / "sim.sqlite3"), ai=not args.no_ai, llm=not args.no_llm,
             llm_answer=answer, llm_delay_s=args.llm_delay, llm_endpoint=args.llm_endpoint,
-            llm_model_id="lfm2.5-1.2b-instruct-q4_k_m")
+            llm_model_id="lfm2.5-1.2b-instruct-q4_k_m", nrf_device=args.nrf_device)
         try:
             run_demo(room)
         finally:

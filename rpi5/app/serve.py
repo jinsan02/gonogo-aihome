@@ -71,9 +71,9 @@ def mock_handlers(hub, room) -> dict:
 
 
 def build_mock_loop(db_path: str, *, ai: bool = True, llm: bool = True, llm_delay_s: float = 0.8,
-                    llm_endpoint: str | None = None):
+                    llm_endpoint: str | None = None, nrf_device: str | None = None):
     clock, recorder, hub, room = simulate.build(db_path, ai=ai, llm=llm, llm_delay_s=llm_delay_s,
-                                                llm_endpoint=llm_endpoint,
+                                                llm_endpoint=llm_endpoint, nrf_device=nrf_device,
                                                 llm_model_id="lfm2.5-1.2b-instruct-q4_k_m")
     bus = EventBus()
     supervisor = getattr(hub, "llm_supervisor", None)
@@ -138,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-llm", action="store_true")
     parser.add_argument("--llm-delay", type=float, default=0.8)
     parser.add_argument("--llm-endpoint", help="mock room with a real local llama-server")
+    parser.add_argument("--nrf-device", help="mock room with a real nRF54 board (e.g. /dev/gonogo-nrf)")
     args = parser.parse_args(argv)
     if args.mock == bool(args.config):
         parser.error("choose exactly one of --mock or --config")
@@ -152,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory(dir=scratch) as tmp:
         loop, bus, recorder, _room = build_mock_loop(
             str(Path(tmp) / "serve.sqlite3"), ai=not args.no_ai, llm=not args.no_llm,
-            llm_delay_s=args.llm_delay, llm_endpoint=args.llm_endpoint)
+            llm_delay_s=args.llm_delay, llm_endpoint=args.llm_endpoint, nrf_device=args.nrf_device)
         server = make_server(loop, bus, host=args.host, port=args.port,
                              operator_token=token, mock_controls=True)
         threading.Thread(target=server.serve_forever, name="dashboard", daemon=True).start()

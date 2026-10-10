@@ -37,6 +37,7 @@ from .config import HubSettings
 from .hub import Hub, HubConfig
 from .journal import EventJournal
 from .mqtt_input import MosquittoSubscriber, MqttRouter
+from .nrf_link import link_view, maintain_link
 
 SCHEMA = Path(__file__).resolve().parents[2] / "configs" / "rpi5" / "internal-schema-v0.1.sql"
 
@@ -120,8 +121,7 @@ class LiveHub:
             "input_errors": self.input_errors,
             "chip_tool": sessions,
             "light_view": self.light_view,
-            "nrf": None if self.nrf is None else {"ready": self.nrf.ready,
-                                                   "last_failure": self.nrf.last_failure},
+            "nrf": link_view(self.nrf, kind="device", configured=self.open_nrf is not None),
             "esp": dict(self.devices_online or {}),
             "llm": None if self.llm is None else self.llm.status(),
         }
@@ -129,30 +129,12 @@ class LiveHub:
     def _maintain_nrf(self) -> None:
         if self.open_nrf is None:
             return
-        if self.nrf is not None and self.nrf.ready:
-            self.nrf.ping()
-            return
-        # Not ready: reopen the port, then handshake (contract 4.6).
-        old = self.nrf.transport if self.nrf is not None else None
-        if old is not None and hasattr(old, "close"):
-            try:
-                old.close()
-            except OSError:
-                pass
-        try:
-            transport = self.open_nrf()
-        except (OSError, RuntimeError) as exc:
-            self.hub.note("input_status", source="nrf", state="unavailable",
-                          detail=exc.__class__.__name__)
-            return
-        if self.nrf is None:
-            self.nrf = NrfInferenceClient(transport, clock=self.clock, timeout_s=self.nrf_timeout_s)
-            self.hub.attach_nrf(self.nrf)
-        else:
-            self.nrf.replace_transport(transport)
-        ok = self.nrf.handshake()
-        self.hub.note("input_status", source="nrf", state="ready" if ok else "not_ready",
-                      detail=self.nrf.last_failure or "")
+        # Ping when ready; otherwise reopen the port and handshake (contract 4.6).
+        self.nrf = maintain_link(
+            self.nrf, self.open_nrf, clock=self.clock, timeout_s=self.nrf_timeout_s,
+            note=lambda **kw: self.hub.note("input_status", source="nrf", **kw),
+            attach=self.hub.attach_nrf,
+        )
 
     def _light_for(self, controller_name: str) -> bool | None:
         if self.light_view == "subscription":

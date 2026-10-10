@@ -104,6 +104,7 @@ class NrfInferenceClient:
         self.missed_pings = 0
         self.dropped_frames = 0
         self.last_failure: str | None = None
+        self.last_rtt_ms: float | None = None
         self._last_features = b""
 
     # -- request/response core -----------------------------------------
@@ -181,7 +182,9 @@ class NrfInferenceClient:
         return True
 
     def ping(self) -> Status | None:
-        frame, failure, _, _ = self._exchange(FrameType.PING, b"", FrameType.STATUS)
+        frame, failure, rtt_ms, _ = self._exchange(FrameType.PING, b"", FrameType.STATUS)
+        if rtt_ms is not None:
+            self.last_rtt_ms = rtt_ms
         if frame is None:
             self.missed_pings += 1
             self.last_failure = failure
@@ -196,6 +199,41 @@ class NrfInferenceClient:
             return None
         self.missed_pings = 0
         return self.status
+
+    def link_status(self) -> dict:
+        """What the screen shows about the link: alive, contract-compatible, which model."""
+
+        info, status = self.info, self.status
+        compatible = None
+        if status is not None:
+            compatible = (status.feature_spec == self._feature_spec
+                          and status.n_features == self._n_features and status.models != 0)
+        engines = []
+        if status is not None:
+            if status.models & 0x01:
+                engines.append("neuton")
+            if status.models & 0x02:
+                engines.append("axon")
+        model_id = None
+        if info is not None:
+            value = info.axon_model_id if "axon" in engines else info.neuton_model_id
+            model_id = f"0x{value:08X}"
+        return {
+            "ready": self.ready,
+            "compatible": compatible,
+            "fw_build": None if info is None else f"0x{info.fw_build:X}",
+            "feature_spec": None if status is None else status.feature_spec,
+            "n_features": None if status is None else status.n_features,
+            "expected": {"feature_spec": self._feature_spec, "n_features": self._n_features},
+            "engines": engines,
+            "model_id": model_id,
+            "last_rtt_ms": None if self.last_rtt_ms is None else round(self.last_rtt_ms, 1),
+            "uptime_s": None if status is None else status.uptime_s,
+            "infer_count": None if status is None else status.infer_count,
+            "error_count": None if status is None else status.error_count,
+            "missed_pings": self.missed_pings,
+            "last_failure": self.last_failure,
+        }
 
     def _not_ready(self, failure: str) -> bool:
         self.ready = False
@@ -225,6 +263,7 @@ class NrfInferenceClient:
         if not response.records:
             return self._fallback_result(req_id, "empty_infer_resp")
         record = response.records[0]
+        self.last_rtt_ms = rtt_ms
         return InferenceResult(
             ai_source=AiSource.NRF,
             engine=_ENGINE_NAME[Engine(record.engine)],
