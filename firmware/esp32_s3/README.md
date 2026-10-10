@@ -5,7 +5,7 @@
 | 폴더 | 내용 |
 |---|---|
 | `bulb/` | 전구 노드(#1) 펌웨어. esp-matter `examples/light`에서 시작 |
-| `pressure_node/` | 압력 노드(#2) 펌웨어. Matter 없는 ESP-IDF 앱. 지금은 센서 읽기와 직렬 출력까지 |
+| `pressure_node/` | 압력 노드(#2) 펌웨어. Matter 없는 ESP-IDF 앱. 센서 값을 MQTT로 보냄 |
 | `lux_node/` | 조도 노드(#3) 펌웨어. Matter 조도 센서. 전구 노드와 같은 방법으로 빌드 |
 | `tools/gpio_smoke/` | Matter 없이 전구 노드 배선만 확인하는 GPIO 시험 앱 |
 
@@ -56,11 +56,12 @@ cc -std=c11 -Wall -Wextra -Imain -o /tmp/host_trace_format test/host_trace_forma
 ```bash
 . ~/esp/esp-idf/export.sh
 cd firmware/esp32_s3/pressure_node
+cp main/secrets.local.h.example main/secrets.local.h   # Wi-Fi, MQTT 값을 채움. Git에 올라가지 않음
 idf.py -B ~/gonogo-build/pressure_node build
 idf.py -B ~/gonogo-build/pressure_node -p <PORT> flash monitor
 ```
 
-20Hz로 읽고 200ms마다 `pressure/1` 메시지(공통 계약 A.7.6)를 직렬에 `PRESSURE {json}` 한 줄로 냅니다. 누움 판단 문턱값은 넣지 않습니다(Pi가 판단).
+20Hz로 읽고 200ms마다 `pressure/1` 메시지(공통 계약 A.7.6)를 `gonogo/v1/<device_id>/pressure`(QoS 0)로 보내고, 직렬에도 `PRESSURE {json}` 한 줄로 냅니다. `status`는 10초마다 retain으로 보내고 유언(Last Will)을 걸어 둡니다. 누움 판단 문턱값은 넣지 않습니다(Pi가 판단).
 
 ## 데이터 모델과 등록값
 

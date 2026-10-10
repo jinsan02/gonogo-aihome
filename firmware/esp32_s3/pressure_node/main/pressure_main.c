@@ -19,6 +19,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "net.h"
+
 #define PRESSURE_GPIO 1 /* common contract A.5 */
 
 #define SAMPLE_PERIOD_MS 50
@@ -64,7 +66,7 @@ static void pressure_publish(uint32_t seq, uint32_t mono_ms, int raw, int avg)
              ",\"raw\":%d,\"avg\":%d}",
              s_device_id, seq, mono_ms, raw, avg);
 
-    /* Serial copy of the message. MQTT (gonogo/v1/<device_id>/pressure, QoS 0) is added with the network stage. */
+    net_publish_pressure(json);
     printf("PRESSURE %s\n", json);
 }
 
@@ -103,5 +105,6 @@ void app_main(void)
     ESP_LOGI(TAG, "%s: FSR406 on GPIO%d (ADC1 channel %d), 20 Hz, one message per 200 ms", s_device_id,
              PRESSURE_GPIO, (int)s_channel);
 
+    net_start(s_device_id);
     xTaskCreate(sample_task, "sample", 4096, NULL, 5, NULL);
 }
