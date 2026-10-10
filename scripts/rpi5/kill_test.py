@@ -283,7 +283,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.mirror:
         from model.clients.serial_posix import PosixSerialTransport
 
-        reader = MirrorReader(PosixSerialTransport(args.mirror, baud=args.mirror_baud))
+        port = PosixSerialTransport(args.mirror, baud=args.mirror_baud, lower_modem_lines=True)
+        print(f"mirror {args.mirror}: DTR/RTS lowered={port.modem_lines_lowered}")
+        reader = MirrorReader(port)
         reader.start()
     time.sleep(2.0)  # let sessions, the subscriber, and the mirror settle
     subscriber.drain()
@@ -327,6 +329,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     if reader is not None:
         result["meta"]["mirror"] = {"device": args.mirror, "error": reader.error,
+                                    "modem_lines_lowered": port.modem_lines_lowered,
                                     "line_overflows": reader.splitter.overflows}
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"{'PASS' if result['passed'] else 'FAIL'}  commands={result['commands']}  "

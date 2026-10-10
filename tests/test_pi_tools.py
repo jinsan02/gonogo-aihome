@@ -213,7 +213,7 @@ class KillTestMirrorTests(unittest.TestCase):
 
         master, slave = os.openpty()
         self.addCleanup(os.close, master)
-        reader = kill_test.MirrorReader(PosixSerialTransport(os.ttyname(slave)))
+        reader = kill_test.MirrorReader(PosixSerialTransport(os.ttyname(slave), lower_modem_lines=True))
         os.close(slave)
         reader.start()
         os.write(master, b"boot log\r\nTRACE {\"seq\": 1}\r\n")
