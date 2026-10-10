@@ -231,7 +231,7 @@ class LiveHub:
         else:
             reading = parse_sensor_reading(message.payload, kind)
             notes = self.esp.observe(parts[2], kind, now, reading.value, seq=reading.seq,
-                                     problem=reading.problem)
+                                     problem=reading.problem, boot_id=reading.boot_id)
             if reading.value is not None and self.sensors is not None:
                 self.sensors.reading(kind, reading.value)
         for state, detail in notes:

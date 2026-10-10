@@ -76,6 +76,7 @@ class _Sensor:
         self.last_good_at: float | None = None
         self.value: float | None = None
         self.last_seq: int | None = None
+        self.boot_id: str | None = None
         self.seq_missing = 0
         self.saturated_since: float | None = None
         self.recent: deque[tuple[float, float]] = deque()  # good values, last 30 s
@@ -105,7 +106,8 @@ class EspStatusBoard:
         # Switch presses (status.button_presses) vs LOCAL Traces judged since a baseline.
         self._local_traces = 0
         self._button_base: tuple[int, int] | None = None
-        self._button_gap = 0
+        self._button_gap = 0          # confirmed: missing in two status checks in a row
+        self._button_last_gap = 0     # seen in the latest status only
 
     def _room_for(self, device: str) -> bool:
         known = device in self._devices or device in self._seen
@@ -133,6 +135,10 @@ class EspStatusBoard:
         if new_boot and prev.get("boot_id"):
             self._reboots.setdefault(device, []).append(now)
             notes.append(("rebooted", f"{prev['boot_id']}->{fresh['boot_id']}"))
+            if device == self._device_for("light", set()):
+                # The light restarts OFF (StartUpOnOff = Off, E10); the last Trace no longer
+                # says what it shows, so forget it until the next Trace (issue #15).
+                self._light_on, self._light_changed_at, self._check = None, None, None
             for (dev, _kind), sensor in self._sensors.items():
                 if dev == device:
                     sensor.last_seq = None  # seq restarts with the boot; not a gap
@@ -148,7 +154,8 @@ class EspStatusBoard:
         return notes
 
     def observe(self, device: str, kind: str, now: float, value: float | None = None, *,
-                seq: int | None = None, problem: str | None = None) -> list[tuple[str, str]]:
+                seq: int | None = None, problem: str | None = None,
+                boot_id: str | None = None) -> list[tuple[str, str]]:
         """One trace / pressure / lux message from ``device`` (topic level 3).
 
         For sensors, ``value`` is the usable reading or ``problem`` says why there
@@ -163,6 +170,8 @@ class EspStatusBoard:
             return []
         sensor = self._sensors.setdefault((device, kind), _Sensor())
         sensor.messages += 1
+        if boot_id is not None and boot_id != sensor.boot_id:
+            sensor.boot_id, sensor.last_seq = boot_id, None  # new boot: seq starts again
         if seq is not None:
             if sensor.last_seq is not None and seq > sensor.last_seq + 1:
                 sensor.seq_missing += seq - sensor.last_seq - 1
@@ -206,12 +215,16 @@ class EspStatusBoard:
         """
 
         if new_boot or self._button_base is None or presses < self._button_base[0]:
-            self._button_base, self._button_gap = (presses, self._local_traces), 0
+            self._button_base, self._button_gap, self._button_last_gap = (presses, self._local_traces), 0, 0
             return []
         gap = max(0, (presses - self._button_base[0]) - (self._local_traces - self._button_base[1]))
-        grew = gap > self._button_gap
-        self._button_gap = gap
-        return [("button_without_trace", str(gap))] if grew else []
+        # A status can overtake a Trace still in flight (or queued during an MQTT outage);
+        # only presses still missing at the next status count (issue #15).
+        confirmed = min(gap, self._button_last_gap)
+        self._button_last_gap = gap
+        grew = confirmed > self._button_gap
+        self._button_gap = confirmed
+        return [("button_without_trace", str(confirmed))] if grew else []
 
     def on_trace(self, source_class: str | None, post_state: bool | None, now: float) -> None:
         """A judged Trace from the light: LOCAL = switch works; a state change starts a lux check."""

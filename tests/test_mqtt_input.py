@@ -74,6 +74,7 @@ class MqttParsingTests(unittest.TestCase):
             with self.subTest(payload=payload):
                 self.assertEqual(parse_sensor_reading(payload, "pressure").problem, problem)
         self.assertEqual(parse_sensor_reading(b'{"value":5000}', "lux").value, 5000.0)
+        self.assertEqual(parse_sensor_reading(b'{"boot_id":"46a54e7f","value":1}', "lux").boot_id, "46a54e7f")
 
     def test_argv_never_contains_a_password(self) -> None:
         argv = build_argv(MqttSettings(username="hub", password_file="/etc/gonogo/mqtt.pw"),

@@ -84,6 +84,7 @@ class SensorReading:
     value: float | None
     seq: int | None = None
     problem: str | None = None  # bad_format | sensor_null | out_of_range
+    boot_id: str | None = None  # optional in sensor messages (issue #15); seq restarts with it
 
 
 def parse_sensor_reading(payload: bytes, kind: str) -> SensorReading:
@@ -100,14 +101,16 @@ def parse_sensor_reading(payload: bytes, kind: str) -> SensorReading:
     raw = document.get("value", ...) if isinstance(document, dict) else document
     seq = document.get("seq") if isinstance(document, dict) else None
     seq = seq if type(seq) is int and seq >= 0 else None
+    boot = document.get("boot_id") if isinstance(document, dict) else None
+    boot = boot[:32] if isinstance(boot, str) and boot else None
     if raw is None:
-        return SensorReading(None, seq, "sensor_null")
+        return SensorReading(None, seq, "sensor_null", boot)
     if type(raw) not in (int, float) or not math.isfinite(raw):
-        return SensorReading(None, seq, "bad_format")
+        return SensorReading(None, seq, "bad_format", boot)
     low, high = SENSOR_RANGE.get(kind, (-math.inf, math.inf))
     if not low <= raw <= high:
-        return SensorReading(None, seq, "out_of_range")
-    return SensorReading(float(raw), seq)
+        return SensorReading(None, seq, "out_of_range", boot)
+    return SensorReading(float(raw), seq, boot_id=boot)
 
 
 def parse_status(payload: bytes) -> dict | None:

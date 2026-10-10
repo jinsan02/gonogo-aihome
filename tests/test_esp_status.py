@@ -171,6 +171,14 @@ class EndDeviceHealthTests(unittest.TestCase):
         row = rows(board, 2.5)["pressure"]
         self.assertEqual((row["seq_missing"], row["reboots_10min"]), (2, 1))
 
+    def test_sensor_boot_id_restarts_seq_without_a_gap(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        for i, seq in enumerate((7, 8, 9)):
+            board.observe(LUX, "lux", i * 0.2, 20.0, seq=seq, boot_id="aaaa0001")
+        board.observe(LUX, "lux", 1.0, 20.0, seq=1, boot_id="bbbb0002")   # before its status
+        board.observe(LUX, "lux", 1.2, 20.0, seq=2, boot_id="bbbb0002")
+        self.assertNotIn("seq_missing", rows(board, 1.3)["lux"])
+
     def test_pressure_pinned_at_full_scale_is_noted(self) -> None:
         board = EspStatusBoard(EXPECTED)
         notes = []
@@ -220,12 +228,30 @@ class EndDeviceHealthTests(unittest.TestCase):
         board.on_trace("LOCAL", False, 2.0)
         self.assertEqual(board.update(LIGHT, {"online": True, "button_presses": 6}, 10.0), [])
         board.on_trace("LOCAL", True, 11.0)                 # Trace ahead of the 10 s status: fine
-        self.assertEqual(board.update(LIGHT, {"online": True, "button_presses": 9}, 20.0),
-                         [("button_without_trace", "2")])
-        self.assertEqual(rows(board, 20.0)["light"]["button_without_trace"], 2)
-        notes = board.update(LIGHT, {"online": True, "boot_id": "c0ffee00", "button_presses": 0}, 30.0)
-        self.assertNotIn("button_without_trace", rows(board, 30.0)["light"])  # new boot, new baseline
+        self.assertEqual(board.update(LIGHT, {"online": True, "button_presses": 9}, 20.0), [])
+        self.assertNotIn("button_without_trace", rows(board, 20.0)["light"])  # may be in flight
+        self.assertEqual(board.update(LIGHT, {"online": True, "button_presses": 9}, 30.0),
+                         [("button_without_trace", "2")])                  # still missing: count
+        self.assertEqual(rows(board, 30.0)["light"]["button_without_trace"], 2)
+        notes = board.update(LIGHT, {"online": True, "boot_id": "c0ffee00", "button_presses": 0}, 40.0)
+        self.assertNotIn("button_without_trace", rows(board, 40.0)["light"])  # new boot, new baseline
         self.assertIn(("rebooted", "b1553f9e->c0ffee00"), notes)
+
+    def test_status_overtaking_a_trace_is_not_a_missing_press(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        board.update(LIGHT, {"online": True, "boot_id": "b1553f9e", "button_presses": 0}, 0.0)
+        board.update(LIGHT, {"online": True, "button_presses": 1}, 10.0)   # Trace not here yet
+        board.on_trace("LOCAL", True, 10.05)                               # ...arrives just after
+        self.assertEqual(board.update(LIGHT, {"online": True, "button_presses": 1}, 20.0), [])
+        self.assertNotIn("button_without_trace", rows(board, 20.0)["light"])
+
+    def test_light_reboot_forgets_the_light_state(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        board.update(LIGHT, {"online": True, "boot_id": "b1553f9e"}, 0.0)
+        board.on_trace("LOCAL", False, 1.0)
+        board.on_trace("LOCAL", True, 2.0)                                 # light ON
+        board.update(LIGHT, {"online": True, "boot_id": "c0ffee00", "output_on": False}, 10.0)
+        self.assertNotIn("output_mismatch", rows(board, 10.0)["light"])   # restarts OFF (E10)
 
     def test_gpio_output_disagreeing_with_onoff_is_flagged(self) -> None:
         board = EspStatusBoard(EXPECTED)
