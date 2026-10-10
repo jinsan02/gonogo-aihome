@@ -1,6 +1,6 @@
 # RPi5 다음 코드 세션 인계
 
-2026-10-10 장면 A/B/C 실물 시험까지 갱신 · Part 2 @jinsan02 · **P0 근거 확인 후 Pi 라이브 시험 설정 승격; A/B 1회 통과, C 물리 압력 배치 재현성 미통과**
+2026-10-10 장면 A/B/C·압력 원인 확인까지 갱신 · Part 2 @jinsan02 · **Pi 시험 설정 `p0_verified`, 허브는 안전하게 종료됨; A/B 1회 통과, C 시간 목표 미통과**
 
 ## 먼저 읽을 것
 
@@ -48,7 +48,7 @@ PR #12(내부 스키마)는 Part 3 승인 후 `model_id` 형식(`0x`+대문자 1
 
 **(1) GROUP 5/5 완료:** 초기에는 [Part 1 콘솔](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097872157)에서 메시지 도착 후 복호화 실패가 보였지만, [키 세트 정렬 후](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097896122) seq 304·306을 얻었습니다. 추가 실측 seq 311·313·314까지 모두 `group:D7366913E3278B01:0101`로 분리됐고 중간 A CASE 명령도 별도였습니다(`EXP-2026-10-10-pi-group-01`). GROUP은 CASE A/B에 귀속하지 않습니다.
 
-**(2) 재전송의 live 안전 경계 재시험 완료:** 과거 결함은 `EXP-2026-10-10-pi-reconnect-01`로 남깁니다. 수정본 `3a7ad1c`를 Pi에 배포한 뒤 브로커 중단 중 B OFF·A ON이 성공했고, 재연결 시 CASE seq317·318이 원본으로 저장되면서 live 판정·LLM·A 정지·조도 오류는 0이었습니다(`EXP-2026-10-10-pi-reconnect-02`). 사람 승인을 받아 Pi의 비공개 `hub-check.toml`만 `p0_verified`와 원장 근거로 승격했습니다. **(3) 실물 장면:** A와 B는 각 1회 성공(`pi-scene-a-01`, `pi-scene-b-01`). C는 Hold→LLM `wait`→No-Go·A 정지의 기능 경로는 확인했지만, 인형의 첫 배치가 압력 0이라 A→B가 91.35초가 됐고 재시험도 압력 1로 미동작했습니다(`pi-scene-c-01/02`). 원본은 보존하고 성공으로 포장하지 않습니다. **(4) 다음 우선순위:** FSR406 위 인형 접촉면/하중을 고정해 압력 590 이상 3회 연속 확인 → C 35~45초 간격 재시험 → A/B/C 연속 3회와 115초 리허설. chip-tool 상시 세션·구독, ESP #3 Matter `MeasuredValue`, Wi-Fi 전환은 별도 후속입니다. [장면 시험 순서·결과](scene-abc-rehearsal-2026-10-10.md)를 따릅니다.
+**(2) 재전송의 live 안전 경계 재시험 완료:** 과거 결함은 `EXP-2026-10-10-pi-reconnect-01`로 남깁니다. 수정본 `3a7ad1c`를 Pi에 배포한 뒤 브로커 중단 중 B OFF·A ON이 성공했고, 재연결 시 CASE seq317·318이 원본으로 저장되면서 live 판정·LLM·A 정지·조도 오류는 0이었습니다(`EXP-2026-10-10-pi-reconnect-02`). 사람 승인을 받아 Pi의 비공개 `hub-check.toml`만 `p0_verified`와 원장 근거로 승격했습니다. **(3) 실물 장면:** A와 B는 각 1회 성공(`pi-scene-a-01`, `pi-scene-b-01`). C는 Hold→LLM `wait`→No-Go·A 정지의 기능 경로는 확인했지만, 첫 배치 압력 0으로 A→B 91.35초, 두 번째 목표 시각도 압력 1이었습니다(`pi-scene-c-01/02`). 이후 사용자가 압력 0 원인을 보려고 직접 하중/위치를 바꾸자 1714로 센서가 반응했습니다. 그러나 마지막 LOCAL 후 120초가 지난 상태여서 A/B CASE 16건의 No-Go가 `no_recent_local`로 A 정지를 못 했습니다(`pi-pressure-probe-01`). 압력 0·전구 ON 확인 후 **허브 PID 35752만 종료**, Mosquitto는 유지했습니다. 압력 보드 재부팅 1회 원인은 미확인입니다. **(4) 다음 우선순위:** 사용자가 제안한 무게감 있는 물체로 허브 중지 상태에서 압력 590 이상 3회 연속 확인 → 새 LOCAL부터 120초 안에 C 35~45초 간격 재시험 → A/B/C 연속 3회와 115초 리허설. 오래된 LOCAL에 의존해 No-Go 자동 정지를 기대하지 않습니다. chip-tool 상시 세션·구독, ESP #3 Matter `MeasuredValue`, Wi-Fi 전환은 별도 후속입니다. [장면 시험 순서·결과](scene-abc-rehearsal-2026-10-10.md)를 따릅니다.
 
 PR #11 본문은 연습망/최종망, GPIO4 전구·GPIO5 LOCAL, ESP #3의 Matter+MQTT 이중 출력, USB 대신 장치 카운터 대체 대조를 반영해야 합니다. PR #14의 `0.2.1`은 세 보드에 올라갔지만 PR 자체는 아직 OPEN입니다. PR 병합과 실물 검증을 같은 상태로 쓰지 않습니다.
 

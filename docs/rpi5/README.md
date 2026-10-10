@@ -2,7 +2,7 @@
 
 2026-10-10 상태 반영 · 담당 @jinsan02 · 브랜치 `codex/rpi5-recorder` (세션 시작 시 재확인)
 
-이 문서는 RPi5 작업 안내입니다. 2026-10-10에 ESP 3대의 Pi MQTT 접속, 전구 Fabric A/B Multi-Admin, 실제 CASE A→B→A 30회 **90/90**, LOCAL **10/10**, GROUP **5/5**를 확인했습니다. 브로커 재전송 2/2와 과거 Trace 오판 방지 재시험을 통과해, 사람 확인 후 Pi 라이브 시험 설정을 `p0_verified`로 승격했습니다. 실물 장면 A(Go)·B(No-Go)는 각 1회 통과했습니다. C의 Hold→LLM→No-Go 기능 흐름은 보았지만 첫 인형 배치가 압력 센서를 누르지 않아 목표 40초 간격이 91.35초가 됐고, 재시험에서도 배치가 재현되지 않았습니다. **C 시간 목표와 연속 리허설은 미통과**입니다. 조도 #3은 Matter Endpoint를 유지하면서 자동화 A에는 MQTT `lux` 한 경로를 씁니다. [세션 인계서](session-handoff.md), [장면 시험 순서·결과](scene-abc-rehearsal-2026-10-10.md), [진행표](integration-schedule.md), [실험 원장](../../experiments/registry.csv)을 먼저 확인합니다.
+이 문서는 RPi5 작업 안내입니다. 2026-10-10에 ESP 3대의 Pi MQTT 접속, 전구 Fabric A/B Multi-Admin, 실제 CASE A→B→A 30회 **90/90**, LOCAL **10/10**, GROUP **5/5**를 확인했습니다. 브로커 재전송 2/2와 과거 Trace 오판 방지 재시험을 통과해, 사람 확인 후 Pi 라이브 시험 설정을 `p0_verified`로 승격했습니다. 실물 장면 A(Go)·B(No-Go)는 각 1회 통과했습니다. C의 Hold→LLM→No-Go 기능 흐름은 보았지만 첫 인형 배치가 압력 센서를 누르지 않아 목표 40초 간격이 91.35초가 됐고, 재시험의 목표 시각에도 압력 1로 미동작했습니다. **C 시간 목표와 연속 리허설은 미통과**입니다. 사용자의 후속 수동 압력 확인에서는 1714로 반응했지만 마지막 LOCAL 후 120초가 지나 A/B가 16건 교대했고, No-Go는 `no_recent_local` 때문에 A를 자동 정지하지 못했습니다. 압력 0·전구 ON 뒤 허브를 종료했습니다. [세션 인계서](session-handoff.md), [장면 시험 순서·결과](scene-abc-rehearsal-2026-10-10.md), [진행표](integration-schedule.md), [실험 원장](../../experiments/registry.csv)을 먼저 확인합니다.
 
 ## 읽는 순서
 

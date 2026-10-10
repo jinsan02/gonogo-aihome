@@ -1,6 +1,6 @@
 # Pi 첫 실행 순서 (실물 단계 런북)
 
-2026-10-10 상태 갱신 · Part 2. 이 문서는 원래의 첫 실행 **예시 절차**와 현재 완료/미완료 경계를 함께 기록합니다. 실제 Pi 운영 경로는 `~/gonogo`이며 아래 `/opt/gonogo`·`/etc/gonogo` 명령을 기존 Pi에 그대로 실행하지 않습니다. ESP 3대 MQTT, 전구 두 Fabric, CASE/LOCAL 정식 시험, GROUP 5/5, 브로커 재전송·오판 방지 재시험까지 완료했습니다. 사람 승인 뒤 **현재 Pi 라이브 시험 설정은 `p0_verified`**입니다. 장면 A/B는 각 1회 통과했고 C의 물리 압력 배치·40초 간격은 미통과입니다. [최신 인계](session-handoff.md)·[실물 진행표](integration-schedule.md)를 먼저 읽고 남은 단계만 수행합니다.
+2026-10-10 상태 갱신 · Part 2. 이 문서는 원래의 첫 실행 **예시 절차**와 현재 완료/미완료 경계를 함께 기록합니다. 실제 Pi 운영 경로는 `~/gonogo`이며 아래 `/opt/gonogo`·`/etc/gonogo` 명령을 기존 Pi에 그대로 실행하지 않습니다. ESP 3대 MQTT, 전구 두 Fabric, CASE/LOCAL 정식 시험, GROUP 5/5, 브로커 재전송·오판 방지 재시험까지 완료했습니다. 사람 승인 뒤 **Pi 라이브 시험 설정은 `p0_verified`**이나, 실험 종료 후 **허브는 중지**했고 Mosquitto만 유지합니다. 장면 A/B는 각 1회 통과했고 C의 물리 압력 배치·40초 간격은 미통과입니다. [최신 인계](session-handoff.md)·[실물 진행표](integration-schedule.md)를 먼저 읽고 남은 단계만 수행합니다.
 
 ## 0. 시작 전
 
