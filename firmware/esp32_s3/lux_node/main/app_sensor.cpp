@@ -7,6 +7,8 @@
  *   lux <  1  ->  0
  * The attribute is updated when it moved by 100 or more since the last update, or crossed
  * between zero and non-zero. With a 200 ms period that is at most five updates per second.
+ *
+ * The same reading also goes to MQTT in plain lux every 200 ms (PR #11 S1), see mqtt_out.h.
  */
 
 #include <math.h>
@@ -21,6 +23,7 @@
 #include <esp_matter.h>
 
 #include <app_priv.h>
+#include <mqtt_out.h>
 
 using namespace chip::app::Clusters;
 using namespace esp_matter;
@@ -146,6 +149,9 @@ static void sensor_task(void *arg)
 
         double lux = ((data[0] << 8) | data[1]) / 1.2;
         uint16_t value = lux_to_measured_value(lux);
+
+        /* Every reading goes to MQTT in lux; Matter gets the encoded value below. No reading, no message. */
+        mqtt_out_publish_lux(lux);
 
         if (!updated || abs((int)value - (int)last_value) >= UPDATE_MIN_DELTA || (value == 0) != (last_value == 0)) {
             esp_matter_attr_val_t val = esp_matter_nullable_uint16(nullable<uint16_t>(value));

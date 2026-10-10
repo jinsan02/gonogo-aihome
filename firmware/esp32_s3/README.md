@@ -6,7 +6,7 @@
 |---|---|
 | `bulb/` | 전구 노드(#1). Matter On/Off 전구, 벽 스위치, 명령 출처 기록(Interaction Trace)을 MQTT와 USB로 보냄 |
 | `pressure_node/` | 압력 노드(#2). Matter 없는 ESP-IDF 앱. 센서 값을 MQTT로 보냄 |
-| `lux_node/` | 조도 노드(#3). Matter 조도 센서 (시나리오 기준). MQTT는 쓰지 않음 |
+| `lux_node/` | 조도 노드(#3). Matter 조도 센서(시나리오 기준)이면서, 같은 값을 MQTT로도 보냄(PR #11 S1) |
 | `tools/gpio_smoke/` | Matter 없이 전구 노드 배선만 확인하는 GPIO 시험 앱 |
 
 ## 고정 환경
@@ -36,13 +36,14 @@ Windows에서는 WSL2(Ubuntu 24.04) 안에서 빌드합니다. esp-matter는 Win
 - `device_id` = `esp32s3-<MAC 뒤 6자리 소문자 hex>`. Pi 쪽 코드가 이 형식만 받습니다.
 - MQTT 사용자명은 `device_id`와 같아야 합니다. 브로커가 `gonogo/v1/<사용자명>/…`에만 쓰기를 허용해서, 다르면 오류 없이 메시지가 버려집니다. 비밀번호는 기기별로 Pi 쪽이 발급합니다.
 - Client ID `gonogo-<device_id>`, keepalive 15초, 유언(Last Will)은 `status` 토픽에 `{"online":false}`.
-- 브로커 주소, MQTT 비밀번호, SNTP 서버는 각 노드의 `main/secrets.local.h`에 둡니다. 이 파일은 Git이 무시하고, `secrets.local.h.example`만 올라갑니다.
+- 브로커 주소, MQTT 비밀번호, SNTP 서버(조도 노드는 SNTP 없음)는 각 노드의 `main/secrets.local.h`에 둡니다. 이 파일은 Git이 무시하고, `secrets.local.h.example`만 올라갑니다.
 
 | 토픽 | 보내는 노드 | QoS | 내용 |
 |---|---|---|---|
 | `gonogo/v1/<device_id>/trace` | 전구 | 1 | 기록 1건마다. 브로커 확인(PUBACK) 전에는 최근 256건을 보관하고, 끊겼다 붙으면 순서대로 다시 보냄 |
-| `gonogo/v1/<device_id>/status` | 전구, 압력 | 1, retain | 10초마다와 접속 직후 |
+| `gonogo/v1/<device_id>/status` | 전구, 압력, 조도 | 1, retain | 10초마다와 접속 직후 |
 | `gonogo/v1/<device_id>/pressure` | 압력 | 0 | 200ms마다. `value`(= `avg`), `raw`, `avg`, `seq`, `mono_ms` |
+| `gonogo/v1/<device_id>/lux` | 조도 | 0 | 센서를 읽을 때마다(200ms). `value`(lux, 소수 1자리), `seq`, `mono_ms`. 센서가 응답하지 않으면 보내지 않음 |
 
 ## 빌드와 실행
 
@@ -92,6 +93,7 @@ idf.py -B ~/gonogo-build/pressure_node -p <PORT> flash monitor
 - Discriminator `3842` (`main/matter_project_config.h`), passcode `20202021`. 관리 영역 A에만 등록합니다.
 - 200ms마다 읽고 `MeasuredValue = round(10000 × log10(lux) + 1)`, 1 lux 미만은 `0`. 직전 갱신값과 100 이상 차이 나거나 0과 0 아닌 값 사이를 넘을 때만 속성을 갱신합니다.
 - 센서가 첫 값을 주기 전에는 `MeasuredValue`가 null입니다.
+- 같은 측정값을 MQTT `lux`로도 보냅니다. Matter 값은 위 식으로 바꾼 값이고, MQTT `value`는 lux 그대로입니다. 빌드 전에 `main/secrets.local.h`(브로커 주소, MQTT 비밀번호)가 있어야 합니다. Wi-Fi는 Matter 등록 때 받은 것을 씁니다.
 
 ## 공장 초기화
 

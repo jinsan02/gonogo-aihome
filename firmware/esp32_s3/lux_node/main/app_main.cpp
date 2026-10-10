@@ -16,6 +16,7 @@
 #include <common_macros.h>
 
 #include <app_priv.h>
+#include <mqtt_out.h>
 
 #include <app/server/CommissioningWindowManager.h>
 #include <app/server/Server.h>
@@ -152,6 +153,7 @@ extern "C" void app_main()
     err = esp_matter::start(app_event_cb);
     ABORT_APP_ON_FAILURE(err == ESP_OK, ESP_LOGE(TAG, "Failed to start Matter, err:%d", err));
 
+    mqtt_out_start();
     app_sensor_start(light_sensor_endpoint_id);
 
 #if CONFIG_ENABLE_CHIP_SHELL
