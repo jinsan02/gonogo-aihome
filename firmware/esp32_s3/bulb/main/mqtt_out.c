@@ -141,14 +141,15 @@ static void publish_status(void)
     wifi_ap_record_t ap;
     int rssi = (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) ? ap.rssi : 0;
 
-    char json[288];
+    /* source_unresolved: the Source hook saw a command but could not name its fabric (contract 5.4, E15) */
+    char json[320];
     snprintf(json, sizeof(json),
              "{\"online\":true,\"device_id\":\"%s\",\"boot_id\":\"%s\",\"uptime_s\":%" PRIu32 ",\"rssi\":%d"
              ",\"free_heap\":%" PRIu32 ",\"fabrics\":%u,\"last_seq\":%" PRIu32 ",\"trace_dropped\":%" PRIu32
-             ",\"pase_commands\":%" PRIu32 ",\"fw_version\":\"" FW_VERSION "\"}",
+             ",\"pase_commands\":%" PRIu32 ",\"source_unresolved\":%" PRIu32 ",\"fw_version\":\"" FW_VERSION "\"}",
              s_device_id, s_boot_id, (uint32_t)(esp_timer_get_time() / 1000000), rssi, esp_get_free_heap_size(),
              (unsigned)app_fabric_count(), worker_last_seq(), worker_queue_dropped() + s_ring_dropped,
-             app_pase_commands());
+             app_pase_commands(), app_source_unresolved());
     esp_mqtt_client_enqueue(s_mqtt, s_topic_status, json, 0, 1, 1, true);
 }
 

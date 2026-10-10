@@ -44,6 +44,11 @@ uint32_t app_pase_commands(void)
     return s_pase_commands;
 }
 
+uint32_t app_source_unresolved(void)
+{
+    return s_unresolved_sources;
+}
+
 uint8_t app_fabric_count(void)
 {
     lock::ScopedChipStackLock lock(portMAX_DELAY);
