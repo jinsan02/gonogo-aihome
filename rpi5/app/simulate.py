@@ -28,6 +28,7 @@ from model.clients import NrfInferenceClient  # noqa: E402
 from rpi5.app.esp_status import EspStatusBoard  # noqa: E402
 from rpi5.app.hub import Hub, HubConfig, HubEvent  # noqa: E402
 from rpi5.app.nrf_link import NrfLink, link_view  # noqa: E402
+from rpi5.app.sensor_timeline import SensorTimeline  # noqa: E402
 from rpi5.mocks.clock import VirtualClock  # noqa: E402
 from rpi5.mocks.demo_room import MOCK_EPOCH, MOCK_FABRICS, DemoRoom  # noqa: E402
 from agent import LlamaServerBackend, LlmSupervisor, http_health_probe  # noqa: E402
@@ -107,6 +108,16 @@ def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
         return {"esp": esp.view(now), "esp_evidence": esp.evidence(now)}
 
     hub.status_providers.append(esp_status)
+    timeline = SensorTimeline({})  # mock values are normalized; no thresholds shown
+
+    def sensor_tick() -> None:
+        timeline.reading("lux", room.lux)
+        timeline.reading("pressure", room.pressure)
+        now = clock()
+        for data in timeline.check({"lux": room.a.condition(now), "pressure": room.b.condition(now)}):
+            hub.note("sensor_state", **data)
+
+    room.before_tick.append(sensor_tick)
     # Mock lux is a fixed room value, so only the switch evidence is fed (no light-to-lux check).
     hub.subscribe(lambda e: esp.on_trace(e.data.get("source_class"), None, clock())
                   if e.kind == "trace" else None)

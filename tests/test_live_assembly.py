@@ -107,6 +107,17 @@ class LiveAssemblyTests(unittest.TestCase):
         self.assertFalse(startup["ai"])
         self.assertEqual(self.live.hub.events[-1].mode, "live")
 
+    def test_sensor_condition_flips_reach_the_timeline(self) -> None:
+        topic = "gonogo/v1/esp32s3-4712d0/pressure"
+        for value in (3000, 3000, 3000, 3000, 3000, 3000, 3000):
+            self.live.subscriber.messages.put(MqttMessage(topic, b'{"value": %d}' % value))
+            self.clock.advance(0.1)
+            self.live.step(0.1)
+        states = [(e.data["sensor"], e.data["state"]) for e in self.kinds("sensor_state")]
+        self.assertIn(("pressure", "lying"), states)
+        lying = next(e.data for e in self.kinds("sensor_state") if e.data["state"] == "lying")
+        self.assertEqual((lying["automation"], lying["value"]), ("B", 3000.0))
+
     def test_unusable_sensor_values_never_reach_automations_and_are_journaled(self) -> None:
         topic = "gonogo/v1/esp32s3-4712d0/pressure"
         seen = []

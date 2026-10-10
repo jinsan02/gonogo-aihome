@@ -41,6 +41,7 @@
   th { color: var(--dim); font-weight: 600; font-size: 13px; }
   .src { font-weight: 700; padding: 1px 8px; border-radius: 6px; background: #232a33; }
   .src-A { color: var(--a); } .src-B { color: var(--b); } .src-LOCAL { color: var(--local); }
+  tr.ctx td { color: var(--dim); font-size: 13px; } .src-ctx { color: var(--dim); font-weight: 600; }
   .pill { font-weight: 800; }
   .ops { grid-column: 1 / -1; display: none; }
   .ops.show { display: block; }
@@ -153,6 +154,36 @@
     $("rows").prepend(tr); traces.set(d.receipt_id, tr);
     while ($("rows").children.length > 14) $("rows").lastChild.remove();
   }
+  // Context rows (sensor condition flips, automation commands): not Matter Interactions.
+  // A repeat of the same row on top (e.g. a retried command) is counted, not re-added.
+  const SENSOR = { lux: "조도", pressure: "압력" };
+  const SSTATE = { dark: "어두움", bright: "밝음", lying: "누움 감지", up: "일어남", stale: "값 끊김" };
+  const CMP = { dark: "≤", bright: "≥", lying: "≥", up: "≤" };
+  const CMD_ERR = { "os_error:FileNotFoundError": "chip-tool 없음", stale_not_sent: "늦어서 안 보냄", timeout: "응답 시간 초과",
+    chip_tool_exited: "chip-tool 종료" };
+  let lastCtx = null;
+  function drawCtx(c) {
+    c.tr.children[2].textContent = c.base + (c.result ? ` ${c.result}` : "") + (c.n > 1 ? ` ×${c.n}` : "");
+  }
+  function addCtx(ev, who, base, key) {
+    if (lastCtx && lastCtx.key === key && $("rows").firstChild === lastCtx.tr) {
+      lastCtx.n += 1; lastCtx.tr.children[0].textContent = rel(ev.at_mono_s); drawCtx(lastCtx); return;
+    }
+    const tr = document.createElement("tr"); tr.className = "ctx";
+    tr.innerHTML = `<td></td><td><span class="src src-ctx"></span></td><td colspan="6"></td>`;
+    tr.children[0].textContent = rel(ev.at_mono_s); tr.children[1].firstChild.textContent = who;
+    $("rows").prepend(tr); lastCtx = { key, tr, n: 1, base, result: "" }; drawCtx(lastCtx);
+    while ($("rows").children.length > 14) $("rows").lastChild.remove();
+  }
+  function sensorText(d) {
+    const unit = d.sensor === "lux" ? " lux" : "";
+    let t = `${SENSOR[d.sensor] || d.sensor} ${SSTATE[d.state] || d.state}`;
+    if (d.value != null) t += ` (${d.value}${unit}${d.threshold != null ? ` ${CMP[d.state]} ${d.threshold}` : ""})`;
+    if (d.peak != null) t += ` · 최고 ${d.peak}`;
+    if (d.state === "dark" || d.state === "lying") t += ` → 자동화 ${d.automation} 조건 충족`;
+    if (d.state === "stale") t += ` → 자동화 ${d.automation} 멈춤`;
+    return t;
+  }
   function aiText(ai) {
     if (!ai || ai.ai_source === "off" || ai.p_repeat === null || ai.p_repeat === undefined) return AI_SRC[ai ? ai.ai_source : "off"] || "—";
     return `${ai.p_repeat.toFixed(2)} / ${ai.confidence.toFixed(2)} (${AI_SRC[ai.ai_source]})`;
@@ -161,13 +192,23 @@
     const d = ev.data;
     switch (ev.kind) {
       case "scene_reset":
-        sceneStart = ev.at_mono_s; $("rows").innerHTML = ""; traces.clear();
+        sceneStart = ev.at_mono_s; $("rows").innerHTML = ""; traces.clear(); lastCtx = null;
         $("decision").textContent = "—"; $("decision").className = "big"; $("reason").innerHTML = "&nbsp;";
         $("risk").textContent = "—"; $("aiSub").innerHTML = "&nbsp;"; $("lightSub").innerHTML = "&nbsp;";
         $("llm").textContent = "호출 없음"; $("llmSub").innerHTML = "&nbsp;"; $("notice").hidden = true;
         $("action").textContent = d.a_paused ? "A 정지 유지 중" : "개입 없음"; $("actionSub").textContent = DEFAULT_ACTION_SUB;
         break;
-      case "trace": addRow(ev); $("lightSub").innerHTML = "&nbsp;"; break;
+      case "trace": addRow(ev); lastCtx = null; $("lightSub").innerHTML = "&nbsp;"; break;
+      case "sensor_state": addCtx(ev, "센서", sensorText(d), `s:${d.sensor}:${d.state}`); break;
+      case "command_intent":
+        addCtx(ev, `자동화 ${d.routine}`, `${d.command} 명령 생성 (Controller ${d.controller})`, `c:${d.routine}:${d.command}`);
+        break;
+      case "command_outcome":
+        if (lastCtx && lastCtx.key.startsWith("c:")) {
+          lastCtx.result = d.accepted ? `→ 전송됨 ${d.latency_s.toFixed(2)}초` : `→ 전송 실패: ${CMD_ERR[d.error] || d.error}`;
+          drawCtx(lastCtx);
+        }
+        break;
       case "trace_not_judged": $("lightSub").textContent = `기록만: ${d.rejection || d.sequence_status}`; break;
       case "decision": {
         const tr = traces.get(d.receipt_id);
@@ -357,7 +398,7 @@
     const es = new EventSource("/events");
     es.onopen = () => {
       // The server replays recent events on every (re)connect: start from a clean screen.
-      $("rows").innerHTML = ""; traces.clear(); sceneStart = state.scene_started_at_s || 0;
+      $("rows").innerHTML = ""; traces.clear(); lastCtx = null; sceneStart = state.scene_started_at_s || 0;
       $("conn").textContent = "실시간 연결됨";
     };
     es.onerror = () => { $("conn").textContent = "연결 끊김 · 재시도 중"; };

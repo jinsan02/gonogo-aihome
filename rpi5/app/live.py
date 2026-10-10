@@ -39,6 +39,7 @@ from .hub import Hub, HubConfig
 from .journal import EventJournal
 from .mqtt_input import MosquittoSubscriber, MqttRouter, parse_sensor_reading, topic_matches
 from .nrf_link import link_view, maintain_link
+from .sensor_timeline import SensorTimeline
 
 SCHEMA = Path(__file__).resolve().parents[2] / "configs" / "rpi5" / "internal-schema-v0.1.sql"
 
@@ -119,6 +120,7 @@ class LiveHub:
     mqtt_state: str = "starting"
     input_errors: int = 0
     esp: EspStatusBoard | None = None
+    sensors: SensorTimeline | None = None
     llm: LlmSupervisor | None = None
 
     def status(self) -> dict[str, Any]:
@@ -190,6 +192,8 @@ class LiveHub:
                 self.input_errors += 1
                 self.hub.note("input_error", topic=message.topic, error=exc.__class__.__name__,
                               detail=str(exc)[:160])
+        if self.sensors is not None:
+            self._guard("sensors", self._sensor_events, now)
         self._guard("chip-tool", self._check_sessions, now)
         for automation in (self.automation_a, self.automation_b):
             self._guard(f"routine:{automation.routine.spec.key}", self._step_automation, automation, now)
@@ -228,8 +232,16 @@ class LiveHub:
             reading = parse_sensor_reading(message.payload, kind)
             notes = self.esp.observe(parts[2], kind, now, reading.value, seq=reading.seq,
                                      problem=reading.problem)
+            if reading.value is not None and self.sensors is not None:
+                self.sensors.reading(kind, reading.value)
         for state, detail in notes:
             self.hub.note("input_status", source=f"esp:{parts[2]}", state=state, detail=detail)
+
+    def _sensor_events(self, now: float) -> None:
+        conditions = {"lux": self.automation_a.condition(now),
+                      "pressure": self.automation_b.condition(now)}
+        for data in self.sensors.check(conditions):
+            self.hub.note("sensor_state", **data)
 
     def _poll_esp(self, now: float) -> None:
         for device, state, detail in self.esp.poll(now):
@@ -412,7 +424,11 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
     live = LiveHub(hub, recorder, automation_a, automation_b, senders, subscriber, router,
                    nrf, clock, status, sessions, journal, settings.matter.light_view,
                    settings.matter.subscribe_max_interval_s, open_nrf,
-                   settings.nrf.timeout_ms / 1000, esp=esp, llm=supervisor)
+                   settings.nrf.timeout_ms / 1000, esp=esp, llm=supervisor,
+                   sensors=SensorTimeline({"dark": auto.dark_at_or_below_lux,
+                                           "bright": auto.bright_at_or_above_lux,
+                                           "lying": auto.lying_at_or_above,
+                                           "up": auto.up_at_or_below}))
     hub.status_providers.append(live.status)
     # Judged Traces tell the board the switch works and when the light changed (lux check).
     hub.subscribe(lambda e: esp.on_trace(e.data.get("source_class"), e.data.get("post"), clock())

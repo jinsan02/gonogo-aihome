@@ -46,6 +46,9 @@ EVENT_FIELDS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "command_intent": (frozenset({"routine", "controller", "command"}), frozenset()),
     "command_outcome": (frozenset({"controller", "command", "accepted", "latency_s", "error"}),
                         frozenset()),
+    # an automation's sensor condition flipped (context only; never reaches the Gate)
+    "sensor_state": (frozenset({"sensor", "automation", "state", "value"}),
+                     frozenset({"threshold", "peak"})),
 }
 
 # Kinds only the hub itself may emit; adapters use the rest through Hub.note.

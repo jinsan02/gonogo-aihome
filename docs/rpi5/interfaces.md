@@ -84,3 +84,4 @@
 | `input_error` | topic, error, detail | 일지 |
 | `command_intent` | routine, controller, command | report(V6) |
 | `command_outcome` | controller, command, accepted, latency_s, error | report(명령 지연) |
+| `sensor_state` | sensor(lux/pressure), automation(A/B), state(dark/bright, lying/up, stale), value, (threshold, peak) | 화면 타임라인(맥락 행), 일지(보정·리허설). 원시 값이 아니라 자동화 조건이 바뀐 순간만. Gate로 가지 않음 |
