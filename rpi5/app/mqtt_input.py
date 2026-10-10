@@ -65,12 +65,49 @@ def parse_sensor_value(payload: bytes) -> float | None:
 
     try:
         document = json.loads(payload.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
         return None
     value = document.get("value") if isinstance(document, dict) else document
     if type(value) not in (int, float) or not math.isfinite(value):
         return None
     return float(value)
+
+
+# Physical ranges (PR #11 S3): FSR406 on a 12-bit ADC, BH1750 counts as lux.
+SENSOR_RANGE = {"pressure": (0.0, 4095.0), "lux": (0.0, 65535.0)}
+
+
+@dataclass(frozen=True)
+class SensorReading:
+    """One sensor message: a usable ``value``, or the ``problem`` that kept it out."""
+
+    value: float | None
+    seq: int | None = None
+    problem: str | None = None  # bad_format | sensor_null | out_of_range
+
+
+def parse_sensor_reading(payload: bytes, kind: str) -> SensorReading:
+    """Like ``parse_sensor_value`` but says why a message is unusable.
+
+    ``value: null`` is the device saying its read failed (requested on PR #11);
+    it is kept apart from a malformed message so a sensor fault is visible.
+    """
+
+    try:
+        document = json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+        return SensorReading(None, problem="bad_format")
+    raw = document.get("value", ...) if isinstance(document, dict) else document
+    seq = document.get("seq") if isinstance(document, dict) else None
+    seq = seq if type(seq) is int and seq >= 0 else None
+    if raw is None:
+        return SensorReading(None, seq, "sensor_null")
+    if type(raw) not in (int, float) or not math.isfinite(raw):
+        return SensorReading(None, seq, "bad_format")
+    low, high = SENSOR_RANGE.get(kind, (-math.inf, math.inf))
+    if not low <= raw <= high:
+        return SensorReading(None, seq, "out_of_range")
+    return SensorReading(float(raw), seq)
 
 
 def parse_status(payload: bytes) -> dict | None:
@@ -208,6 +245,7 @@ class MqttRouter:
                  on_pressure: Callable[[float], None], on_lux: Callable[[float], None],
                  on_status: Callable[[str, dict], None] | None = None) -> None:
         self._settings = settings
+        self.settings = settings
         self._on_trace = on_trace
         self._on_pressure = on_pressure
         self._on_lux = on_lux
@@ -220,14 +258,14 @@ class MqttRouter:
             self._on_trace(message.payload)
             return "trace"
         if topic_matches(s.pressure_topic, message.topic):
-            value = parse_sensor_value(message.payload)
-            if value is not None:
-                self._on_pressure(value)
+            reading = parse_sensor_reading(message.payload, "pressure")
+            if reading.value is not None:  # out of range or null never drives automation B
+                self._on_pressure(reading.value)
                 return "pressure"
         elif topic_matches(s.lux_topic, message.topic):
-            value = parse_sensor_value(message.payload)
-            if value is not None:
-                self._on_lux(value)
+            reading = parse_sensor_reading(message.payload, "lux")
+            if reading.value is not None:
+                self._on_lux(reading.value)
                 return "lux"
         elif self._on_status is not None and topic_matches(s.status_topic, message.topic):
             status = parse_status(message.payload)

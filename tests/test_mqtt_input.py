@@ -62,6 +62,19 @@ class MqttParsingTests(unittest.TestCase):
         for bad in (b'{"value": "x"}', b"NaN", b"\xff", b'{"v": 1}'):
             self.assertIsNone(parse_sensor_value(bad))
 
+    def test_sensor_readings_say_why_a_value_is_unusable(self) -> None:
+        from rpi5.app.mqtt_input import parse_sensor_reading
+
+        ok = parse_sensor_reading(b'{"schema":"lux/1","seq":7,"value":1033.3}', "lux")
+        self.assertEqual((ok.value, ok.seq, ok.problem), (1033.3, 7, None))
+        cases = {b'{"seq":8,"value":null}': "sensor_null", b'{"value":5000}': "out_of_range",
+                 b'{"value":-1}': "out_of_range", b'{"value":"x"}': "bad_format",
+                 bytes([255]): "bad_format", b'{"v":1}': "bad_format"}
+        for payload, problem in cases.items():
+            with self.subTest(payload=payload):
+                self.assertEqual(parse_sensor_reading(payload, "pressure").problem, problem)
+        self.assertEqual(parse_sensor_reading(b'{"value":5000}', "lux").value, 5000.0)
+
     def test_argv_never_contains_a_password(self) -> None:
         argv = build_argv(MqttSettings(username="hub", password_file="/etc/gonogo/mqtt.pw"),
                           ["gonogo/v1/+/trace"])

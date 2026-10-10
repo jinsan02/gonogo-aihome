@@ -107,6 +107,21 @@ class LiveAssemblyTests(unittest.TestCase):
         self.assertFalse(startup["ai"])
         self.assertEqual(self.live.hub.events[-1].mode, "live")
 
+    def test_unusable_sensor_values_never_reach_automations_and_are_journaled(self) -> None:
+        topic = "gonogo/v1/esp32s3-4712d0/pressure"
+        seen = []
+        original = self.live.automation_b.on_pressure
+        self.live.automation_b.on_pressure = lambda v, now: (seen.append(v), original(v, now))
+        for payload in (b'{"seq":1,"value":9000}', b'{"seq":2,"value":null}', b'{"seq":3,"value":120}'):
+            self.live.subscriber.messages.put(MqttMessage(topic, payload))
+        self.live.step(0.0)
+        self.assertEqual(seen, [120.0])  # out of range and null are kept out of automation B
+        states = [(e.data["state"], e.data["detail"]) for e in self.kinds("input_status")
+                  if e.data["source"] == "esp:esp32s3-4712d0"]
+        self.assertEqual(states, [("sensor_fault", "pressure: out_of_range"), ("sensor_ok", "pressure")])
+        row = next(r for r in self.live.status()["esp"] if r["role"] == "pressure")
+        self.assertEqual(row["problems"], {"out_of_range": 1, "sensor_null": 1})
+
     def test_esp_status_reaches_the_screen_and_drops_are_journaled(self) -> None:
         topic = "gonogo/v1/esp32s3-a1b2c3/status"
         doc = (b'{"online": true, "boot_id": "5e1f0a3c", "rssi": -61, "last_seq": 9,'

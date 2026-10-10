@@ -37,7 +37,7 @@ from .config import HubSettings
 from .esp_status import EspStatusBoard
 from .hub import Hub, HubConfig
 from .journal import EventJournal
-from .mqtt_input import MosquittoSubscriber, MqttRouter, parse_sensor_value
+from .mqtt_input import MosquittoSubscriber, MqttRouter, parse_sensor_reading, topic_matches
 from .nrf_link import link_view, maintain_link
 
 SCHEMA = Path(__file__).resolve().parents[2] / "configs" / "rpi5" / "internal-schema-v0.1.sql"
@@ -136,6 +136,7 @@ class LiveHub:
             "light_view": self.light_view,
             "nrf": link_view(self.nrf, kind="device", configured=self.open_nrf is not None),
             "esp": [] if self.esp is None else self.esp.view(self.clock()),
+            "esp_evidence": None if self.esp is None else self.esp.evidence(self.clock()),
             "llm": None if self.llm is None else self.llm.status(),
         }
 
@@ -182,12 +183,9 @@ class LiveHub:
             self.hub.note("input_status", source=source, state=state, detail=detail)
         for message in self.subscriber.drain():
             try:
-                kind = self.router.route(message)
-                if self.esp is not None and kind in ("trace", "pressure", "lux"):
-                    parts = message.topic.split("/")
-                    value = None if kind == "trace" else parse_sensor_value(message.payload)
-                    if len(parts) >= 3:
-                        self.esp.observe(parts[2], kind, now, value)
+                self.router.route(message)
+                if self.esp is not None:
+                    self._observe_esp(message, now)
             except Exception as exc:  # noqa: BLE001 - one bad message must not drop the batch
                 self.input_errors += 1
                 self.hub.note("input_error", topic=message.topic, error=exc.__class__.__name__,
@@ -207,7 +205,35 @@ class LiveHub:
         if now >= self._next_ping:
             self._next_ping = now + 5.0
             self._guard("nrf", self._maintain_nrf)
+        if self.esp is not None:
+            self._guard("esp", self._poll_esp, now)
         self.hub.tick()  # Hold polling always runs, whatever failed above
+
+    def _observe_esp(self, message, now: float) -> None:
+        """Board-level view of every trace/pressure/lux message, usable or not."""
+
+        mqtt = self.router.settings
+        parts = message.topic.split("/")
+        if len(parts) < 3:
+            return
+        for kind, pattern in (("trace", mqtt.trace_topic), ("pressure", mqtt.pressure_topic),
+                              ("lux", mqtt.lux_topic)):
+            if topic_matches(pattern, message.topic):
+                break
+        else:
+            return
+        if kind == "trace":
+            notes = self.esp.observe(parts[2], kind, now)
+        else:
+            reading = parse_sensor_reading(message.payload, kind)
+            notes = self.esp.observe(parts[2], kind, now, reading.value, seq=reading.seq,
+                                     problem=reading.problem)
+        for state, detail in notes:
+            self.hub.note("input_status", source=f"esp:{parts[2]}", state=state, detail=detail)
+
+    def _poll_esp(self, now: float) -> None:
+        for device, state, detail in self.esp.poll(now):
+            self.hub.note("input_status", source=f"esp:{device}", state=state, detail=detail)
 
     def _step_automation(self, automation, now: float) -> None:
         automation.observe_light(self._light_for(automation.routine.controller_alias))
@@ -388,6 +414,9 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
                    settings.matter.subscribe_max_interval_s, open_nrf,
                    settings.nrf.timeout_ms / 1000, esp=esp, llm=supervisor)
     hub.status_providers.append(live.status)
+    # Judged Traces tell the board the switch works and when the light changed (lux check).
+    hub.subscribe(lambda e: esp.on_trace(e.data.get("source_class"), e.data.get("post"), clock())
+                  if e.kind == "trace" else None)
     if supervisor is not None:
         supervisor.start(settings.llm.health_interval_s)
     return live

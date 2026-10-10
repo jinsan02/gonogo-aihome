@@ -51,7 +51,7 @@
 | `ChipToolSession.send` | `CommandIntent`, 시각 | `CommandOutcome`(수락 여부, 지연) | 시간 초과·종료는 실패 결과로 반환 |
 | `MqttRouter.route` | MQTT 메시지 | 처리한 종류 | 메시지 하나의 오류는 `input_error`로 남기고 다음 메시지를 처리 |
 | `EspStatusBoard.update` | `device_id`, 상태 메시지(계약 5.4), 시각 | 일지에 남길 (state, detail) 목록 | 형식이 틀린 필드는 버림. Last Will(`online` 하나)은 마지막 값을 유지. `boot_id`가 바뀌면 카운터를 새로 시작. `online`은 도달 여부일 뿐 새 CASE 출처 관측이 아님 |
-| `EspStatusBoard.observe` / `EspStatusBoard.view` | `device_id`, 토픽 종류(trace/pressure/lux), 시각, 센서 값 / 시각 | 없음 / 역할별 행(전구·압력·조도 + 역할 없는 기기) | `[esp]` 설정이 비면 토픽으로 역할을 정함. 아무 신호가 없어도 역할별 행은 `never_seen`으로 남음. 추적 기기 수는 16대로 제한 |
+| `EspStatusBoard.observe` / `on_trace` / `poll` / `view` | `device_id`, 토픽 종류, 시각, 센서 값 또는 `problem`(`parse_sensor_reading`: bad_format/sensor_null/out_of_range), `seq` / 판정된 Trace의 출처·`post` / 시각 / 시각 | 장애 시작·해제 메모 / 없음 / (기기, state, detail) / 역할별 행 | 범위 밖·null·형식 오류 값은 자동화로 가지 않음. 센서 `seq` 누락률, 압력 4095 고정 30초, 재부팅, 전구 상태 변화 뒤 2초 안 조도 변화(전구↔조도 교차 확인), 스위치·압력·전구→조도의 마지막 동작 확인(`evidence`). `[esp]` 설정이 비면 토픽으로 역할을 정함. 추적 기기 수는 16대로 제한 |
 | `load_settings` | `hub.toml` 경로 | `HubSettings` | 모르는 키·잘못된 값은 `ConfigError` |
 
 ## 4. 오프라인 (학습 데이터)
@@ -80,7 +80,7 @@
 | `ai_toggled` | enabled | 화면 |
 | `shutdown` | episode_id | 일지(관측 끝) |
 | `startup` | mode, bindings, ai, ai_requested, llm, light_view, matter_session, p0_evidence | 일지 |
-| `input_status` | source(mqtt, esp:<id>, nrf, chip-tool:<이름>, llm), state, detail. `esp:<id>`의 state는 online/offline/trace_dropped(detail = 기기가 버린 누적 수) | 일지, export(입력 중단은 online/offline만 읽음) |
+| `input_status` | source(mqtt, esp:<id>, nrf, chip-tool:<이름>, llm), state, detail. `esp:<id>`의 state는 online/offline/trace_dropped(detail = 기기가 버린 누적 수)/rebooted/sensor_fault/sensor_ok/sensor_saturated/light_check/light_check_failed | 일지, export(입력 중단은 online/offline만 읽음) |
 | `input_error` | topic, error, detail | 일지 |
 | `command_intent` | routine, controller, command | report(V6) |
 | `command_outcome` | controller, command, accepted, latency_s, error | report(명령 지연) |

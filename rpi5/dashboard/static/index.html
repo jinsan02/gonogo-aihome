@@ -76,7 +76,7 @@
   <section class="card decision"><h2>판정</h2><div class="big" id="decision">—</div><div class="sub" id="reason">&nbsp;</div></section>
   <section class="card"><h2>반복 위험 · confidence</h2><div class="big" id="risk">—</div><div class="sub" id="aiSub">&nbsp;</div></section>
   <section class="card"><h2>Tiny AI 연결 (nRF54)</h2><div class="big" id="nrf">—</div><div class="sub" id="nrfSub">&nbsp;</div></section>
-  <section class="card esp"><h2>ESP32-S3 3대 (전구 · 압력 · 조도)</h2><div class="big" id="esp">—</div><ul id="espList"></ul><div class="sub" id="espSub">&nbsp;</div></section>
+  <section class="card esp"><h2>ESP32-S3 3대 (전구 · 압력 · 조도)</h2><div class="big" id="esp">—</div><ul id="espList"></ul><div class="sub" id="espCheck">&nbsp;</div><div class="sub" id="espSub">&nbsp;</div></section>
   <section class="card"><h2>Small LLM (Hold만)</h2><div class="big" id="llm">호출 없음</div><div class="sub" id="llmSub">&nbsp;</div></section>
   <section class="card"><h2>처리 결과</h2><div class="big" id="action">개입 없음</div><div class="sub" id="actionSub">현재 Matter 명령은 차단하지 않습니다</div></section>
   <section class="card"><h2>자동화 A (재실 → ON, 연동)</h2><div class="big" id="autoA">동작 중</div><div class="sub">정지 대상은 A의 다음 명령뿐</div></section>
@@ -264,7 +264,10 @@
   const ESP_ROLE = { light: "#1 전구", pressure: "#2 압력", lux: "#3 조도" };
   const ESP_HEALTH = { ok: ["정상", "Go"], no_status: ["상태 메시지 없음", "Hold"], never_seen: ["미수신", "No-Go"],
     offline: ["오프라인", "No-Go"], status_stale: ["상태 끊김", "No-Go"], value_stale: ["센서 값 끊김", "No-Go"],
-    unassigned: ["역할 없음", "Hold"], matter_only: ["Matter 전용 · MQTT 없음", "Hold"] };
+    unassigned: ["역할 없음", "Hold"], matter_only: ["Matter 전용 · MQTT 없음", "Hold"],
+    sensor_fault: ["센서 이상", "No-Go"] };
+  const PROBLEM = { bad_format: "형식 오류", sensor_null: "읽기 실패(null)", out_of_range: "범위 밖" };
+  const ago = (s) => s == null ? null : s < 90 ? `${Math.round(s)}초 전` : `${Math.round(s / 60)}분 전`;
   function espRow(x) {
     const [label, cls] = ESP_HEALTH[x.health] || [x.health, "Hold"];
     const bits = [];
@@ -273,10 +276,17 @@
       bits.push(`seq ${x.last_seq ?? "—"}`, `기기 버림 ${x.trace_dropped ?? "—"}`);
       if (x.source_unresolved) bits.push(`출처 못 찾음 ${x.source_unresolved}`);
       if (x.fabrics != null) bits.push(`Fabric ${x.fabrics}`);
-      if (x.message_age_s != null) bits.push(`마지막 Trace ${Math.round(x.message_age_s)}초 전`);
+      if (x.message_age_s != null) bits.push(`마지막 Trace ${ago(x.message_age_s)}`);
+      if (x.button_presses != null) bits.push(`스위치 ${x.button_presses}회`);
+      if (x.output_mismatch) bits.push("GPIO 출력≠OnOff");
     } else if (x.role) {
-      if (x.value != null) bits.push(`값 ${x.value} (${x.message_age_s.toFixed(1)}초 전)`);
+      if (x.value != null) bits.push(`값 ${x.value} (${ago(x.message_age_s)})`);
+      if (x.sensor_errors) bits.push(`센서 오류 ${x.sensor_errors}회`);
+      for (const [k, n] of Object.entries(x.problems || {})) bits.push(`${PROBLEM[k] || k} ${n}`);
+      if (x.seq_missing) bits.push(`seq 누락 ${x.seq_missing}(${x.seq_loss_pct}%)`);
+      if (x.saturated_s >= 30) bits.push(`최댓값 고정 ${Math.round(x.saturated_s)}초(단락 의심)`);
     } else if (x.topics) bits.push(`토픽 ${x.topics.join(",")}`);
+    if (x.reboots_10min) bits.push(`재부팅 ${x.reboots_10min}회/10분(${ago(x.last_reboot_age_s)})`);
     if (x.unexpected_topics) bits.push(`다른 토픽 ${x.unexpected_topics.join(",")}`);
     if (x.status_age_s != null && x.health !== "ok") bits.push(`상태 ${Math.round(x.status_age_s)}초 전`);
     const id = x.device_id ? `${x.device_id}${x.configured ? "" : " (자동 인식)"}` : "device_id 미정";
@@ -286,10 +296,22 @@
     li.children[1].textContent = label;
     li.children[2].textContent = [id, ...bits].join(" · ");
     return { li, ok: x.health === "ok", bad: cls === "No-Go",
-      warn: (x.trace_dropped || 0) > 0 || (x.source_unresolved || 0) > 0,
+      warn: (x.trace_dropped || 0) > 0 || (x.source_unresolved || 0) > 0 || !!x.problems
+        || !!x.seq_missing || !!x.reboots_10min || !!x.output_mismatch || (x.saturated_s || 0) >= 30
+        || (x.light_check && x.light_check.ok === false),
       bar: `${ESP_ROLE[x.role] || x.device_id} ${label}` };
   }
-  function espView(rows, seq) {
+  // When each end device was last seen working: run switch -> pressure -> light before a demo.
+  function evidenceText(ev, rows) {
+    const light = (rows || []).find((x) => x.role === "light") || {};
+    const lc = light.light_check;
+    const mark = (s) => s == null ? "✗ 아직" : `✓ ${ago(s)}`;
+    let lux = mark(ev ? ev.light_lux : null);
+    if (lc && lc.ok === false) lux = `✗ 전구 ${lc.to}인데 조도 변화 ${lc.delta ?? "없음"} (${ago(lc.age_s)})`;
+    else if (lc && lc.ok === null) lux = `? 조도 값 없음 (${ago(lc.age_s)})`;
+    return `장치 점검 · 스위치 ${mark(ev ? ev.button : null)} · 압력 ${mark(ev ? ev.pressure : null)} · 전구→조도 ${lux}`;
+  }
+  function espView(rows, seq, ev) {
     rows = Array.isArray(rows) ? rows : [];
     const gaps = (seq && seq.gap) || 0, filled = (seq && seq.late_fill) || 0;
     const made = rows.map(espRow);
@@ -300,7 +322,7 @@
     return { big: `${ok} / ${roles.length || 3} 정상${warn ? " · 누락 있음" : ""}`,
       cls: bad ? "big No-Go" : warn || ok < roles.length ? "big Hold" : "big Go",
       items: made.map((m) => m.li), bar: made.map((m) => m.bar),
-      sub: (state.mode === "mock" ? "모의 기기 · " : "") + seen };
+      sub: (state.mode === "mock" ? "모의 기기 · " : "") + seen, check: evidenceText(ev, rows) };
   }
   function renderDevices(dev) {
     const parts = [];
@@ -315,12 +337,13 @@
     if (dev.llm && dev.llm.warmup_s != null && dev.llm.state === "ready") parts.push(`LLM 예열 ${dev.llm.warmup_s.toFixed(2)}초`);
     if (dev.llm) parts.push(`LLM ${({ready: "준비", loading: "로딩 중", down: "중단", circuit_open: "일시 차단", unknown: "확인 중", disabled: "꺼짐"})[dev.llm.state] || dev.llm.state}`
       + (dev.llm.state === "ready" ? (dev.llm.prefix_cache ? " (빠른 경로)" : " (일반 경로)") : ""));
-    const e = espView(dev.esp, state.sequence);
+    const e = espView(dev.esp, state.sequence, dev.esp_evidence);
     parts.push(...e.bar);
     $("esp").textContent = e.big;
     $("esp").className = e.cls;
     $("espList").replaceChildren(...e.items);
     $("espSub").textContent = e.sub;
+    $("espCheck").textContent = e.check;
     if (dev.input_errors) parts.push(`입력 오류 ${dev.input_errors}`);
     if (dev.trace_deferred) parts.push(`판정 못 한 Trace ${dev.trace_deferred}`);
     if (state.listener_errors) parts.push(`기록 오류 ${state.listener_errors}`);

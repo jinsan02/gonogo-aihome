@@ -103,9 +103,13 @@ def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
         for role, value in (("pressure", room.pressure), ("lux", room.lux)):
             esp.update(MOCK_ESP[role], {"online": True, "fw_version": "mock", "fabrics": 0}, now)
             esp.observe(MOCK_ESP[role], role, now, value)
-        return {"esp": esp.view(now)}
+        esp.poll(now)
+        return {"esp": esp.view(now), "esp_evidence": esp.evidence(now)}
 
     hub.status_providers.append(esp_status)
+    # Mock lux is a fixed room value, so only the switch evidence is fed (no light-to-lux check).
+    hub.subscribe(lambda e: esp.on_trace(e.data.get("source_class"), None, clock())
+                  if e.kind == "trace" else None)
     if supervisor is not None:
         hub.status_providers.append(lambda: {"llm": supervisor.status()})
         hub.llm_supervisor = supervisor

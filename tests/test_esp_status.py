@@ -99,7 +99,7 @@ class EspStatusBoardTests(unittest.TestCase):
                          [("trace_dropped", "3")])
         self.assertEqual(board.update(LIGHT, {**STATUS, "trace_dropped": 3}, 20.0), [])
         rebooted = {**STATUS, "boot_id": "77aa0011", "last_seq": 1, "trace_dropped": 0}
-        self.assertEqual(board.update(LIGHT, rebooted, 30.0), [])
+        self.assertEqual(board.update(LIGHT, rebooted, 30.0), [("rebooted", "5e1f0a3c->77aa0011")])
         self.assertEqual(rows(board, 30.0)["light"]["last_seq"], 1)
 
     def test_silent_but_online_board_turns_stale(self) -> None:
@@ -134,6 +134,93 @@ class EspStatusBoardTests(unittest.TestCase):
                                  note("2026-10-10T00:00:30Z", "online")])
         self.assertEqual(len(breaks), 1)
         self.assertEqual(breaks[0].end_s - breaks[0].start_s, 30.0)
+
+
+class EndDeviceHealthTests(unittest.TestCase):
+    """Faults of what is wired to a board, seen only through what the board sends."""
+
+    def test_unusable_sensor_messages_raise_a_fault_once_and_clear(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        self.assertEqual(board.observe(LUX, "lux", 0.0, 500.0, seq=1), [])
+        self.assertEqual(board.observe(LUX, "lux", 0.2, None, seq=2, problem="sensor_null"),
+                         [("sensor_fault", "lux: sensor_null")])
+        self.assertEqual(board.observe(LUX, "lux", 0.4, None, seq=3, problem="sensor_null"), [])
+        row = rows(board, 0.5)["lux"]
+        self.assertEqual((row["health"], row["problems"], row["value"]),
+                         ("sensor_fault", {"sensor_null": 2}, 500.0))
+        self.assertEqual(board.observe(LUX, "lux", 0.6, 510.0, seq=4), [("sensor_ok", "lux")])
+        self.assertEqual(rows(board, 0.7)["lux"]["health"], "ok")
+
+    def test_board_reported_sensor_failure_is_a_fault(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        board.observe(PRESSURE, "pressure", 0.0, 10.0)
+        self.assertIn(("sensor_fault", "device reports sensor_ok=false"),
+                      board.update(PRESSURE, {"online": True, "sensor_ok": False}, 0.0))
+        self.assertEqual(rows(board, 0.1)["pressure"]["health"], "sensor_fault")
+
+    def test_sensor_seq_gaps_are_counted_and_a_reboot_restarts_them(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        board.update(PRESSURE, {"online": True, "boot_id": "aaaa0001"}, 0.0)
+        for i, seq in enumerate((1, 2, 5, 6)):
+            board.observe(PRESSURE, "pressure", i * 0.2, 0.0, seq=seq)
+        row = rows(board, 1.0)["pressure"]
+        self.assertEqual((row["seq_missing"], row["seq_loss_pct"]), (2, 33.3))
+        notes = board.update(PRESSURE, {"online": True, "boot_id": "bbbb0002"}, 2.0)
+        self.assertIn(("rebooted", "aaaa0001->bbbb0002"), notes)
+        board.observe(PRESSURE, "pressure", 2.2, 0.0, seq=1)
+        row = rows(board, 2.5)["pressure"]
+        self.assertEqual((row["seq_missing"], row["reboots_10min"]), (2, 1))
+
+    def test_pressure_pinned_at_full_scale_is_noted(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        notes = []
+        for i in range(0, 32):
+            notes += board.observe(PRESSURE, "pressure", float(i), 4095.0)
+        self.assertEqual([n[0] for n in notes], ["sensor_saturated"])
+        self.assertGreaterEqual(rows(board, 31.0)["pressure"]["saturated_s"], 30)
+
+    def lux_series(self, board, start, values, step=0.2):
+        for i, value in enumerate(values):
+            board.observe(LUX, "lux", start + i * step, value)
+
+    def test_light_change_followed_by_lux_passes_the_cross_check(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        board.on_trace("LOCAL", False, 0.0)
+        self.lux_series(board, 0.0, [500.0] * 10)            # 0.0 .. 1.8
+        board.on_trace("LOCAL", True, 2.0)                  # switch -> light ON
+        self.lux_series(board, 2.0, [900.0, 1500.0, 1600.0])
+        self.assertEqual(board.poll(3.0), [])                # window still open
+        result = board.poll(4.1)
+        self.assertEqual(result[0][:2], (LIGHT, "light_check"))
+        view = rows(board, 4.2)["light"]["light_check"]
+        self.assertEqual((view["to"], view["ok"], view["delta"]), ("ON", True, 1100.0))
+        self.assertEqual(board.evidence(4.2)["button"], 2.2)
+        self.assertEqual(board.evidence(4.2)["light_lux"], 0.1)
+
+    def test_light_change_without_lux_change_fails_the_cross_check(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        board.on_trace("CASE", True, 0.0)
+        self.lux_series(board, 0.0, [1000.0] * 10)
+        board.on_trace("CASE", False, 2.0)                  # light OFF, lux does not drop
+        self.lux_series(board, 2.0, [1001.0, 999.0, 1000.0])
+        self.assertEqual(board.poll(4.1)[0][1], "light_check_failed")
+        self.assertFalse(rows(board, 4.2)["light"]["light_check"]["ok"])
+        self.assertIsNone(board.evidence(4.2)["button"])    # CASE is not the switch
+
+    def test_pressure_press_is_remembered_as_evidence(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        for i, value in enumerate([0.0, 50.0, 1800.0]):
+            board.observe(PRESSURE, "pressure", float(i), value)
+        self.assertEqual(board.evidence(3.0)["pressure"], 1.0)
+
+    def test_gpio_output_disagreeing_with_onoff_is_flagged(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        board.on_trace("LOCAL", False, 0.0)
+        board.on_trace("LOCAL", True, 1.0)
+        board.update(LIGHT, {"online": True, "output_on": False}, 5.0)
+        self.assertTrue(rows(board, 5.0)["light"]["output_mismatch"])
+        board.update(LIGHT, {"online": True, "output_on": True}, 15.0)
+        self.assertNotIn("output_mismatch", rows(board, 15.0)["light"])
 
 
 class HubSequenceTests(unittest.TestCase):
