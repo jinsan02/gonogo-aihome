@@ -221,9 +221,18 @@ class EndDeviceHealthTests(unittest.TestCase):
             board.observe(PRESSURE, "pressure", float(i), value)
         self.assertEqual(board.evidence(3.0)["pressure"], 1.0)
 
+    def test_retained_status_at_start_is_not_the_baseline(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        board.update(LIGHT, {"online": True, "boot_id": "3b870d17", "button_presses": 10}, 0.0)  # retained
+        board.update(LIGHT, {"online": True, "button_presses": 11}, 5.0)   # press happened before start
+        board.update(LIGHT, {"online": True, "button_presses": 11}, 15.0)
+        board.update(LIGHT, {"online": True, "button_presses": 11}, 25.0)
+        self.assertNotIn("button_without_trace", rows(board, 25.0)["light"])
+
     def test_switch_press_without_a_trace_is_counted(self) -> None:
         board = EspStatusBoard(EXPECTED)
-        board.update(LIGHT, {"online": True, "boot_id": "b1553f9e", "button_presses": 4}, 0.0)
+        board.update(LIGHT, {"online": True, "boot_id": "b1553f9e", "button_presses": 4}, -10.0)  # retained
+        board.update(LIGHT, {"online": True, "button_presses": 4}, 0.0)
         board.on_trace("LOCAL", True, 1.0)
         board.on_trace("LOCAL", False, 2.0)
         self.assertEqual(board.update(LIGHT, {"online": True, "button_presses": 6}, 10.0), [])
@@ -239,7 +248,8 @@ class EndDeviceHealthTests(unittest.TestCase):
 
     def test_status_overtaking_a_trace_is_not_a_missing_press(self) -> None:
         board = EspStatusBoard(EXPECTED)
-        board.update(LIGHT, {"online": True, "boot_id": "b1553f9e", "button_presses": 0}, 0.0)
+        board.update(LIGHT, {"online": True, "boot_id": "b1553f9e", "button_presses": 0}, -10.0)
+        board.update(LIGHT, {"online": True, "button_presses": 0}, 0.0)
         board.update(LIGHT, {"online": True, "button_presses": 1}, 10.0)   # Trace not here yet
         board.on_trace("LOCAL", True, 10.05)                               # ...arrives just after
         self.assertEqual(board.update(LIGHT, {"online": True, "button_presses": 1}, 20.0), [])

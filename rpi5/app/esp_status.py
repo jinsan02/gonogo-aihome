@@ -118,6 +118,7 @@ class EspStatusBoard:
         self._button_base: tuple[int, int] | None = None
         self._button_gap = 0          # confirmed: missing in two status checks in a row
         self._button_last_gap = 0     # seen in the latest status only
+        self._button_seen = False     # the first status after start may be a stale retained one
 
     def _room_for(self, device: str) -> bool:
         known = device in self._devices or device in self._seen
@@ -224,7 +225,15 @@ class EspStatusBoard:
         of the counter; only presses beyond the Traces count as missing.
         """
 
-        if new_boot or self._button_base is None or presses < self._button_base[0]:
+        if new_boot:
+            self._button_seen = False
+        if not self._button_seen:
+            # The broker hands over the retained status first; presses after it but before
+            # the hub started have no Trace here. Start counting from the next status.
+            self._button_seen = True
+            self._button_base, self._button_gap, self._button_last_gap = None, 0, 0
+            return []
+        if self._button_base is None or presses < self._button_base[0]:
             self._button_base, self._button_gap, self._button_last_gap = (presses, self._local_traces), 0, 0
             return []
         gap = max(0, (presses - self._button_base[0]) - (self._local_traces - self._button_base[1]))
