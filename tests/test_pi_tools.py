@@ -185,6 +185,14 @@ class KillTestDeviceCounterTests(unittest.TestCase):
             with self.subTest(end=end):
                 self.assertFalse(kill_test.compare_counters(self.START, end, self.views(0, 10), 10)["passed"])
 
+    def test_an_extra_press_is_fine_when_its_trace_arrived(self) -> None:
+        end = {**self.START, "last_seq": 106, "button_presses": 11}
+        out = kill_test.compare_counters(self.START, end, self.views(0, 11), 10)
+        self.assertTrue(out["passed"])                       # 11 presses, 11 LOCAL Traces
+        short = kill_test.compare_counters(self.START, {**end, "last_seq": 104, "button_presses": 9},
+                                           self.views(0, 9), 10)
+        self.assertFalse(short["passed"])                    # fewer than asked for
+
     def test_missing_status_is_not_a_pass(self) -> None:
         self.assertFalse(kill_test.compare_counters(None, self.START, [])["passed"])
 

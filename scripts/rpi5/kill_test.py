@@ -208,7 +208,7 @@ def compare_counters(start: dict | None, end: dict | None, received: list[dict],
     out["passed"] = bool(
         out["boot_same"] and out["seq_delta"] == len(mine) and out["dropped_delta"] == 0
         and (out["button_delta"] is None or out["button_delta"] == local)
-        and (local_expected is None or local == local_expected))
+        and (local_expected is None or local >= local_expected))
     return out
 
 
@@ -371,29 +371,39 @@ def main(argv: list[str] | None = None) -> int:
                                mirror=mirror if reader is not None else None)
         received = [t for s in result["steps"] for t in s["traces"]] + list(result["other_traces"])
         seen = {(v.get("device"), v.get("boot"), v.get("seq")) for v in received}
+
+        def take(gap: float) -> int:
+            """Collect for ``gap`` s; keep every new Trace (none may be dropped). LOCAL count."""
+
+            local_new = 0
+            for arrived, payload in collect(gap):
+                view = _trace_view(arrived, payload)
+                key = (view.get("device"), view.get("boot"), view.get("seq"))
+                if None not in key and key in seen:
+                    result["duplicates_ignored"] += 1
+                    continue
+                seen.add(key)
+                received.append(view)
+                result["other_traces"].append(view)
+                local_new += view.get("source_class") == "LOCAL"
+            return local_new
+
         if args.local_count:
             print(f"LOCAL phase: press the wall switch {args.local_count} times now "
                   f"(waiting up to {args.local_wait:.0f} s)", flush=True)
             deadline = time.monotonic() + args.local_wait
             local = 0
             while time.monotonic() < deadline and local < args.local_count:
-                for arrived, payload in collect(1.0):
-                    view = _trace_view(arrived, payload)
-                    key = (view.get("device"), view.get("boot"), view.get("seq"))
-                    if None not in key and key in seen:
-                        continue
-                    seen.add(key)
-                    received.append(view)
-                    result["other_traces"].append(view)
-                    local += view.get("source_class") == "LOCAL"
-            print(f"LOCAL phase: {local} LOCAL Traces", flush=True)
+                local += take(1.0)
+            print(f"LOCAL phase: {local} LOCAL Traces (extra presses after this still count)",
+                  flush=True)
         if args.device_counters:
             device = next((v["device"] for v in received if v.get("device")), None)
             ended = time.monotonic()
             # Wait for a status sent after the run (every 10 s on the light).
             while time.monotonic() - ended < 25 and not (
                     device in statuses and statuses[device][0] > ended + 0.5):
-                collect(1.0)
+                take(1.0)  # Traces still arriving (e.g. an 11th press) are counted, not dropped
             end_status = statuses.get(device, (0.0, None))[1] if device else None
             counters = compare_counters(start_statuses.get(device), end_status, received,
                                         args.local_count)
@@ -403,8 +413,9 @@ def main(argv: list[str] | None = None) -> int:
                 result["contract_6_4"] = "mqtt+device_counters"
         if args.local_count:
             local_total = sum(v.get("source_class") == "LOCAL" for v in received)
-            result["local"] = {"expected": args.local_count, "received": local_total}
-            result["passed"] = bool(result["passed"] and local_total == args.local_count)
+            result["local"] = {"expected_at_least": args.local_count, "received": local_total}
+            result["passed"] = bool(result["passed"] and local_total >= args.local_count)
+        result["non_case_traces"] = len(result["other_traces"])
     finally:
         subscriber.stop()
         if reader is not None:
