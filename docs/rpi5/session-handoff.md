@@ -1,6 +1,6 @@
 # RPi5 다음 코드 세션 인계
 
-2026-10-10 실물 추가 시험까지 갱신 · Part 2 @jinsan02 · **CASE/LOCAL 정식 Kill Test PASS, GROUP 5/5, 재전송 2/2이나 과거 Trace 오탐 수정 재시험 전**
+2026-10-10 장면 A/B/C 실물 시험까지 갱신 · Part 2 @jinsan02 · **P0 근거 확인 후 Pi 라이브 시험 설정 승격; A/B 1회 통과, C 물리 압력 배치 재현성 미통과**
 
 ## 먼저 읽을 것
 
@@ -21,7 +21,7 @@
 |---|---|---|
 | R1 원본 기록 | `src/trace/recorder/` | SQLite 원본 선저장, 형식·순번 평가, 재시작 복구 |
 | R2 수신 경계 | `rpi5/app/trace_ingress.py`, `mqtt_input.py` | ESP 3대의 Pi MQTT 데이터와 전구 LOCAL/CASE Trace 실물 수신. 정식 시험에서 CASE 90건·LOCAL 10건을 장치 카운터와 대조(`EXP-2026-10-10-pi-p0-01`). USB 미러는 쓰지 않았고, 계약 6.4는 팀 합의한 카운터 대체안으로 검증 |
-| R3 출처·품질 | `src/trace/source_review.py` | Fabric A/B와 실제 CASE peer의 90건 출처 일치 확인. 코드의 후보 표시와 자동 pause 자격 승격은 별개이며 `p0_verified`는 GROUP·재전송 확인 전까지 켜지 않음 |
+| R3 출처·품질 | `src/trace/source_review.py` | Fabric A/B와 실제 CASE peer의 90건 출처 일치 확인. GROUP 5/5 및 브로커 재전송·오판 방지 재시험 후 사람 확인을 받아 **Pi 라이브 시험 설정만** `p0_verified`로 승격. 코드의 후보 표시와 인증 근거는 여전히 별개 |
 | R4 자동화 A/B | `src/matter/sensors/`, `automations/`, `controllers/` | A는 현재 **MQTT `lux` 한 경로**, B는 MQTT 압력. 상자 안 실측으로 조도 270/520 lux·압력 590/300 적용. A/B chip-tool 실제 등록·명령 시험은 했으나 허브의 상시 구독 출력 해석·전체 장면 시연은 남음 |
 | R5 특징·nRF | `src/model/features/`, `src/model/clients/` | Pi↔nRF 실물 `EXP-2026-10-10-pi-nrf-01`: DK fw 0x402 Axon 20/20, RTT 중앙값 10.5ms·최대 12ms. 전원 직후 RESET 전 무응답은 Part 3 확인 대기 |
 | R6 Gate | `src/gate/rules.py`, `safety.py` | Rule: 짧은 출처·방향 교대(≤5초) No-Go, 긴 교대(≤120초) Hold. Safety: 기준선 13장 5조건 + 출처 조건(P0 확인 또는 mock 모드의 mock) |
@@ -48,7 +48,7 @@ PR #12(내부 스키마)는 Part 3 승인 후 `model_id` 형식(`0x`+대문자 1
 
 **(1) GROUP 5/5 완료:** 초기에는 [Part 1 콘솔](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097872157)에서 메시지 도착 후 복호화 실패가 보였지만, [키 세트 정렬 후](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097896122) seq 304·306을 얻었습니다. 추가 실측 seq 311·313·314까지 모두 `group:D7366913E3278B01:0101`로 분리됐고 중간 A CASE 명령도 별도였습니다(`EXP-2026-10-10-pi-group-01`). GROUP은 CASE A/B에 귀속하지 않습니다.
 
-**(2) 재전송의 live 안전 경계 재시험:** 90초 브로커 중단 중 B OFF·A ON 두 Matter Command가 성공했고, 재연결 뒤 CASE Trace seq 315·316이 순서대로 도착했습니다(`trace_dropped=0`, boot 불변). 하지만 당시 허브는 오래된 seq 316으로 거짓 Hold/LLM과 전구→조도 실패를 표시했습니다(`EXP-2026-10-10-pi-reconnect-01`). 노트북에서 과거 Trace를 저장만 하고 live 판정·조도 검사를 억제하는 수정과 테스트를 했습니다. **Pi 배포·재시험 후에만 `p0_verified`를 검토**합니다. **(3) 버튼·조도·압력 한 차례 실동작은 확인**했습니다(`EXP-2026-10-10-pi-live-01`): LOCAL OFF seq 307→A CASE ON seq 308→인형 B CASE OFF seq 309→A CASE ON seq 310. B는 Hold/LLM `wait`, 다음 A는 No-Go였으나 Source 미승격으로 A 자동 pause는 없었습니다. 인형 3회차 0은 Part 1의 의도적 센서 밖 음성 대조이지 배치 결함이 아닙니다. **(4) 허브를 실제 chip-tool 상시 세션·구독으로 돌려 장면 A/B/C를 반복 확인**하고, 선택 후속으로 ESP #3 Matter `MeasuredValue` 구독·Wi-Fi 전환 후 Fabric 유지 여부를 확인합니다. 상세 순서는 [진행표](integration-schedule.md)를 따릅니다.
+**(2) 재전송의 live 안전 경계 재시험 완료:** 과거 결함은 `EXP-2026-10-10-pi-reconnect-01`로 남깁니다. 수정본 `3a7ad1c`를 Pi에 배포한 뒤 브로커 중단 중 B OFF·A ON이 성공했고, 재연결 시 CASE seq317·318이 원본으로 저장되면서 live 판정·LLM·A 정지·조도 오류는 0이었습니다(`EXP-2026-10-10-pi-reconnect-02`). 사람 승인을 받아 Pi의 비공개 `hub-check.toml`만 `p0_verified`와 원장 근거로 승격했습니다. **(3) 실물 장면:** A와 B는 각 1회 성공(`pi-scene-a-01`, `pi-scene-b-01`). C는 Hold→LLM `wait`→No-Go·A 정지의 기능 경로는 확인했지만, 인형의 첫 배치가 압력 0이라 A→B가 91.35초가 됐고 재시험도 압력 1로 미동작했습니다(`pi-scene-c-01/02`). 원본은 보존하고 성공으로 포장하지 않습니다. **(4) 다음 우선순위:** FSR406 위 인형 접촉면/하중을 고정해 압력 590 이상 3회 연속 확인 → C 35~45초 간격 재시험 → A/B/C 연속 3회와 115초 리허설. chip-tool 상시 세션·구독, ESP #3 Matter `MeasuredValue`, Wi-Fi 전환은 별도 후속입니다. [장면 시험 순서·결과](scene-abc-rehearsal-2026-10-10.md)를 따릅니다.
 
 PR #11 본문은 연습망/최종망, GPIO4 전구·GPIO5 LOCAL, ESP #3의 Matter+MQTT 이중 출력, USB 대신 장치 카운터 대체 대조를 반영해야 합니다. PR #14의 `0.2.1`은 세 보드에 올라갔지만 PR 자체는 아직 OPEN입니다. PR 병합과 실물 검증을 같은 상태로 쓰지 않습니다.
 
@@ -68,6 +68,6 @@ PR #11 본문은 연습망/최종망, GPIO4 전구·GPIO5 LOCAL, ESP #3의 Matte
 
 ## 아직 하지 않은 것
 
-- Pi SSH, Mosquitto, nRF, ESP MQTT, 전구 Fabric A/B, CASE 90/90·LOCAL 10/10 정식 시험, GROUP 5/5와 브로커 재연결 시 CASE 버퍼 재전송 2/2까지 관측했습니다. **재전송 과거 Trace 오탐 수정본의 Pi 재시험·`p0_verified` 승격은 아직 미실시**입니다. USB 대조는 실제로 하지 않았고 계약 6.4 대체 카운터 대조를 사용했습니다.
+- Pi SSH, Mosquitto, nRF, ESP MQTT, 전구 Fabric A/B, CASE 90/90·LOCAL 10/10 정식 시험, GROUP 5/5와 브로커 재연결 시 CASE 버퍼 재전송 2/2·과거 Trace 오판 방지 재시험까지 관측했습니다. 사람 승인 뒤 **Pi 시험 설정은 `p0_verified`**입니다. USB 대조는 실제로 하지 않았고 계약 6.4 대체 카운터 대조를 사용했습니다. C의 물리 압력 배치·40초 간격과 A/B/C 3회 연속 재현은 아직 미실시/미통과입니다.
 - Part 1의 로컬 펌웨어 시험과 Pi의 nRF/LLM 시험은 서로 다른 경로입니다. 결합 시연 완료로 합쳐 적지 않습니다.
 - Rule 임계값(5초/120초), A 정지 60초, 최근 LOCAL 120초는 아직 데모 실측으로 확정하지 않았습니다. 센서 문턱값은 상자 안 S11 실측으로 조도 270/520 lux·압력 590/300에 업데이트됐고 물리 입력 한 차례가 통과했습니다. 인형을 센서 밖에 둔 3회차 0은 의도된 음성 대조였습니다.

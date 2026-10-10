@@ -2,7 +2,7 @@
 
 2026-10-10 상태 반영 · 담당 @jinsan02 · 브랜치 `codex/rpi5-recorder` (세션 시작 시 재확인)
 
-이 문서는 RPi5 작업 안내입니다. 2026-10-10에 ESP 3대의 Pi MQTT 접속, 전구 Fabric A/B Multi-Admin, 실제 CASE A→B→A 30회 **90/90**과 LOCAL **10/10**을 확인했습니다. GROUP 5/5 구분과 사용자 조작 버튼·압력·조도→실제 A/B 명령 한 차례도 확인했습니다. 브로커 중단 중 생성된 Trace 2건은 재연결 후 순서대로 돌아왔지만, 당시 허브가 과거 Trace에 거짓 Hold/조도 실패를 표시하는 결함을 발견했습니다. **수정본 배포·재시험과 사람 검토 전까지 `p0_verified`는 꺼 둡니다.** 조도 #3은 Matter Endpoint를 유지하면서 자동화 A에는 MQTT `lux` 한 경로를 씁니다. [세션 인계서](session-handoff.md), [진행표](integration-schedule.md), [PR·이슈 최신 상태](pr11-part1-reply-2026-10-10.md)를 먼저 확인합니다.
+이 문서는 RPi5 작업 안내입니다. 2026-10-10에 ESP 3대의 Pi MQTT 접속, 전구 Fabric A/B Multi-Admin, 실제 CASE A→B→A 30회 **90/90**, LOCAL **10/10**, GROUP **5/5**를 확인했습니다. 브로커 재전송 2/2와 과거 Trace 오판 방지 재시험을 통과해, 사람 확인 후 Pi 라이브 시험 설정을 `p0_verified`로 승격했습니다. 실물 장면 A(Go)·B(No-Go)는 각 1회 통과했습니다. C의 Hold→LLM→No-Go 기능 흐름은 보았지만 첫 인형 배치가 압력 센서를 누르지 않아 목표 40초 간격이 91.35초가 됐고, 재시험에서도 배치가 재현되지 않았습니다. **C 시간 목표와 연속 리허설은 미통과**입니다. 조도 #3은 Matter Endpoint를 유지하면서 자동화 A에는 MQTT `lux` 한 경로를 씁니다. [세션 인계서](session-handoff.md), [장면 시험 순서·결과](scene-abc-rehearsal-2026-10-10.md), [진행표](integration-schedule.md), [실험 원장](../../experiments/registry.csv)을 먼저 확인합니다.
 
 ## 읽는 순서
 

@@ -1,12 +1,12 @@
 # Pi 첫 실행 순서 (실물 단계 런북)
 
-2026-10-10 상태 갱신 · Part 2. 이 문서는 원래의 첫 실행 **예시 절차**와 현재 완료/미완료 경계를 함께 기록합니다. 실제 Pi 운영 경로는 `~/gonogo`이며 아래 `/opt/gonogo`·`/etc/gonogo` 명령을 기존 Pi에 그대로 실행하지 않습니다. ESP 3대 MQTT, 전구 두 Fabric, CASE/LOCAL 정식 시험은 완료했고 GROUP은 2건 예비 확인했습니다. `p0_verified`는 아직 꺼져 있습니다. [최신 인계](session-handoff.md)·[실물 진행표](integration-schedule.md)를 먼저 읽고 현재 설정을 확인한 뒤 남은 단계만 수행합니다.
+2026-10-10 상태 갱신 · Part 2. 이 문서는 원래의 첫 실행 **예시 절차**와 현재 완료/미완료 경계를 함께 기록합니다. 실제 Pi 운영 경로는 `~/gonogo`이며 아래 `/opt/gonogo`·`/etc/gonogo` 명령을 기존 Pi에 그대로 실행하지 않습니다. ESP 3대 MQTT, 전구 두 Fabric, CASE/LOCAL 정식 시험, GROUP 5/5, 브로커 재전송·오판 방지 재시험까지 완료했습니다. 사람 승인 뒤 **현재 Pi 라이브 시험 설정은 `p0_verified`**입니다. 장면 A/B는 각 1회 통과했고 C의 물리 압력 배치·40초 간격은 미통과입니다. [최신 인계](session-handoff.md)·[실물 진행표](integration-schedule.md)를 먼저 읽고 남은 단계만 수행합니다.
 
 ## 0. 시작 전
 
 - Pi SSH·OS·Python·메모리·NVMe는 2026-10-10 확인했습니다([호환성 기록](compatibility.md)). 다음 접속 때 주소와 서비스 상태를 다시 확인합니다.
 - SafeWave는 중지했고, PR 댓글 기준 자동 재시작도 껐습니다. 현재 상태를 확인하기 전 재설치·중지 명령을 반복하지 않습니다.
-- Part 1은 E7 SDK 버전과 S1~S14에 회신했습니다. ESP 3대가 각자 Pi MQTT 계정으로 실물 접속했고 비밀번호 비공개 전달도 사용자 보고상 완료됐습니다. CASE/두 Fabric은 실측 완료입니다. 남은 경계는 GROUP 5회 정식 대조, 브로커 재연결 재전송, 허브 상시 구독·장면 시험입니다. Matter 조도 구독과 Linux USB DTR/RTS는 별도 후속입니다.
+- Part 1은 E7 SDK 버전과 S1~S14에 회신했습니다. ESP 3대가 각자 Pi MQTT 계정으로 실물 접속했고 비밀번호 비공개 전달도 사용자 보고상 완료됐습니다. CASE/두 Fabric·GROUP·재전송은 실측 완료입니다. 남은 경계는 인형 압력 배치 고정 뒤 C 시간 재시험, A/B/C 연속 리허설과 허브 상시 구독입니다. Matter 조도 구독과 Linux USB DTR/RTS는 별도 후속입니다.
 
 ## 1. 설치 (변경 전 검토)
 
@@ -38,7 +38,7 @@ sudo -u gonogo chip-tool pairing code 0x2001 <출력된 manual code> --commissio
 2. 허브 서비스는 멈춘 상태로 `scripts/rpi5/kill_test.py --config ... --cycles 30` 실행. **오분류 0·누락 0·중복 아닌 추가 0·전송 실패 0**이면 PASS. 보고서는 `/var/lib/gonogo/p0/`에 원본 Trace hex와 함께 남습니다.
    - 계약 6.4 원안은 ESP USB `--mirror`로 `(device_id, boot_id, seq)`를 맞추는 것입니다. **2026-10-10 정식 시험은 USB 대신 이슈 #15에서 합의한 장치 status 카운터 대조**(`last_seq +100`, `trace_dropped +0`, `button_presses +10`, boot 불변)를 사용해 CASE 90/90·LOCAL 10/10 PASS를 기록했습니다. USB 미러 시험을 했다고 쓰지 않습니다.
    - Part 1은 Windows에서 DTR/RTS를 낮춰 열면 리셋이 없었다고 보고했지만 **Pi Linux는 미확인**입니다. 현재 `PosixSerialTransport`가 제어선을 명시적으로 낮추지 않으므로 `--mirror` 사용 전 동작을 확인·보완합니다. `boot_id` 변화도 함께 기록합니다(S13).
-3. CASE/LOCAL PASS만으로 `runtime.source_attribution = "p0_verified"`로 바꾸지 않습니다. GROUP 5회 정식 대조와 브로커 재연결 재전송을 원장에 기록하고 사람이 검토한 뒤 `p0_evidence`를 정합니다. 그 전에는 No-Go가 표시돼도 A가 자동 정지되지 않습니다.
+3. CASE/LOCAL PASS만으로 `runtime.source_attribution = "p0_verified"`로 바꾸지 않습니다. GROUP 5회 정식 대조와 브로커 재연결 재전송·과거 Trace 오판 방지 재시험을 원장에 기록하고 사람이 검토한 뒤 `p0_evidence`를 정합니다. **현재 Pi는 이 절차를 완료해 사람이 승격을 승인했고**, 장면 B에서 실제 A 정지를 확인했습니다. 다른 설치본이 자동으로 승격되는 것은 아닙니다.
 
 ## 4. 허브 실행과 실측
 
