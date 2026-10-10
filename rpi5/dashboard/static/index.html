@@ -139,7 +139,7 @@
   const AI_SRC = { nrf: "nRF54 결과", fallback: "Pi 예비 판단", unavailable: "AI 응답 없음 · 규칙만", off: "AI 꺼짐 · 규칙만" };
 
   const DEFAULT_ACTION_SUB = "현재 Matter 명령은 차단하지 않습니다";
-  let errTimer = null;
+  let errTimer = null; let lastStateAt = 0;
   let state = {}; let sceneStart = 0; const traces = new Map(); let lastTraceSeq = null;
   const rel = (t) => `+${(t - sceneStart).toFixed(1)}s`;
   const who = (d) => d.candidate || d.source_class;
@@ -227,7 +227,7 @@
     }
   }
   function onState(s) {
-    state = s;
+    state = s; lastStateAt = Date.now();
     if (!sceneStart && s.scene_started_at_s) sceneStart = s.scene_started_at_s;
     renderDevices(s.devices || {});
     $("scene").textContent = s.scene ? `장면 ${s.scene}` : "장면 —";
@@ -320,6 +320,7 @@
     $("espList").replaceChildren(...e.items);
     $("espSub").textContent = e.sub;
     if (dev.input_errors) parts.push(`입력 오류 ${dev.input_errors}`);
+    if (dev.trace_deferred) parts.push(`판정 못 한 Trace ${dev.trace_deferred}`);
     if (state.listener_errors) parts.push(`기록 오류 ${state.listener_errors}`);
     if (state.hub_errors) parts.push(`허브 오류 ${state.hub_errors}`);
     if (state.mode === "mock") parts.unshift("모의 방");
@@ -360,6 +361,14 @@
     else send(c, {});
   }));
   connect();
+  // The hub sends state every 0.5 s. Keep-alives alone mean the page is connected but the
+  // hub loop is stuck, so say so instead of showing a frozen screen as live.
+  setInterval(() => {
+    if (!lastStateAt) return;
+    const quiet = (Date.now() - lastStateAt) / 1000;
+    if (quiet > 5) $("conn").textContent = `허브 응답 없음 · ${Math.round(quiet)}초째 상태 미수신`;
+    else if ($("conn").textContent.startsWith("허브 응답 없음")) $("conn").textContent = "실시간 연결됨";
+  }, 1000);
 })();
 </script>
 </body>

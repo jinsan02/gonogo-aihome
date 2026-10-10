@@ -49,6 +49,58 @@ class SQLiteTraceRecorderTests(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as db:
             return db.execute(sql, parameters).fetchall()
 
+    def test_odd_payloads_never_block_later_traces(self) -> None:
+        # Each of these once raised out of assessment and blocked every later receipt.
+        odd = [self.packet(2**70), self.packet(3, mono_ms=2**64), b"[" * 5000 + b"]" * 5000]
+        with SQLiteTraceRecorder(self.path, SCHEMA) as recorder:
+            for payload in odd:
+                self.assertEqual(recorder.record(self.receipt(payload)).validity,
+                                 TraceValidity.INVALID)
+            self.assertTrue(recorder.record(self.receipt(self.packet(4))).is_new_interaction)
+
+    def test_unexpected_assessment_fault_sets_only_that_receipt_aside(self) -> None:
+        from trace.recorder import sqlite_store
+
+        real = sqlite_store.parse_esp_trace
+        calls = {"n": 0}
+
+        def flaky(payload):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("parser bug")
+            return real(payload)
+
+        stuck = self.receipt(self.packet(1))
+        with SQLiteTraceRecorder(self.path, SCHEMA) as recorder:
+            with patch.object(sqlite_store, "parse_esp_trace", flaky):
+                with self.assertRaises(RuntimeError):  # reported once to the caller
+                    recorder.record(stuck)
+                second = recorder.record(self.receipt(self.packet(2)))
+            self.assertTrue(second.is_new_interaction)
+            self.assertIsNone(recorder.get_assessment(stuck.receipt_id))
+            self.assertEqual(recorder.deferred, 1)
+        # A restart retries it; a receipt that still fails does not stop the open.
+        with patch.object(sqlite_store, "parse_esp_trace", side_effect=RuntimeError("bug")):
+            with SQLiteTraceRecorder(self.path, SCHEMA) as recorder:
+                self.assertEqual(recorder.deferred, 1)
+        with SQLiteTraceRecorder(self.path, SCHEMA) as recorder:
+            self.assertIsNotNone(recorder.get_assessment(stuck.receipt_id))
+
+    def test_storage_fault_leaves_the_receipt_pending(self) -> None:
+        from trace.recorder import sqlite_store
+
+        def locked(_payload):
+            raise sqlite3.OperationalError("database is locked")
+
+        with SQLiteTraceRecorder(self.path, SCHEMA) as recorder:
+            receipt = self.receipt(self.packet(1))
+            recorder.save_raw(receipt)
+            with patch.object(sqlite_store, "parse_esp_trace", locked):
+                with self.assertRaises(sqlite3.OperationalError):
+                    recorder.process_pending()
+            self.assertEqual(recorder.process_pending(), 1)  # retried, now assessed
+            self.assertTrue(recorder.get_assessment(receipt.receipt_id).is_new_interaction)
+
     def test_original_bytes_and_invalid_payload_are_retained(self) -> None:
         good = self.receipt(EXAMPLE.read_bytes(), TraceTransport.MQTT)
         bad = self.receipt(b'not a valid trace\x00', TraceTransport.USB)

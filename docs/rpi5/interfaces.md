@@ -20,6 +20,8 @@
 | 9 | `NrfInferenceClient.infer` | 68바이트 | `InferenceResult`(`ai_source` = nrf/fallback/unavailable) | 입출력 오류·150ms 초과·잘못된 프레임은 unavailable/fallback. 예상 못 한 예외는 허브가 unavailable로 바꿈 |
 | 10 | `Hub.on_trace` | 바이트, 전송 경로 | 없음(이벤트로 출력) | A 정지를 먼저 적용하고, 특징·추론·기록은 그 뒤에 함 |
 
+**평가 중 예외(저장 오류 아님):** 그 수신만 이번 실행에서 보류하고 다음 Trace는 계속 평가합니다. 원본은 남고 재시작 때 다시 평가합니다. 보류 수는 장치 상태 `trace_deferred`로 화면에 나옵니다. 저장 오류(`sqlite3.Error`)는 보류하지 않고 그대로 올려 다음 호출에서 재시도합니다.
+
 `resolve_direction`은 ON/OFF/TOGGLE의 결과 방향(F4)을 정하는 **유일한 정의**입니다. Rule, 특징값, Hold 프롬프트, 학습 라벨이 모두 이 함수를 씁니다.
 
 ## 2. Hold 경로 (LLM)

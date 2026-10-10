@@ -241,5 +241,35 @@ class InteractiveSessionAssemblyTests(unittest.TestCase):
         self.assertEqual(startup["light_view"], "subscription")
 
 
+class CommandQueueAgeTests(unittest.TestCase):
+    def test_command_that_waited_behind_a_hung_one_is_not_sent(self) -> None:
+        from types import SimpleNamespace
+        from uuid import uuid4
+
+        from matter.automations import CommandIntent
+        from matter.controllers import CommandOutcome
+        from rpi5.app.live import AsyncCommandSender
+
+        sent = []
+
+        class SlowSink:
+            identity = SimpleNamespace(alias="alpha")
+
+            def send(self, intent, now):
+                sent.append(intent.command)
+                time.sleep(0.3)  # chip-tool waiting for its timeout
+                return CommandOutcome(intent.intent_id, "alpha", intent.command, True, now, now)
+
+        sender = AsyncCommandSender(SlowSink(), time.monotonic, max_age_s=0.1)
+        self.addCleanup(sender.stop)
+        now = time.monotonic()
+        for command in ("ON", "OFF"):
+            sender.submit(CommandIntent(uuid4(), "A", "alpha", command, now, now))
+        outcomes = [sender.outcomes.get(timeout=2) for _ in range(2)]
+        self.assertEqual(sent, ["ON"])
+        self.assertEqual([(o.command, o.accepted, o.error) for o in outcomes],
+                         [("ON", True, None), ("OFF", False, "stale_not_sent")])
+
+
 if __name__ == "__main__":
     unittest.main()

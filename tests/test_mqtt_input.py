@@ -107,6 +107,27 @@ class SubscriberTests(unittest.TestCase):
         self.assertTrue(any(s == "disconnected" and "start failed" in d for s, d in statuses))
 
 
+    def test_reader_fault_is_reported_and_restarted(self) -> None:
+        statuses = []
+
+        class Broken:
+            def __iter__(self):
+                raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad byte")
+
+        def popen(argv, **kwargs):
+            proc = FakeProc([], code=0)
+            proc.stdout = Broken()
+            return proc
+
+        sub = MosquittoSubscriber(SETTINGS, ["t"], popen=popen,
+                                  on_status=lambda s, d: statuses.append((s, d)), backoff_s=(0.01,))
+        sub.start()
+        time.sleep(0.05)
+        sub.stop()
+        self.assertIn(("disconnected", "reader error: UnicodeDecodeError"), statuses)
+        self.assertGreater(sum(s == "connected" for s, _ in statuses), 1)  # it kept restarting
+
+
 class RouterTests(unittest.TestCase):
     def test_routes_by_topic(self) -> None:
         got = {"trace": [], "pressure": [], "lux": []}

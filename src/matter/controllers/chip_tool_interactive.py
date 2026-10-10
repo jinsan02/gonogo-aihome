@@ -73,7 +73,7 @@ class ChipToolSession:
     def start(self) -> None:
         self._proc = self._popen(
             self.argv(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True, bufsize=1,
+            stderr=subprocess.STDOUT, text=True, bufsize=1, encoding="utf-8", errors="replace",
         )
         self.alive = True
         self._reader = threading.Thread(target=self._read, name=f"chip-{self.identity.alias}",
@@ -98,15 +98,22 @@ class ChipToolSession:
 
     def _read(self) -> None:
         assert self._proc is not None and self._proc.stdout is not None
-        for raw in self._proc.stdout:
-            line = raw.rstrip("\n")
-            self._on_line(self.identity.alias, line)
-            self.feed_line(line)
-        with self._lock:
-            self.alive = False
-            if self._pending is not None:
-                self._result = (False, "chip_tool_exited")
-            self._lock.notify_all()
+        reason = "chip_tool_exited"
+        try:
+            for raw in self._proc.stdout:
+                line = raw.rstrip("\n")
+                self._on_line(self.identity.alias, line)
+                self.feed_line(line)
+        except Exception as exc:  # noqa: BLE001 - a dead reader must mark the session dead
+            reason = f"reader_error:{exc.__class__.__name__}"
+            if self._proc.poll() is None:
+                self._proc.terminate()  # the hub restarts a session that is not alive
+        finally:
+            with self._lock:
+                self.alive = False
+                if self._pending is not None:
+                    self._result = (False, reason)
+                self._lock.notify_all()
 
     def feed_line(self, line: str) -> None:
         """Parse one output line (public for tests)."""

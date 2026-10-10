@@ -109,9 +109,14 @@ def run_live(config_path: str, host: str | None, port: int | None) -> int:
             raise SystemExit("set GONOGO_OPERATOR_TOKEN before exposing the dashboard on the LAN")
         token = secrets.token_urlsafe(16)
     live = build_live(settings)
-    bus = EventBus()
-    loop = HubLoop(live.hub, bus, handlers=live_handlers(live.hub), step=live.step, tick_s=0.05)
-    server = make_server(loop, bus, host=host, port=port, operator_token=token, mock_controls=False)
+    try:
+        bus = EventBus()
+        loop = HubLoop(live.hub, bus, handlers=live_handlers(live.hub), step=live.step, tick_s=0.05)
+        server = make_server(loop, bus, host=host, port=port, operator_token=token,
+                             mock_controls=False)
+    except BaseException:
+        live.close()  # e.g. port in use: stop chip-tool/mosquitto_sub children and close the DB
+        raise
     threading.Thread(target=server.serve_forever, name="dashboard", daemon=True).start()
     print(f"LIVE hub running. Presenter: http://{host}:{port}/")
     if loopback and not os.environ.get("GONOGO_OPERATOR_TOKEN"):

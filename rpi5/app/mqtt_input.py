@@ -167,6 +167,7 @@ class MosquittoSubscriber:
                 self._proc = self._popen(
                     build_argv(self._settings, self._topics), stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL, text=True, env=env, bufsize=1,
+                    encoding="utf-8", errors="replace",
                 )
                 self._on_status("connected", "mosquitto_sub started")
                 attempt = 0
@@ -184,6 +185,10 @@ class MosquittoSubscriber:
                 detail = f"exit {code}"
             except OSError as exc:
                 detail = f"start failed: {exc.__class__.__name__}"
+            except Exception as exc:  # noqa: BLE001 - report and restart instead of dying silently
+                detail = f"reader error: {exc.__class__.__name__}"
+                if self._proc is not None and self._proc.poll() is None:
+                    self._proc.terminate()
             finally:
                 if tmp:
                     shutil.rmtree(tmp, ignore_errors=True)

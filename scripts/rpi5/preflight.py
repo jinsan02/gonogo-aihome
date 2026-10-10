@@ -41,7 +41,9 @@ def run_checks(settings: HubSettings, *, which: Callable[[str], str | None] = _w
                exists: Callable[[str], bool] = os.path.exists,
                port_free: Callable[[str, int], bool] | None = None,
                http_ok: Callable[[str], bool] | None = None,
-               sha256: Callable[[str], str] | None = None) -> list[Check]:
+               sha256: Callable[[str], str] | None = None,
+               free_bytes: Callable[[str], int | None] | None = None,
+               clock_synced: Callable[[], bool | None] | None = None) -> list[Check]:
     checks: list[Check] = []
 
     def add(name: str, ok: bool, detail: str, *, warn: bool = False) -> None:
@@ -54,6 +56,14 @@ def run_checks(settings: HubSettings, *, which: Callable[[str], str | None] = _w
         f"{rt.source_attribution} (A is never auto-paused until P0 passes)", warn=True)
     state = Path(rt.state_dir)
     add("state dir writable", state.is_dir() and os.access(state, os.W_OK), str(state))
+    free_b = (free_bytes or _free_bytes)(str(state))
+    if free_b is not None:  # a full disk makes every Trace commit fail
+        add("state dir free space", free_b >= MIN_FREE_BYTES,
+            f"{free_b / 2**30:.1f} GiB free (want >= {MIN_FREE_BYTES / 2**30:.0f} GiB)", warn=True)
+    synced = (clock_synced or _clock_synced)()
+    if synced is not None:  # journal/export use wall-clock UTC; a jump mid-run skews labels
+        add("clock synchronized", synced,
+            "NTP synchronized" if synced else "not yet: start the hub after time sync", warn=True)
     add("mosquitto_sub", which(settings.mqtt.mosquitto_sub) is not None, settings.mqtt.mosquitto_sub)
     if settings.mqtt.password_file:
         pw = Path(settings.mqtt.password_file)
@@ -90,6 +100,30 @@ def run_checks(settings: HubSettings, *, which: Callable[[str], str | None] = _w
     free = (port_free or _port_free)(settings.dashboard.bind, settings.dashboard.port)
     add("dashboard port free", free, f"{settings.dashboard.bind}:{settings.dashboard.port}")
     return checks
+
+
+MIN_FREE_BYTES = 1 << 30
+
+
+def _free_bytes(path: str) -> int | None:
+    try:
+        import shutil
+
+        return shutil.disk_usage(path).free
+    except OSError:
+        return None
+
+
+def _clock_synced() -> bool | None:
+    import subprocess
+
+    try:
+        out = subprocess.run(["timedatectl", "show", "-p", "NTPSynchronized", "--value"],
+                             capture_output=True, text=True, timeout=3, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None  # not systemd (laptop): skip the check
+    value = out.stdout.strip()
+    return None if value not in ("yes", "no") else value == "yes"
 
 
 def _sha256(path: str) -> str:

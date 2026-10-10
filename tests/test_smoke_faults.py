@@ -213,7 +213,8 @@ class FaultInjectionTests(unittest.TestCase):
         sender = AsyncCommandSender(Flaky(), time.monotonic)
         self.addCleanup(sender.stop)
         for _ in range(2):
-            sender.submit(CommandIntent(uuid4(), "A", "alpha", "ON", 0.0, 0.0))
+            now = time.monotonic()
+            sender.submit(CommandIntent(uuid4(), "A", "alpha", "ON", now, now))
         first = sender.outcomes.get(timeout=2)
         second = sender.outcomes.get(timeout=2)
         self.assertEqual((first.accepted, first.error), (False, "internal:RuntimeError"))

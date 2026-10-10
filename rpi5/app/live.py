@@ -44,11 +44,18 @@ SCHEMA = Path(__file__).resolve().parents[2] / "configs" / "rpi5" / "internal-sc
 
 
 class AsyncCommandSender:
-    """One worker thread per Controller; the hub loop never waits on chip-tool."""
+    """One worker thread per Controller; the hub loop never waits on chip-tool.
 
-    def __init__(self, sink: ChipToolCommandSink | ChipToolSession, clock: Callable[[], float]) -> None:
+    A Command that waited in the queue longer than ``max_age_s`` (the previous
+    one hung until its timeout) is not sent: a late light change would no
+    longer be the reaction the automation meant, and would look like a new one.
+    """
+
+    def __init__(self, sink: ChipToolCommandSink | ChipToolSession, clock: Callable[[], float],
+                 *, max_age_s: float = 3.0) -> None:
         self._sink = sink
         self._clock = clock
+        self._max_age_s = max_age_s
         self._jobs: queue.Queue[CommandIntent | None] = queue.Queue()
         self.outcomes: queue.Queue[CommandOutcome] = queue.Queue()
         self._thread = threading.Thread(target=self._run, name=f"cmd-{sink.identity.alias}", daemon=True)
@@ -67,6 +74,10 @@ class AsyncCommandSender:
             if intent is None:
                 return
             now = self._clock()
+            if now - intent.created_mono_s > self._max_age_s:
+                self.outcomes.put(CommandOutcome(intent.intent_id, intent.controller_alias,
+                                                 intent.command, False, now, now, "stale_not_sent"))
+                continue
             try:
                 outcome = self._sink.send(intent, now)
             except Exception as exc:  # noqa: BLE001 - keep this Controller's worker alive
@@ -120,6 +131,7 @@ class LiveHub:
             "mqtt_dropped": self.subscriber.dropped,
             "mqtt_malformed": self.subscriber.malformed,
             "input_errors": self.input_errors,
+            "trace_deferred": self.recorder.deferred,
             "chip_tool": sessions,
             "light_view": self.light_view,
             "nrf": link_view(self.nrf, kind="device", configured=self.open_nrf is not None),

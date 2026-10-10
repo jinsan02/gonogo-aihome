@@ -152,6 +152,20 @@ class PreflightTests(unittest.TestCase):
         )
         self.assertEqual({c.name: c.status for c in tampered}["llm model sha256"], "fail")
 
+    def test_low_disk_and_unsynced_clock_are_warnings(self) -> None:
+        checks = preflight.run_checks(
+            self.settings(state_dir=str(ROOT)), which=lambda b: "/usr/bin/" + b,
+            exists=lambda p: True, port_free=lambda h, p: True,
+            free_bytes=lambda p: 200 << 20, clock_synced=lambda: False)
+        status = {c.name: c.status for c in checks}
+        self.assertEqual((status["state dir free space"], status["clock synchronized"]),
+                         ("warn", "warn"))
+        quiet = preflight.run_checks(
+            self.settings(state_dir=str(ROOT)), which=lambda b: "/usr/bin/" + b,
+            exists=lambda p: True, port_free=lambda h, p: True,
+            free_bytes=lambda p: None, clock_synced=lambda: None)
+        self.assertNotIn("clock synchronized", {c.name for c in quiet})  # not systemd: skipped
+
     def test_bad_config_fails_cleanly(self) -> None:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

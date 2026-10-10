@@ -28,6 +28,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from http.client import HTTPException
 from typing import Any, Protocol
 from urllib.parse import urlparse
 
@@ -78,7 +79,8 @@ class LlamaServerBackend:
         try:
             with urllib.request.urlopen(http, timeout=max(0.05, timeout_s)) as response:
                 document = json.loads(response.read(65536).decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+                HTTPException) as exc:  # ValueError covers bad JSON and UTF-8
             raise BackendError(exc.__class__.__name__) from exc
         if not isinstance(document, dict):
             raise BackendError("unexpected_response_shape")

@@ -147,5 +147,21 @@ class PrefixCacheTests(unittest.TestCase):
         self.assertEqual(server.calls[-1][0], "/completion")
 
 
+class TransportFaultTests(unittest.TestCase):
+    def test_truncated_or_garbled_http_reply_is_a_backend_error(self) -> None:
+        import http.client
+        from unittest.mock import patch
+
+        from agent.backend import BackendError
+
+        backend = LlamaServerBackend("http://127.0.0.1:9")
+        for fault in (http.client.IncompleteRead(b"{"), http.client.BadStatusLine("x"),
+                      UnicodeDecodeError("utf-8", bytes([255]), 0, 1, "bad")):
+            with self.subTest(fault=type(fault).__name__):
+                with patch("urllib.request.urlopen", side_effect=fault):
+                    with self.assertRaises(BackendError):
+                        backend._post("/completion", {}, 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

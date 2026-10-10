@@ -17,6 +17,7 @@ from typing import Any
 from trace.schema import COMMAND_KINDS, REQUIRED_FIELDS, SOURCE_CLASSES
 
 MAX_MESSAGE_BYTES = 16 * 1024
+MAX_INT = 2**63 - 1  # SQLite INTEGER; larger values cannot be stored
 _TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\Z")
 _DEVICE = re.compile(r"esp32s3-[0-9a-f]{6}\Z")
 _BOOT = re.compile(r"[0-9a-fA-F]{8}\Z")
@@ -93,6 +94,8 @@ def parse_esp_trace(payload: bytes | str) -> ValidatedEspTrace:
         )
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise TraceValidationError("invalid UTF-8 JSON") from exc
+    except RecursionError as exc:  # deeply nested arrays/objects
+        raise TraceValidationError("JSON nested too deeply") from exc
     if not isinstance(document, dict):
         raise TraceValidationError("trace must be a JSON object")
 
@@ -107,9 +110,9 @@ def parse_esp_trace(payload: bytes | str) -> ValidatedEspTrace:
     if not isinstance(document["device_id"], str) or not _DEVICE.fullmatch(document["device_id"]):
         raise TraceValidationError("invalid device_id")
     _hex_field(document["boot_id"], _BOOT, "boot_id")
-    if type(document["seq"]) is not int or document["seq"] < 1:
+    if type(document["seq"]) is not int or not 1 <= document["seq"] <= MAX_INT:
         raise TraceValidationError("seq must be a positive integer")
-    if type(document["mono_ms"]) is not int or document["mono_ms"] < 0:
+    if type(document["mono_ms"]) is not int or not 0 <= document["mono_ms"] <= MAX_INT:
         raise TraceValidationError("mono_ms must be a nonnegative integer")
     if type(document["time_synced"]) is not bool:
         raise TraceValidationError("time_synced must be boolean")

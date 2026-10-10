@@ -82,6 +82,30 @@ class ChipToolSessionTests(unittest.TestCase):
         self.assertTrue(wait_until(lambda: not self.a.alive))
         self.assertIsNone(self.a.light_on)
 
+    def test_reader_fault_marks_the_session_dead_so_the_hub_restarts_it(self) -> None:
+        class Proc:
+            terminated = False
+
+            class stdout:  # noqa: N801 - mimics a pipe whose decode fails
+                def __iter__(self):
+                    raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad byte")
+
+            stdout = stdout()
+            stdin = None
+
+            def poll(self):
+                return None if not self.terminated else -15
+
+            def terminate(self):
+                self.terminated = True
+
+        proc = Proc()
+        broken = ChipToolSession(ControllerIdentity("delta", 0xD001, 0x4001),
+                                 popen=lambda argv, **kw: proc)
+        broken.start()
+        self.assertTrue(wait_until(lambda: not broken.alive))
+        self.assertTrue(proc.terminated)
+
     def test_wrong_routing_is_refused(self) -> None:
         with self.assertRaises(ValueError):
             self.a.send(intent("beta", "OFF"), 0.0)

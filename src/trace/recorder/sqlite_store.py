@@ -60,6 +60,7 @@ class SQLiteTraceRecorder:
 
     def __init__(self, path: str | Path, schema_path: str | Path) -> None:
         self._db = sqlite3.connect(str(path), timeout=5)
+        self._deferred: set[str] = set()
         try:
             self._db.execute("PRAGMA foreign_keys = ON")
             self._db.execute("PRAGMA busy_timeout = 5000")
@@ -67,7 +68,7 @@ class SQLiteTraceRecorder:
                 self._db.execute("PRAGMA journal_mode = WAL")
                 self._db.execute("PRAGMA synchronous = FULL")
             self._initialize(Path(schema_path))
-            self.process_pending()
+            self.process_pending(strict=False)  # an odd old receipt must not stop the hub starting
         except BaseException:
             self._db.close()
             raise
@@ -142,17 +143,41 @@ class SQLiteTraceRecorder:
                 (str(receipt.receipt_id), stamp, receipt.transport.value, receipt.payload),
             )
 
-    def process_pending(self) -> int:
-        """Finish committed raw receipts left unassessed by a prior crash."""
+    def process_pending(self, *, strict: bool = True) -> int:
+        """Finish committed raw receipts left unassessed by a prior crash.
+
+        A receipt whose assessment raises for a reason other than storage is
+        deferred for this process, so later receipts still get assessed; it is
+        retried after a restart. With ``strict`` that first error is re-raised
+        once so the caller can report it.
+        """
 
         pending = self._db.execute(
             "SELECT r.receipt_id FROM raw_receipts AS r "
             "LEFT JOIN receipt_assessments AS a ON a.receipt_id = r.receipt_id "
             "WHERE a.receipt_id IS NULL ORDER BY r.rowid"
         ).fetchall()
+        failure: Exception | None = None
         for (receipt_id,) in pending:
-            self._assess_one(receipt_id)
+            if receipt_id in self._deferred:
+                continue
+            try:
+                self._assess_one(receipt_id)
+            except sqlite3.Error:
+                raise  # storage fault (lock, disk): leave it pending and retry later
+            except Exception as exc:  # noqa: BLE001 - one odd payload must not block later ones
+                # Not storage: stays pending (retried after a restart) but skipped from now on.
+                self._deferred.add(receipt_id)
+                failure = failure or exc
+        if failure is not None and strict:
+            raise failure
         return len(pending)
+
+    @property
+    def deferred(self) -> int:
+        """Receipts whose assessment raised in this process; still pending on disk."""
+
+        return len(self._deferred)
 
     def get_assessment(self, receipt_id: UUID) -> StoredTraceResult | None:
         row = self._db.execute(
