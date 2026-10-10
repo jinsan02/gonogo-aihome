@@ -60,21 +60,22 @@ static void sensor_init(void)
     ESP_ERROR_CHECK(adc_oneshot_config_channel(s_adc, s_channel, &chan_cfg));
 }
 
+/* boot_id tells the hub that seq started again with this boot (issue #15). */
 static void pressure_publish(uint32_t seq, uint32_t mono_ms, bool ok, int raw, int avg)
 {
     char json[176];
     if (ok) {
         /* "value" repeats avg: the hub reads the sensor reading from a field of that name (PR #11 S3). */
         snprintf(json, sizeof(json),
-                 "{\"schema\":\"pressure/1\",\"device_id\":\"%s\",\"seq\":%" PRIu32 ",\"mono_ms\":%" PRIu32
-                 ",\"raw\":%d,\"avg\":%d,\"value\":%d}",
-                 s_device_id, seq, mono_ms, raw, avg, avg);
+                 "{\"schema\":\"pressure/1\",\"device_id\":\"%s\",\"boot_id\":\"%s\",\"seq\":%" PRIu32
+                 ",\"mono_ms\":%" PRIu32 ",\"raw\":%d,\"avg\":%d,\"value\":%d}",
+                 s_device_id, net_boot_id(), seq, mono_ms, raw, avg, avg);
     } else {
         /* A cycle with a failed read carries null, never the previous value (PR #11). */
         snprintf(json, sizeof(json),
-                 "{\"schema\":\"pressure/1\",\"device_id\":\"%s\",\"seq\":%" PRIu32 ",\"mono_ms\":%" PRIu32
-                 ",\"raw\":null,\"avg\":null,\"value\":null}",
-                 s_device_id, seq, mono_ms);
+                 "{\"schema\":\"pressure/1\",\"device_id\":\"%s\",\"boot_id\":\"%s\",\"seq\":%" PRIu32
+                 ",\"mono_ms\":%" PRIu32 ",\"raw\":null,\"avg\":null,\"value\":null}",
+                 s_device_id, net_boot_id(), seq, mono_ms);
     }
 
     net_publish_pressure(json);

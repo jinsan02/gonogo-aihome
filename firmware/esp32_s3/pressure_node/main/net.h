@@ -15,3 +15,6 @@ void net_publish_pressure(const char *json);
 
 /** Record the result of one sensor read for the status message (sensor_ok, sensor_errors). */
 void net_sensor_result(bool ok);
+
+/** Name of this boot, the same value as boot_id in the status message. Valid after net_start(). */
+const char *net_boot_id(void);

@@ -69,9 +69,10 @@ static void worker_task(void *arg)
         entry.time_synced = mqtt_out_time_synced();
         s_last_seq = seq;
 
+        /* MQTT first: the console line takes about 40 ms at 115200 baud and must not hold the record back. */
+        mqtt_out_push(&entry);
         trace_format(json, sizeof(json), s_device_id, s_boot_id, &entry);
         printf("TRACE %s\n", json);
-        mqtt_out_push(&entry);
     }
 }
 

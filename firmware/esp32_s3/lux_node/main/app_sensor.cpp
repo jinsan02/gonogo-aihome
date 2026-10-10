@@ -9,6 +9,7 @@
  * between zero and non-zero. With a 200 ms period that is at most five updates per second.
  *
  * The same reading also goes to MQTT in plain lux every 200 ms (PR #11 S1), see mqtt_out.h.
+ * A failed read sets MeasuredValue to null and sends "value":null on MQTT.
  */
 
 #include <math.h>
@@ -139,6 +140,14 @@ static void sensor_task(void *arg)
             /* Sensor missing or unplugged: say so every 5 s and set it up again when it answers. */
             configured = false;
             mqtt_out_publish_lux_failed();
+            if (updated) {
+                /* Matter as well: the last reading is not kept, MeasuredValue goes back to null (unknown).
+                 * Clearing `updated` makes the next good reading go out whatever its distance from the old one. */
+                esp_matter_attr_val_t val = esp_matter_nullable_uint16(nullable<uint16_t>());
+                attribute::update(s_endpoint_id, IlluminanceMeasurement::Id,
+                                  IlluminanceMeasurement::Attributes::MeasuredValue::Id, &val);
+                updated = false;
+            }
             if (failures++ % 25 == 0) {
                 ESP_LOGW(TAG, "BH1750 at 0x%02x does not answer: %s", BH1750_ADDRESS, esp_err_to_name(err));
                 i2c_scan();

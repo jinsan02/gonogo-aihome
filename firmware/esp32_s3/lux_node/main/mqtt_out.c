@@ -24,7 +24,7 @@
 #error "Copy main/secrets.local.h.example to main/secrets.local.h and fill in the MQTT settings."
 #endif
 
-#define FW_VERSION "0.2.0"
+#define FW_VERSION "0.2.1"
 #define MQTT_KEEPALIVE_S 15
 #define STATUS_PERIOD_MS 10000
 #define LUX_JSON_SIZE 160
@@ -50,11 +50,13 @@ static void push_lux(const char *value)
     if (!s_latest_lux) {
         return;
     }
-    /* Only the newest reading matters: overwrite whatever the publisher has not taken yet. */
+    /* Only the newest reading matters: overwrite whatever the publisher has not taken yet.
+     * boot_id tells the hub that seq started again with this boot (issue #15). */
     char message[LUX_JSON_SIZE];
     snprintf(message, sizeof(message),
-             "{\"schema\":\"lux/1\",\"device_id\":\"%s\",\"seq\":%" PRIu32 ",\"mono_ms\":%" PRIu32 ",\"value\":%s}",
-             s_device_id, ++s_seq, (uint32_t)(esp_timer_get_time() / 1000), value);
+             "{\"schema\":\"lux/1\",\"device_id\":\"%s\",\"boot_id\":\"%s\",\"seq\":%" PRIu32 ",\"mono_ms\":%" PRIu32
+             ",\"value\":%s}",
+             s_device_id, s_boot_id, ++s_seq, (uint32_t)(esp_timer_get_time() / 1000), value);
     xQueueOverwrite(s_latest_lux, message);
 }
 
@@ -88,15 +90,19 @@ static void lux_task(void *arg)
 
 static void publish_status(bool log)
 {
+    /* No AP record, no rssi field: 0 dBm would be a made-up reading. */
+    char rssi[20] = "";
     wifi_ap_record_t ap;
-    int rssi = (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) ? ap.rssi : 0;
+    if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+        snprintf(rssi, sizeof(rssi), ",\"rssi\":%d", ap.rssi);
+    }
 
     /* Sensor node: same fields as the pressure node, no trace counters (PR #11 S14). sensor_ok is
      * the last BH1750 read, sensor_errors the failed reads since boot. */
     char json[256];
     snprintf(json, sizeof(json),
              "{\"online\":true,\"device_id\":\"%s\",\"boot_id\":\"%s\",\"uptime_s\":%" PRIu32
-             ",\"rssi\":%d,\"free_heap\":%" PRIu32 ",\"sensor_ok\":%s,\"sensor_errors\":%" PRIu32
+             "%s,\"free_heap\":%" PRIu32 ",\"sensor_ok\":%s,\"sensor_errors\":%" PRIu32
              ",\"fw_version\":\"" FW_VERSION "\"}",
              s_device_id, s_boot_id, (uint32_t)(esp_timer_get_time() / 1000000), rssi, esp_get_free_heap_size(),
              s_sensor_ok ? "true" : "false", s_sensor_errors);

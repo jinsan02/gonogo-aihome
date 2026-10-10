@@ -55,6 +55,24 @@ uint8_t app_fabric_count(void)
     return chip::Server::GetInstance().GetFabricTable().FabricCount();
 }
 
+void app_fabric_ids_json(char *out, size_t size)
+{
+    lock::ScopedChipStackLock lock(portMAX_DELAY);
+
+    /* One entry is "XXXXXXXXXXXXXXXX" plus a comma: 19 characters, and the closing bracket must still fit. */
+    size_t used = snprintf(out, size, "[");
+    bool first = true;
+    for (const chip::FabricInfo &fabric : chip::Server::GetInstance().GetFabricTable()) {
+        if (used + 19 + 2 > size) {
+            break;
+        }
+        used += snprintf(out + used, size - used, "%s\"%016" PRIX64 "\"", first ? "" : ",",
+                         (uint64_t)fabric.GetCompressedFabricId());
+        first = false;
+    }
+    snprintf(out + used, size - used, "]");
+}
+
 static bool light_is_on()
 {
     esp_matter_attr_val_t val = esp_matter_invalid(NULL);
@@ -97,19 +115,29 @@ static bool describe_command(chip::CommandId command_id, trace_record_t &record)
 
 class SourceHook : public chip::DataModelCallbacks {
 public:
-    void Install() { mNext = chip::DataModelCallbacks::SetInstance(this); }
+    void Install()
+    {
+        /* Chain to whatever was installed before. It may be nothing, and a second Install() must not chain to itself. */
+        chip::DataModelCallbacks *previous = chip::DataModelCallbacks::SetInstance(this);
+        if (previous != this) {
+            mNext = previous;
+        }
+    }
 
     void AttributeOperation(OperationType operation, OperationOrder order,
                             const chip::app::ConcreteAttributePath &path) override
     {
-        mNext->AttributeOperation(operation, order, path);
+        if (mNext) {
+            mNext->AttributeOperation(operation, order, path);
+        }
     }
 
     CHIP_ERROR PreCommandReceived(const chip::app::ConcreteCommandPath &path,
                                   const chip::Access::SubjectDescriptor &subject) override
     {
-        /* A previously installed instance keeps its say. This hook itself never returns an error. */
-        CHIP_ERROR err = mNext->PreCommandReceived(path, subject);
+        /* A previously installed instance keeps its say. This hook itself never returns an error,
+         * so a missing previous instance cannot turn into a rejected command. */
+        CHIP_ERROR err = mNext ? mNext->PreCommandReceived(path, subject) : CHIP_NO_ERROR;
         mPending = false;
         if (err == CHIP_NO_ERROR) {
             Capture(path, subject);
@@ -126,7 +154,9 @@ public:
             mRecord.post_state = light_is_on();
             worker_enqueue(&mRecord);
         }
-        mNext->PostCommandReceived(path, subject);
+        if (mNext) {
+            mNext->PostCommandReceived(path, subject);
+        }
     }
 
 private:

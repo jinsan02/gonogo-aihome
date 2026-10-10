@@ -3,6 +3,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -17,6 +18,10 @@ uint32_t app_source_unresolved(void);
 
 /** Number of fabrics the node is commissioned into. Takes the Matter stack lock. */
 uint8_t app_fabric_count(void);
+
+/** Compressed Fabric IDs of those fabrics as a JSON array of 16-digit upper-case hex strings,
+ *  e.g. ["3A9F0C21B7D45E10"]. Read from the fabric table, never from a label. Takes the Matter stack lock. */
+void app_fabric_ids_json(char *out, size_t size);
 
 /** Wall switch presses since boot, counted after the debounce. Each press queues one LOCAL trace record. */
 uint32_t app_button_presses(void);

@@ -27,7 +27,7 @@
 #error "Copy main/secrets.local.h.example to main/secrets.local.h and fill in the MQTT and SNTP settings."
 #endif
 
-#define FW_VERSION "0.2.0"
+#define FW_VERSION "0.2.1"
 #define MQTT_KEEPALIVE_S 15
 #define STATUS_PERIOD_MS 10000
 #define PUBACK_WAIT_MS 5000
@@ -138,19 +138,27 @@ static void sender_task(void *arg)
 
 static void publish_status(bool log)
 {
+    /* No AP record, no rssi field: 0 dBm would be a made-up reading. */
+    char rssi[20] = "";
     wifi_ap_record_t ap;
-    int rssi = (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) ? ap.rssi : 0;
+    if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+        snprintf(rssi, sizeof(rssi), ",\"rssi\":%d", ap.rssi);
+    }
+
+    /* fabric_ids lets the hub compare its Controllers' fabric_context with what the node really holds (issue #15). */
+    char fabric_ids[112];
+    app_fabric_ids_json(fabric_ids, sizeof(fabric_ids));
 
     /* source_unresolved: the Source hook saw a command but could not name its fabric (contract 5.4, E15).
      * button_presses and output_on let the hub notice a dead switch or bulb line (PR #11). */
-    char json[384];
+    char json[512];
     snprintf(json, sizeof(json),
-             "{\"online\":true,\"device_id\":\"%s\",\"boot_id\":\"%s\",\"uptime_s\":%" PRIu32 ",\"rssi\":%d"
-             ",\"free_heap\":%" PRIu32 ",\"fabrics\":%u,\"last_seq\":%" PRIu32 ",\"trace_dropped\":%" PRIu32
-             ",\"pase_commands\":%" PRIu32 ",\"source_unresolved\":%" PRIu32 ",\"button_presses\":%" PRIu32
-             ",\"output_on\":%s,\"fw_version\":\"" FW_VERSION "\"}",
+             "{\"online\":true,\"device_id\":\"%s\",\"boot_id\":\"%s\",\"uptime_s\":%" PRIu32 "%s"
+             ",\"free_heap\":%" PRIu32 ",\"fabrics\":%u,\"fabric_ids\":%s,\"last_seq\":%" PRIu32
+             ",\"trace_dropped\":%" PRIu32 ",\"pase_commands\":%" PRIu32 ",\"source_unresolved\":%" PRIu32
+             ",\"button_presses\":%" PRIu32 ",\"output_on\":%s,\"fw_version\":\"" FW_VERSION "\"}",
              s_device_id, s_boot_id, (uint32_t)(esp_timer_get_time() / 1000000), rssi, esp_get_free_heap_size(),
-             (unsigned)app_fabric_count(), worker_last_seq(), worker_queue_dropped() + s_ring_dropped,
+             (unsigned)app_fabric_count(), fabric_ids, worker_last_seq(), worker_queue_dropped() + s_ring_dropped,
              app_pase_commands(), app_source_unresolved(), app_button_presses(),
              app_output_on() ? "true" : "false");
     esp_mqtt_client_enqueue(s_mqtt, s_topic_status, json, 0, 1, 1, true);

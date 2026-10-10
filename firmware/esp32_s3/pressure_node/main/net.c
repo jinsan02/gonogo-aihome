@@ -26,7 +26,7 @@
 #error "Copy main/secrets.local.h.example to main/secrets.local.h and fill in the Wi-Fi and MQTT settings."
 #endif
 
-#define FW_VERSION "0.2.0"
+#define FW_VERSION "0.2.1"
 #define MQTT_KEEPALIVE_S 15
 #define STATUS_PERIOD_MS 10000
 #define PRESSURE_JSON_SIZE 192
@@ -48,15 +48,19 @@ static char s_topic_status[64];
 
 static void publish_status(bool log)
 {
+    /* No AP record, no rssi field: 0 dBm would be a made-up reading. */
+    char rssi[20] = "";
     wifi_ap_record_t ap;
-    int rssi = (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) ? ap.rssi : 0;
+    if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+        snprintf(rssi, sizeof(rssi), ",\"rssi\":%d", ap.rssi);
+    }
 
     /* Sensor node: no trace counters and no fabrics (PR #11 S14). sensor_ok is the last ADC read,
      * sensor_errors the failed reads since boot. */
     char json[256];
     snprintf(json, sizeof(json),
              "{\"online\":true,\"device_id\":\"%s\",\"boot_id\":\"%s\",\"uptime_s\":%" PRIu32
-             ",\"rssi\":%d,\"free_heap\":%" PRIu32 ",\"sensor_ok\":%s,\"sensor_errors\":%" PRIu32
+             "%s,\"free_heap\":%" PRIu32 ",\"sensor_ok\":%s,\"sensor_errors\":%" PRIu32
              ",\"fw_version\":\"" FW_VERSION "\"}",
              s_device_id, s_boot_id, (uint32_t)(esp_timer_get_time() / 1000000), rssi, esp_get_free_heap_size(),
              s_sensor_ok ? "true" : "false", s_sensor_errors);
@@ -107,6 +111,11 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             esp_mqtt_client_start(s_mqtt);
         }
     }
+}
+
+const char *net_boot_id(void)
+{
+    return s_boot_id;
 }
 
 void net_sensor_result(bool ok)

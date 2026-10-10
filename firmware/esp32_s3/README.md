@@ -42,17 +42,20 @@ Windows에서는 WSL2(Ubuntu 24.04) 안에서 빌드합니다. esp-matter는 Win
 |---|---|---|---|
 | `gonogo/v1/<device_id>/trace` | 전구 | 1 | 기록 1건마다. 브로커 확인(PUBACK) 전에는 최근 256건을 보관하고, 끊겼다 붙으면 순서대로 다시 보냄 |
 | `gonogo/v1/<device_id>/status` | 전구, 압력, 조도 | 1, retain | 10초마다와 접속 직후 |
-| `gonogo/v1/<device_id>/pressure` | 압력 | 0 | 200ms마다. `value`(= `avg`), `raw`, `avg`, `seq`, `mono_ms` |
-| `gonogo/v1/<device_id>/lux` | 조도 | 0 | 센서를 읽을 때마다(200ms). `value`(lux, 소수 1자리), `seq`, `mono_ms` |
+| `gonogo/v1/<device_id>/pressure` | 압력 | 0 | 200ms마다. `value`(= `avg`), `raw`, `avg`, `seq`, `mono_ms`, `boot_id` |
+| `gonogo/v1/<device_id>/lux` | 조도 | 0 | 센서를 읽을 때마다(200ms). `value`(lux, 소수 1자리), `seq`, `mono_ms`, `boot_id` |
 
 `status`에는 공통 필드(`online`, `device_id`, `boot_id`, `uptime_s`, `rssi`, `free_heap`, `fw_version`)에 더해, 보드에 달린 장치의 상태가 들어갑니다(PR #11). 접속 직후의 `status`는 직렬 콘솔에도 `status {json}`으로 한 번 찍힙니다.
 
 | 노드 | 필드 | 의미 |
 |---|---|---|
 | 전구 | `fabrics`, `last_seq`, `trace_dropped`, `pase_commands`, `source_unresolved` | 계약 5.4, E15 |
+| 전구 | `fabric_ids` | 등록된 Fabric의 Compressed Fabric ID 목록(대문자 16자리). 기기의 Fabric 표에서 읽은 값 |
 | 전구 | `button_presses` | 부팅 후 벽 스위치 눌림 횟수(디바운스 후). 한 번 누를 때마다 LOCAL 기록이 1건 생김 |
 | 전구 | `output_on` | GPIO4 핀에서 되읽은 실제 출력이 켜짐 레벨인지. OnOff 속성 값이 아님 |
 | 압력, 조도 | `sensor_ok`, `sensor_errors` | 마지막 센서 읽기의 성공 여부, 부팅 후 읽기 실패 횟수 |
+
+공유기 정보를 읽지 못한 때에는 `rssi`를 0으로 채우지 않고 필드를 뺍니다. `pressure`·`lux` 메시지의 `boot_id`는 같은 부팅의 `status` 값과 같고, 재부팅으로 `seq`가 다시 시작됐음을 알립니다.
 
 센서 읽기에 실패한 회차의 `pressure`·`lux` 메시지는 `value`가 `null`입니다. 직전 값을 다시 보내지 않습니다. 압력 센서 선이 빠진 경우는 ADC가 0을 읽을 뿐 읽기 실패가 아니어서 `sensor_ok`로는 드러나지 않습니다.
 
@@ -103,7 +106,7 @@ idf.py -B ~/gonogo-build/pressure_node -p <PORT> flash monitor
 - 엔드포인트 1 = Light Sensor (0x0106). 클러스터는 Identify, Illuminance Measurement (0x0400).
 - Discriminator `3842` (`main/matter_project_config.h`), passcode `20202021`. 관리 영역 A에만 등록합니다.
 - 200ms마다 읽고 `MeasuredValue = round(10000 × log10(lux) + 1)`, 1 lux 미만은 `0`. 직전 갱신값과 100 이상 차이 나거나 0과 0 아닌 값 사이를 넘을 때만 속성을 갱신합니다.
-- 센서가 첫 값을 주기 전에는 `MeasuredValue`가 null입니다.
+- 센서가 첫 값을 주기 전에는 `MeasuredValue`가 null입니다. 읽기에 실패해도 null로 돌아가고, 다시 읽히면 바로 값을 갱신합니다.
 - 같은 측정값을 MQTT `lux`로도 보냅니다. Matter 값은 위 식으로 바꾼 값이고, MQTT `value`는 lux 그대로입니다. 빌드 전에 `main/secrets.local.h`(브로커 주소, MQTT 비밀번호)가 있어야 합니다. Wi-Fi는 Matter 등록 때 받은 것을 씁니다.
 
 ## 공장 초기화
