@@ -1,12 +1,12 @@
 # ESP32-S3 센서 파트 (Part 1)
 
-전구 노드는 Matter-over-Wi-Fi On/Off 전구입니다. 벽 스위치(LOCAL)와 명령 출처 기록(Interaction Trace)은 단계별로 붙입니다.
+세 노드가 있습니다. 기준 문서는 본선 시연 시나리오 v1.1이 먼저이고, 그다음이 Pi↔ESP 계약 v0.2(PR #11과 그 댓글 S1~S14)입니다. 노드는 기록하고 보낼 뿐이고, Go·No-Go·Hold 판정은 Pi가 합니다.
 
 | 폴더 | 내용 |
 |---|---|
-| `bulb/` | 전구 노드(#1) 펌웨어. esp-matter `examples/light`에서 시작 |
-| `pressure_node/` | 압력 노드(#2) 펌웨어. Matter 없는 ESP-IDF 앱. 센서 값을 MQTT로 보냄 |
-| `lux_node/` | 조도 노드(#3) 펌웨어. Matter 조도 센서. 전구 노드와 같은 방법으로 빌드 |
+| `bulb/` | 전구 노드(#1). Matter On/Off 전구, 벽 스위치, 명령 출처 기록(Interaction Trace)을 MQTT와 USB로 보냄 |
+| `pressure_node/` | 압력 노드(#2). Matter 없는 ESP-IDF 앱. 센서 값을 MQTT로 보냄 |
+| `lux_node/` | 조도 노드(#3). Matter 조도 센서 (시나리오 기준). MQTT는 쓰지 않음 |
 | `tools/gpio_smoke/` | Matter 없이 전구 노드 배선만 확인하는 GPIO 시험 앱 |
 
 ## 고정 환경
@@ -20,55 +20,71 @@
 
 Windows에서는 WSL2(Ubuntu 24.04) 안에서 빌드합니다. esp-matter는 Windows를 WSL로만 지원합니다.
 
-## 핀 (공통 계약 A.5)
+## 핀 (시나리오 4.2)
 
 | 노드 | 신호 | 핀 | 동작 |
 |---|---|---|---|
 | 전구 #1 | 전구 구동 | GPIO4 출력 | HIGH = 켜짐 (`GONOGO_BULB_ACTIVE_HIGH`, 기본 y). 부팅 직후 꺼짐 레벨로 초기화 |
 | 전구 #1 | 벽 스위치 | GPIO5 입력, 내부 풀업 | 누르면 LOW. 하강 에지 + 50ms 디바운스 |
-| 전구 #1 | nRF54 UART | GPIO17 TX / GPIO18 RX | 예약. 다른 용도로 쓰지 않음 |
 | 압력 #2 | FSR406 + 10kΩ 분압 | GPIO1 (ADC1 채널 0) | 감쇠 12dB. 누르면 값이 커짐 (0~4095) |
 | 조도 #3 | BH1750 SDA / SCL | GPIO8 / GPIO9 | I2C 100kHz. ADDR 연결 안 함 → 주소 `0x23` |
 
 쓰지 않는 핀: GPIO0·3·45·46(부팅 설정), 19·20(USB), 35~37(Octal PSRAM).
+
+## 기기 이름과 MQTT
+
+- `device_id` = `esp32s3-<MAC 뒤 6자리 소문자 hex>`. Pi 쪽 코드가 이 형식만 받습니다.
+- MQTT 사용자명은 `device_id`와 같아야 합니다. 브로커가 `gonogo/v1/<사용자명>/…`에만 쓰기를 허용해서, 다르면 오류 없이 메시지가 버려집니다. 비밀번호는 기기별로 Pi 쪽이 발급합니다.
+- Client ID `gonogo-<device_id>`, keepalive 15초, 유언(Last Will)은 `status` 토픽에 `{"online":false}`.
+- 브로커 주소, MQTT 비밀번호, SNTP 서버는 각 노드의 `main/secrets.local.h`에 둡니다. 이 파일은 Git이 무시하고, `secrets.local.h.example`만 올라갑니다.
+
+| 토픽 | 보내는 노드 | QoS | 내용 |
+|---|---|---|---|
+| `gonogo/v1/<device_id>/trace` | 전구 | 1 | 기록 1건마다. 브로커 확인(PUBACK) 전에는 최근 256건을 보관하고, 끊겼다 붙으면 순서대로 다시 보냄 |
+| `gonogo/v1/<device_id>/status` | 전구, 압력 | 1, retain | 10초마다와 접속 직후 |
+| `gonogo/v1/<device_id>/pressure` | 압력 | 0 | 200ms마다. `value`(= `avg`), `raw`, `avg`, `seq`, `mono_ms` |
 
 ## 빌드와 실행
 
 ```bash
 . ~/esp/esp-idf/export.sh && . ~/esp/esp-matter/export.sh
 cd firmware/esp32_s3/bulb
+cp main/secrets.local.h.example main/secrets.local.h   # 브로커 주소, MQTT 비밀번호, SNTP 서버를 채움
 idf.py -B ~/gonogo-build/bulb build
 idf.py -B ~/gonogo-build/bulb -p <PORT> flash monitor
 ```
 
 업로드와 로그는 보드의 'COM'(CH343) 표기 USB-C를 씁니다. 직렬 콘솔 입력도 이 단자로만 받습니다.
 
-전구 노드는 OnOff 명령과 벽 스위치 누름마다 직렬에 `TRACE {json}` 한 줄을 냅니다(공통 계약 A.7.1). 이 JSON을 만드는 코드는 PC에서 따로 시험할 수 있습니다.
+전구 노드는 OnOff 명령과 벽 스위치 누름마다 직렬에 `TRACE {json}` 한 줄을 내고, 같은 JSON을 MQTT로 보냅니다(계약 5.2, 5.1.8). `timestamp`는 항상 UTC 문자열이고, SNTP로 시각을 맞추기 전에는 `time_synced`가 `false`입니다. 이 JSON을 만드는 코드는 PC에서 따로 시험할 수 있습니다.
 
 ```bash
 cd firmware/esp32_s3/bulb
-cc -std=c11 -Wall -Wextra -Imain -o /tmp/host_trace_format test/host_trace_format.c main/trace_format.c
+cc -std=gnu11 -Wall -Wextra -Imain -o /tmp/host_trace_format test/host_trace_format.c main/trace_format.c
 /tmp/host_trace_format
 ```
 
-압력 노드는 esp-matter 없이 ESP-IDF만으로 빌드합니다.
+압력 노드는 esp-matter 없이 ESP-IDF만으로 빌드합니다. Wi-Fi 정보도 `secrets.local.h`에 넣습니다.
 
 ```bash
 . ~/esp/esp-idf/export.sh
 cd firmware/esp32_s3/pressure_node
-cp main/secrets.local.h.example main/secrets.local.h   # Wi-Fi, MQTT 값을 채움. Git에 올라가지 않음
+cp main/secrets.local.h.example main/secrets.local.h   # Wi-Fi, 브로커 주소, MQTT 비밀번호, SNTP 서버를 채움
 idf.py -B ~/gonogo-build/pressure_node build
 idf.py -B ~/gonogo-build/pressure_node -p <PORT> flash monitor
 ```
 
-20Hz로 읽고 200ms마다 `pressure/1` 메시지(공통 계약 A.7.6)를 `gonogo/v1/<device_id>/pressure`(QoS 0)로 보내고, 직렬에도 `PRESSURE {json}` 한 줄로 냅니다. `status`는 10초마다 retain으로 보내고 유언(Last Will)을 걸어 둡니다. 누움 판단 문턱값은 넣지 않습니다(Pi가 판단).
+20Hz로 읽고 200ms마다 한 건을 보내며, 직렬에도 `PRESSURE {json}` 한 줄로 냅니다. 누움 판단 문턱값은 넣지 않습니다(Pi가 판단).
 
 ## 데이터 모델과 등록값
+
+전구 노드:
 
 - 엔드포인트 1 = On/Off Light (0x0100). 클러스터는 SDK의 `on_off_light`가 만드는 Identify, Groups, OnOff, Scenes Management입니다. Level Control과 Color Control은 없습니다.
 - `StartUpOnOff = Off`. 재부팅하면 항상 꺼진 상태로 시작합니다.
 - Discriminator `3840`, passcode `20202021`, VID/PID `0xFFF1`/`0x8000` (SDK 시험용 기본값).
-- Wi-Fi 정보는 펌웨어에 넣지 않고 BLE 등록 때 받습니다.
+- Wi-Fi 정보는 펌웨어에 넣지 않고 Matter 등록 때 받습니다.
+- 출처는 관리 영역(Compressed Fabric ID)과 인증된 노드 번호로만 기록합니다. A/B 이름은 붙이지 않습니다.
 
 조도 노드:
 
