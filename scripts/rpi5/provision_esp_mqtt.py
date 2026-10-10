@@ -1,12 +1,20 @@
-"""Provision the two demo ESP MQTT identities on an already configured Pi.
+"""Provision demo ESP MQTT identities on an already configured Pi.
 
 Run interactively with sudo on the Pi. This script never prints passwords or
 passes them as command-line arguments. It does not modify the repository.
+
+    sudo python3 provision_esp_mqtt.py                       # ESP #1, #2 (first run)
+    sudo python3 provision_esp_mqtt.py --user esp32s3-470cf8         --credentials /home/csi/gonogo/config/esp-mqtt-credentials-470cf8.txt   # ESP #3
+
+Existing accounts and credential files are never rotated or overwritten. The
+broker is reloaded (SIGHUP), so boards already connected stay connected.
 """
 
 from __future__ import annotations
 
+import argparse
 import os
+import re
 from pathlib import Path
 import pwd
 import secrets
@@ -22,19 +30,32 @@ CREDENTIAL_FILE = Path("/home/csi/gonogo/config/esp-mqtt-credentials.txt")
 ESP_USERS = ("esp32s3-457b3c", "esp32s3-4712d0")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Add ESP MQTT accounts (never rotates)")
+    parser.add_argument("--user", action="append", dest="users",
+                        help="device_id to add (repeatable; default: ESP #1 and #2)")
+    parser.add_argument("--credentials", type=Path, default=CREDENTIAL_FILE,
+                        help="new 0600 file for the plaintext passwords (must not exist)")
+    args = parser.parse_args(argv)
+    users = tuple(args.users or ESP_USERS)
+    if any(not re.fullmatch(r"esp32s3-[0-9a-f]{6}", u) for u in users) or len(set(users)) != len(users):
+        raise SystemExit("users must be distinct device ids like esp32s3-470cf8")
+    credential_file = args.credentials
+    if credential_file.parent != CREDENTIAL_FILE.parent:
+        raise SystemExit(f"Keep credential files in {CREDENTIAL_FILE.parent}")
+
     if os.geteuid() != 0:
         raise SystemExit("Run this script with sudo on the Pi.")
     if not PASSWORD_FILE.is_file():
         raise SystemExit(f"Missing broker password file: {PASSWORD_FILE}")
-    if CREDENTIAL_FILE.exists():
-        raise SystemExit(f"Existing credential file; refusing to overwrite: {CREDENTIAL_FILE}")
+    if credential_file.exists():
+        raise SystemExit(f"Existing credential file; refusing to overwrite: {credential_file}")
 
     current = PASSWORD_FILE.read_bytes()
-    users = {line.split(b":", 1)[0].decode("ascii") for line in current.splitlines() if b":" in line}
-    if "gonogo-hub" not in users:
+    existing = {line.split(b":", 1)[0].decode("ascii") for line in current.splitlines() if b":" in line}
+    if "gonogo-hub" not in existing:
         raise SystemExit("gonogo-hub account is missing; refusing to change broker accounts.")
-    already_present = set(ESP_USERS) & users
+    already_present = set(users) & existing
     if already_present:
         raise SystemExit(f"ESP account already exists; refusing to rotate it: {sorted(already_present)}")
 
@@ -42,7 +63,7 @@ def main() -> None:
     if not config_dir.is_dir():
         raise SystemExit(f"Missing private config directory: {config_dir}")
     csi = pwd.getpwnam("csi")
-    credentials = {user: secrets.token_urlsafe(24) for user in ESP_USERS}
+    credentials = {user: secrets.token_urlsafe(24) for user in users}
 
     # This tmpfs file exists only long enough for Mosquitto to hash its lines.
     fd, plain_path = tempfile.mkstemp(prefix="gonogo-esp-mqtt-", dir="/dev/shm")
@@ -55,7 +76,7 @@ def main() -> None:
     finally:
         Path(plain_path).unlink(missing_ok=True)
 
-    if len(hashed.splitlines()) != len(ESP_USERS):
+    if len(hashed.splitlines()) != len(users):
         raise SystemExit("Mosquitto did not produce the expected hashed accounts.")
     old_stat = PASSWORD_FILE.stat()
     backup = PASSWORD_FILE.with_name(
@@ -66,7 +87,7 @@ def main() -> None:
     os.chmod(backup, 0o600)
 
     # Store plaintext outside Git so it can be given to Part 1 privately.
-    secret_fd = os.open(CREDENTIAL_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    secret_fd = os.open(credential_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(secret_fd, "w", encoding="ascii") as secret_file:
         os.fchown(secret_file.fileno(), csi.pw_uid, csi.pw_gid)
         for user, password in credentials.items():
@@ -89,11 +110,13 @@ def main() -> None:
     finally:
         Path(staged_path).unlink(missing_ok=True)
 
-    subprocess.run(["systemctl", "restart", "mosquitto"], check=True)
+    # SIGHUP re-reads password_file and acl_file without dropping connected boards.
+    subprocess.run(["systemctl", "reload", "mosquitto"], check=True)
     subprocess.run(["systemctl", "is-active", "--quiet", "mosquitto"], check=True)
-    print(f"ESP MQTT accounts added; broker active. Private credentials: {CREDENTIAL_FILE}")
+    print(f"ESP MQTT accounts added: {', '.join(users)}; broker reloaded.")
+    print(f"Private credentials: {credential_file}")
     print(f"Previous password file backup: {backup}")
-    print("Share the two passwords privately. Never post them to Git or a PR.")
+    print("Share the passwords privately. Never post them to Git or a PR.")
 
 
 if __name__ == "__main__":
