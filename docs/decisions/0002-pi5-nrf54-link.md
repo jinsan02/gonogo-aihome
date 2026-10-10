@@ -1,14 +1,16 @@
 # ADR 0002: Raspberry Pi 5 ↔ nRF54LM20 DK 연결 방식
 
-- 상태: **검토 요청** (Proposed)
+- 상태: **Part 2·3 내용 합의** (Part 1 참고 회신·후속 PR 반영 대기; 실물 미검증)
 - 작성: 2026-10-08 · 제안 Part 2 (@jinsan02)
 - 검토: Part 3 (@Ldg48) 필수 · Part 1 (@composedly13) 참고
 - 분류: B (본선 실험을 위한 추가)
 - 관련: [`docs/handoff/pi5-nrf54-contract.md`](../handoff/pi5-nrf54-contract.md) v0.1, [`docs/team/demo-sync-v1.1.md`](../team/demo-sync-v1.1.md) V7
 - 회신 요청: **2026-10-09**까지 (아래 7절 양식)
-- 반영: 이 제안은 [`pi5-nrf54-contract.md`](../handoff/pi5-nrf54-contract.md) v1.0 2장에 합의안으로 들어가 있습니다. Part 3가 승인하면 상태를 accepted로 바꿉니다.
+- 반영: 이 제안은 [`pi5-nrf54-contract.md`](../handoff/pi5-nrf54-contract.md) v1.0 2장에 들어갔고 Part 3가 댓글로 동의했습니다. Part 1 참고 회신과 보완 문서의 후속 PR 반영은 별도 남습니다.
 
-> 이 문서는 **제안**입니다. 더 나은 방법이 있으면 6절 기준으로 비교해 대안을 적어 주세요. 근거가 더 좋으면 그 안으로 바꿉니다.
+> USB 가상 시리얼 및 Pi 특징 계산·판정 / nRF 추론 분리는 **Part 2·3 간 내용 합의**입니다. 아래의 미확인 실물 항목은 합의가 검증되었다는 뜻이 아닙니다.
+
+2026-10-09 리뷰·댓글 확인: [PR #10](https://github.com/jinsan02/gonogo-aihome/pull/10)에서 Part 3는 USB 연결과 Pi 특징 계산/판정·nRF 추론 분리에 동의했고, [후속 댓글](https://github.com/jinsan02/gonogo-aihome/pull/10#issuecomment-6073941694)로 N5/N6/전체 보완안에도 동의했습니다. 따라서 내용은 Part 2·3 합의로 표시합니다. 기존 formal review는 **CHANGES_REQUESTED**였고, 보완 파일은 후속 PR(`docs/nrf54-contract-v1.1`)로 올립니다. Windows ASCII 진단 UART 보고는 계약 2.9에 정리했고 Pi·바이너리 프레임·AI 실행은 미검증입니다. [상세 반영 기록](https://github.com/jinsan02/gonogo-aihome/blob/codex/rpi5-recorder/docs/rpi5/pr10-review-followup.md).
 
 ---
 
@@ -160,8 +162,8 @@ handoff 계약 3장을 **변경 없이** 씁니다. 예시 바이트와 CRC 검�
 
 | 파트 | 담당 | 결정 | 날짜 |
 |---|---|---|---|
-| Part 2 · Pi | @jinsan02 | 제안 | 2026-10-08 |
-| Part 3 · nRF54 | @Ldg48 | | |
-| Part 1 · ESP32 (참고) | @composedly13 | | |
+| Part 2 · Pi | @jinsan02 | 합의 | 2026-10-09 |
+| Part 3 · nRF54 | @Ldg48 | [댓글 동의](https://github.com/jinsan02/gonogo-aihome/pull/10#issuecomment-6073941694) | 2026-10-09 |
+| Part 1 · ESP32 (참고) | @composedly13 | 참고 회신 대기 | — |
 
-세 칸이 모두 채워지면 상태를 **accepted**로 바꾸고, 5절의 변경을 handoff 계약에 반영합니다.
+Part 2·3 내용 합의와 프로젝트 전체 ADR의 `accepted`/실물 검증은 구분합니다. Part 1 참고 의견을 받고 보완 문서를 GitHub에 반영한 뒤 `accepted` 여부를 갱신합니다. 합의된 전송 내용은 handoff 계약 v1.0에 이미 적혀 있습니다.

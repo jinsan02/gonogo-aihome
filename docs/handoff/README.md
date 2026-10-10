@@ -10,7 +10,9 @@
 
 ## 현재 상태
 
-- 버전: **v0.1 (제안)**, 작성 2026-10-06, 작성자 Part 2 (@jinsan02)
+- 시연 v1.1과의 차이는 [본선 시연 이해 동기화](https://github.com/jinsan02/gonogo-aihome/blob/codex/rpi5-recorder/docs/team/demo-sync-v1.1.md)의 7절과 [RPi5 연동 설명서](https://github.com/jinsan02/gonogo-aihome/blob/codex/rpi5-recorder/docs/rpi5/integration.md)에 정리했습니다. 판정 위치·조명 GPIO는 Part 1과 정렬이 필요합니다. 이 안내는 실물 검증 완료를 뜻하지 않습니다. 출처 Kill Test는 기준선 A→B→A 30회 반복을 유지합니다.
+- 문서별 상태(2026-10-09): 이 브랜치의 Pi↔ESP 파일은 **v0.1 제안**이며 별도 [PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11)에 **v0.2 제안·Part 1 답변 대기**가 있습니다. Pi↔nRF v1.0의 N1~N6/N13 보완 내용은 [Part 3 댓글 동의](https://github.com/jinsan02/gonogo-aihome/pull/10#issuecomment-6073941694)를 받았고, 이 후속 PR(브랜치 `docs/nrf54-contract-v1.1`)로 main에 반영합니다. 실물 검증은 남았습니다.
+- PR #10의 기존 formal review는 **CHANGES_REQUESTED**입니다. 댓글의 내용 합의와 GitHub 보완 반영·실물 검증을 구분합니다. [반영 기록](https://github.com/jinsan02/gonogo-aihome/blob/codex/rpi5-recorder/docs/rpi5/pr10-review-followup.md).
 - 기준선(`docs/PROJECT_BASELINE.md` v1.1)에 있는 내용과 **새로 제안하는 내용을 항목마다 구분**했습니다.
   - `[기준선]`: 이미 정해진 내용. 바꾸려면 기준선 절차를 따릅니다.
   - `[제안]`: 이 문서가 처음 제안하는 내용. 합의가 필요합니다.

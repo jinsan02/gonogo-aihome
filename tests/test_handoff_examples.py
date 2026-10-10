@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import struct
 import sys
 import unittest
@@ -100,6 +101,45 @@ class InferenceFrameTests(unittest.TestCase):
             with self.subTest(name=frame["name"]):
                 code = bytes.fromhex(frame["hex"])[7]
                 self.assertNotEqual(code, 1)
+
+    def test_integer_confidence_boundaries(self) -> None:
+        for p_q, expected_c_q in ((0, 255), (127, 1), (128, 1), (255, 255)):
+            with self.subTest(p_q=p_q):
+                c_q = abs(2 * p_q - 255)
+                self.assertEqual(c_q, expected_c_q)
+                self.assertAlmostEqual(c_q / 255, abs(2 * (p_q / 255) - 1))
+        self.assertEqual(min(abs(2 * p_q - 255) for p_q in range(256)), 1)
+
+    def test_half_probability_is_not_zero_on_wire(self) -> None:
+        p_q = min(255, math.floor(0.5 * 255 + 0.5))
+        c_q = abs(2 * p_q - 255)
+        self.assertEqual((p_q, c_q), (128, 1))
+        self.assertAlmostEqual(c_q / 255, 1 / 255)
+
+    def test_confidence_equality_requires_the_same_quantized_probability(self) -> None:
+        fallback_p_q, nrf_p_q = 217, 153
+        self.assertEqual(abs(2 * fallback_p_q - 255), 179)
+        self.assertEqual(abs(2 * nrf_p_q - 255), 51)
+        self.assertNotEqual(abs(2 * fallback_p_q - 255), abs(2 * nrf_p_q - 255))
+
+    def test_scene_b_golden_feature_example_is_a_valid_request(self) -> None:
+        doc = json.loads((EXAMPLES / "nrf54-features-scene-b.json").read_text(encoding="utf-8"))
+        features = doc["features"]
+        self.assertEqual(len(features), 68)
+        self.assertTrue(all(type(v) is int and 0 <= v <= 127 for v in features))
+        self.assertEqual(features[:40], [0] * 40)  # five zero-padded slots (F2)
+        for slot, record in zip(range(5, 8), doc["records_oldest_first"]):
+            flags = features[8 * slot:8 * slot + 3]
+            self.assertEqual(flags.count(127), 1)  # exactly one of local/case/group
+            self.assertEqual(flags.index(127), ("LOCAL", "CASE", "GROUP").index(record["source_class"]))
+        raw = bytes.fromhex(doc["infer_req"]["hex"])
+        self.assertEqual(raw[2], 0x01)
+        req_id, length = struct.unpack_from("<HH", raw, 3)
+        self.assertEqual((req_id, length), (doc["infer_req"]["req_id"], 71))
+        self.assertEqual(raw[7:10], bytes([1, doc["infer_req"]["model_select"], 68]))
+        self.assertEqual(list(raw[10:-2]), features)
+        (crc,) = struct.unpack_from("<H", raw, len(raw) - 2)
+        self.assertEqual(crc, crc16_ccitt_false(raw[1:-2]))
 
 
 if __name__ == "__main__":
