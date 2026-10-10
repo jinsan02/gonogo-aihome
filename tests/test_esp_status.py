@@ -253,6 +253,17 @@ class EndDeviceHealthTests(unittest.TestCase):
         board.update(LIGHT, {"online": True, "boot_id": "c0ffee00", "output_on": False}, 10.0)
         self.assertNotIn("output_mismatch", rows(board, 10.0)["light"])   # restarts OFF (E10)
 
+    def test_fabric_ids_are_checked_against_the_configured_controllers(self) -> None:
+        board = EspStatusBoard(EXPECTED, fabric_contexts=("3a9f0c21b7d45e10", "7C14D2E09A6B3F58"))
+        board.update(LIGHT, {"online": True, "fabric_ids": ["3A9F0C21B7D45E10", "nothex"]}, 0.0)
+        self.assertNotIn("fabric_ids", rows(board, 0.0)["light"])           # malformed list dropped
+        board.update(LIGHT, {"online": True, "fabric_ids": ["3a9f0c21b7d45e10"]}, 1.0)
+        row = rows(board, 1.0)["light"]
+        self.assertEqual((row["fabric_ids"], row["fabric_missing"]),
+                         (["3A9F0C21B7D45E10"], ["7C14D2E09A6B3F58"]))
+        board.update(LIGHT, {"online": True, "fabric_ids": ["3A9F0C21B7D45E10", "7C14D2E09A6B3F58"]}, 2.0)
+        self.assertNotIn("fabric_missing", rows(board, 2.0)["light"])
+
     def test_gpio_output_disagreeing_with_onoff_is_flagged(self) -> None:
         board = EspStatusBoard(EXPECTED)
         board.on_trace("LOCAL", False, 0.0)

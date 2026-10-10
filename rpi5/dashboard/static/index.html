@@ -317,6 +317,7 @@
       bits.push(`seq ${x.last_seq ?? "—"}`, `기기 버림 ${x.trace_dropped ?? "—"}`);
       if (x.source_unresolved) bits.push(`출처 못 찾음 ${x.source_unresolved}`);
       if (x.fabrics != null) bits.push(`Fabric ${x.fabrics}`);
+      if (x.fabric_missing) bits.push(`설정된 Fabric 없음: ${x.fabric_missing.join(",")}`);
       if (x.message_age_s != null) bits.push(`마지막 Trace ${ago(x.message_age_s)}`);
       if (x.button_presses != null) bits.push(`스위치 ${x.button_presses}회`);
       if (x.button_without_trace) bits.push(`눌렸는데 Trace 없음 ${x.button_without_trace}`);
@@ -340,7 +341,7 @@
     return { li, ok: x.health === "ok", bad: cls === "No-Go",
       warn: (x.trace_dropped || 0) > 0 || (x.source_unresolved || 0) > 0 || !!x.problems
         || !!x.seq_missing || !!x.reboots_10min || !!x.output_mismatch || (x.saturated_s || 0) >= 30
-        || !!x.button_without_trace
+        || !!x.button_without_trace || !!x.fabric_missing
         || (x.light_check && x.light_check.ok === false),
       bar: `${ESP_ROLE[x.role] || x.device_id} ${label}` };
   }

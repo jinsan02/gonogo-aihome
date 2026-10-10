@@ -22,6 +22,7 @@ rise, light-to-lux check), so an operator can check all three before a run.
 from __future__ import annotations
 
 import math
+import re
 from collections import deque
 from typing import Any
 
@@ -36,6 +37,7 @@ INT_FIELDS = ("rssi", "fabrics", "last_seq", "trace_dropped", "pase_commands", "
               "sensor_errors", "button_presses")  # requested on PR #11 (end-device health)
 BOOL_FIELDS = ("sensor_ok", "output_on")
 STR_FIELDS = ("boot_id", "fw_version")
+_FABRIC_ID = re.compile(r"[0-9A-Fa-f]{16}\Z")
 
 PROBLEMS = ("bad_format", "sensor_null", "out_of_range")
 SATURATION = 4095.0       # 12-bit ADC full scale (PR #11 S3)
@@ -62,6 +64,12 @@ def clean_status(status: dict) -> dict[str, Any]:
     for key in STR_FIELDS:
         if isinstance(status.get(key), str):
             out[key] = status[key][:32]
+    # Compressed Fabric IDs the board has (requested on issue #15): compared with the
+    # Controllers' fabric_context so a Source binding can be checked against the device.
+    ids = status.get("fabric_ids")
+    if isinstance(ids, list) and len(ids) <= 16 and all(
+            isinstance(i, str) and _FABRIC_ID.fullmatch(i) for i in ids):
+        out["fabric_ids"] = sorted(i.upper() for i in ids)
     return out
 
 
@@ -88,10 +96,12 @@ class EspStatusBoard:
     """Latest status and last message per device; one screen row per role."""
 
     def __init__(self, expected: dict[str, str] | None = None, *,
-                 sensor_stale_s: float = 10.0, matter_roles: tuple[str, ...] = ()) -> None:
+                 sensor_stale_s: float = 10.0, matter_roles: tuple[str, ...] = (),
+                 fabric_contexts: tuple[str, ...] = ()) -> None:
         self._expected = {role: dev for role, dev in (expected or {}).items()
                           if role in ROLES and dev}
         self._matter_roles = frozenset(matter_roles)  # reported over Matter, not MQTT
+        self._fabric_contexts = frozenset(f.upper() for f in fabric_contexts if f)
         self._sensor_stale_s = sensor_stale_s
         self._devices: dict[str, dict[str, Any]] = {}
         self._seen: dict[str, dict[str, float]] = {}  # device -> kind -> last message time
@@ -321,6 +331,10 @@ class EspStatusBoard:
                 row["button_without_trace"] = self._button_gap
             if self._last_check is not None:
                 row["light_check"] = {**self._last_check, "age_s": round(now - self._last_check["at"], 1)}
+            if status and "fabric_ids" in status and self._fabric_contexts:
+                missing = sorted(self._fabric_contexts - set(status["fabric_ids"]))
+                if missing:
+                    row["fabric_missing"] = missing  # configured Controller the light does not know
             output = status.get("output_on") if status else None
             if (type(output) is bool and self._light_on is not None and output != self._light_on
                     and self._light_changed_at is not None

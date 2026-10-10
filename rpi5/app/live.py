@@ -406,7 +406,8 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
     esp = EspStatusBoard(
         {"light": settings.esp.light, "pressure": settings.esp.pressure, "lux": settings.esp.lux},
         sensor_stale_s=settings.automation.sensor_stale_after_s,
-        matter_roles=("lux",) if settings.esp.lux_via == "matter" else ())
+        matter_roles=("lux",) if settings.esp.lux_via == "matter" else (),
+        fabric_contexts=tuple(c.fabric_context for c in settings.controllers))
     status_queue_put = status.put
     subscriber = MosquittoSubscriber(
         mqtt, [mqtt.trace_topic, mqtt.pressure_topic, mqtt.lux_topic, mqtt.status_topic],
