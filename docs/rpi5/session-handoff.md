@@ -1,6 +1,6 @@
 # RPi5 다음 코드 세션 인계
 
-2026-10-10 [이슈 #15 GROUP 해결 회신](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097896122)까지 갱신 · Part 2 @jinsan02 · **CASE/LOCAL 정식 Kill Test는 PASS, GROUP 2/5 예비 확인·재전송은 미완료**
+2026-10-10 실물 추가 시험까지 갱신 · Part 2 @jinsan02 · **CASE/LOCAL 정식 Kill Test PASS, GROUP 5/5, 재전송 2/2이나 과거 Trace 오탐 수정 재시험 전**
 
 ## 먼저 읽을 것
 
@@ -46,9 +46,9 @@ PR #12(내부 스키마)는 Part 3 승인 후 `model_id` 형식(`0x`+대문자 1
 
 ## 다음 작업
 
-**(1) GROUP 남은 3회 정식 대조**가 먼저입니다. 초기에는 [Part 1 콘솔](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097872157)에서 메시지 도착 후 복호화 실패가 보였지만, [키 세트 정렬 후](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097896122) GROUP Off/On Trace seq 304/306을 얻었습니다. GROUP Off 직후 조도 변화로 자동화 A의 실제 CASE On seq 305도 관측했습니다. 다만 계약 6.6의 5회 중 2회만 예비 확인됐으므로 정식 시험 결과로 확장하지 않습니다. GROUP은 CASE A/B에 귀속하지 않습니다.
+**(1) GROUP 5/5 완료:** 초기에는 [Part 1 콘솔](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097872157)에서 메시지 도착 후 복호화 실패가 보였지만, [키 세트 정렬 후](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097896122) seq 304·306을 얻었습니다. 추가 실측 seq 311·313·314까지 모두 `group:D7366913E3278B01:0101`로 분리됐고 중간 A CASE 명령도 별도였습니다(`EXP-2026-10-10-pi-group-01`). GROUP은 CASE A/B에 귀속하지 않습니다.
 
-**(2) 브로커 재연결 후 Trace 재전송**과 S9 지연 측정을 마치고 원장에 기록합니다. CASE/LOCAL 정식 시험은 PASS였지만 이 둘이 남아 `p0_verified`는 아직 꺼 둡니다. **(3) 인형 자리 표시 또는 분산판** 이후 눕힘 위치를 바꿔 3회 재측정합니다. 현재 590 기준은 유효한 두 위치에서는 분리됐지만 세 번째 위치는 센서 밖 0이었습니다. **(4) 허브를 실제 chip-tool 상시 세션·구독으로 돌려 장면 A/B/C를 실물 확인**하고, 선택 후속으로 ESP #3 Matter `MeasuredValue` 구독·Wi-Fi 전환 후 Fabric 유지 여부를 확인합니다. 상세 순서는 [진행표](integration-schedule.md)를 따릅니다.
+**(2) 재전송의 live 안전 경계 재시험:** 90초 브로커 중단 중 B OFF·A ON 두 Matter Command가 성공했고, 재연결 뒤 CASE Trace seq 315·316이 순서대로 도착했습니다(`trace_dropped=0`, boot 불변). 하지만 당시 허브는 오래된 seq 316으로 거짓 Hold/LLM과 전구→조도 실패를 표시했습니다(`EXP-2026-10-10-pi-reconnect-01`). 노트북에서 과거 Trace를 저장만 하고 live 판정·조도 검사를 억제하는 수정과 테스트를 했습니다. **Pi 배포·재시험 후에만 `p0_verified`를 검토**합니다. **(3) 버튼·조도·압력 한 차례 실동작은 확인**했습니다(`EXP-2026-10-10-pi-live-01`): LOCAL OFF seq 307→A CASE ON seq 308→인형 B CASE OFF seq 309→A CASE ON seq 310. B는 Hold/LLM `wait`, 다음 A는 No-Go였으나 Source 미승격으로 A 자동 pause는 없었습니다. 인형 3회차 0은 Part 1의 의도적 센서 밖 음성 대조이지 배치 결함이 아닙니다. **(4) 허브를 실제 chip-tool 상시 세션·구독으로 돌려 장면 A/B/C를 반복 확인**하고, 선택 후속으로 ESP #3 Matter `MeasuredValue` 구독·Wi-Fi 전환 후 Fabric 유지 여부를 확인합니다. 상세 순서는 [진행표](integration-schedule.md)를 따릅니다.
 
 PR #11 본문은 연습망/최종망, GPIO4 전구·GPIO5 LOCAL, ESP #3의 Matter+MQTT 이중 출력, USB 대신 장치 카운터 대체 대조를 반영해야 합니다. PR #14의 `0.2.1`은 세 보드에 올라갔지만 PR 자체는 아직 OPEN입니다. PR 병합과 실물 검증을 같은 상태로 쓰지 않습니다.
 
@@ -68,6 +68,6 @@ PR #11 본문은 연습망/최종망, GPIO4 전구·GPIO5 LOCAL, ESP #3의 Matte
 
 ## 아직 하지 않은 것
 
-- Pi SSH, Mosquitto, nRF, ESP MQTT, 전구 Fabric A/B, CASE 90/90·LOCAL 10/10 정식 시험까지 확인했습니다. GROUP 복호화 문제는 해결하고 2건의 GROUP Trace를 예비 확인했습니다. **GROUP 남은 3회 정식 대조·브로커 재연결 재전송·`p0_verified` 승격은 아직 미실시**입니다. USB 대조는 실제로 하지 않았고 계약 6.4 대체 카운터 대조를 사용했습니다.
+- Pi SSH, Mosquitto, nRF, ESP MQTT, 전구 Fabric A/B, CASE 90/90·LOCAL 10/10 정식 시험, GROUP 5/5와 브로커 재연결 시 CASE 버퍼 재전송 2/2까지 관측했습니다. **재전송 과거 Trace 오탐 수정본의 Pi 재시험·`p0_verified` 승격은 아직 미실시**입니다. USB 대조는 실제로 하지 않았고 계약 6.4 대체 카운터 대조를 사용했습니다.
 - Part 1의 로컬 펌웨어 시험과 Pi의 nRF/LLM 시험은 서로 다른 경로입니다. 결합 시연 완료로 합쳐 적지 않습니다.
-- Rule 임계값(5초/120초), A 정지 60초, 최근 LOCAL 120초는 아직 데모 실측으로 확정하지 않았습니다. 센서 문턱값은 상자 안 S11 실측으로 조도 270/520 lux·압력 590/300에 업데이트됐으나 인형 위치 재현성은 미해결입니다.
+- Rule 임계값(5초/120초), A 정지 60초, 최근 LOCAL 120초는 아직 데모 실측으로 확정하지 않았습니다. 센서 문턱값은 상자 안 S11 실측으로 조도 270/520 lux·압력 590/300에 업데이트됐고 물리 입력 한 차례가 통과했습니다. 인형을 센서 밖에 둔 3회차 0은 의도된 음성 대조였습니다.

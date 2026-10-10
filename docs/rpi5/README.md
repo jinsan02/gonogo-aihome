@@ -2,7 +2,7 @@
 
 2026-10-10 상태 반영 · 담당 @jinsan02 · 브랜치 `codex/rpi5-recorder` (세션 시작 시 재확인)
 
-이 문서는 RPi5 작업 안내입니다. 2026-10-10에 ESP 3대의 Pi MQTT 접속, 전구 Fabric A/B Multi-Admin, 실제 CASE A→B→A 30회 **90/90**과 LOCAL **10/10**을 확인했습니다. [원장](../../experiments/registry.csv)의 정식 시험은 CASE/LOCAL 구간 PASS입니다. 이후 GROUP 복호화 문제를 해결하고 GROUP Trace 2건과 GROUP Off 뒤 실제 자동화 A의 CASE On을 확인했지만, **GROUP 5회 정식 대조와 브로커 재전송이 남아 `p0_verified`는 아직 꺼져 있습니다.** 조도 #3은 Matter Endpoint를 유지하면서 자동화 A에는 MQTT `lux` 한 경로를 씁니다. [세션 인계서](session-handoff.md), [진행표](integration-schedule.md), [PR·이슈 최신 상태](pr11-part1-reply-2026-10-10.md)를 먼저 확인합니다.
+이 문서는 RPi5 작업 안내입니다. 2026-10-10에 ESP 3대의 Pi MQTT 접속, 전구 Fabric A/B Multi-Admin, 실제 CASE A→B→A 30회 **90/90**과 LOCAL **10/10**을 확인했습니다. GROUP 5/5 구분과 사용자 조작 버튼·압력·조도→실제 A/B 명령 한 차례도 확인했습니다. 브로커 중단 중 생성된 Trace 2건은 재연결 후 순서대로 돌아왔지만, 당시 허브가 과거 Trace에 거짓 Hold/조도 실패를 표시하는 결함을 발견했습니다. **수정본 배포·재시험과 사람 검토 전까지 `p0_verified`는 꺼 둡니다.** 조도 #3은 Matter Endpoint를 유지하면서 자동화 A에는 MQTT `lux` 한 경로를 씁니다. [세션 인계서](session-handoff.md), [진행표](integration-schedule.md), [PR·이슈 최신 상태](pr11-part1-reply-2026-10-10.md)를 먼저 확인합니다.
 
 ## 읽는 순서
 
@@ -22,7 +22,7 @@
 
 [PR #10 리뷰 반영 기록](pr10-review-followup.md)은 당시 과정의 기록입니다. 보완 [PR #13](https://github.com/jinsan02/gonogo-aihome/pull/13)은 2026-10-10 병합됐고, Pi↔nRF 실물 결과는 [호환성 점검](compatibility.md)과 원장을 봅니다.
 
-[ESP↔Pi 계약 PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11)은 OPEN이고, [펌웨어 PR #14](https://github.com/jinsan02/gonogo-aihome/pull/14)의 `0.2.1`은 실물 세 보드에 적용됐지만 PR 자체는 OPEN입니다. [이슈 #15](https://github.com/jinsan02/gonogo-aihome/issues/15)에서 CASE/LOCAL 정식 시험 PASS, GROUP 예비 2건, 남은 정식 시험을 구분해 추적합니다.
+[ESP↔Pi 계약 PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11)은 OPEN이고, [펌웨어 PR #14](https://github.com/jinsan02/gonogo-aihome/pull/14)의 `0.2.1`은 실물 세 보드에 적용됐지만 PR 자체는 OPEN입니다. [이슈 #15](https://github.com/jinsan02/gonogo-aihome/issues/15)의 공동 결과와 [원장](../../experiments/registry.csv)의 추가 실측은 별개로 확인합니다.
 
 [Pi 내부 스키마 PR #12](https://github.com/jinsan02/gonogo-aihome/pull/12)와 [Pi↔nRF 보완 PR #13](https://github.com/jinsan02/gonogo-aihome/pull/13)은 병합됐습니다. 이는 GROUP·재전송 검증 완료를 뜻하지 않습니다.
 

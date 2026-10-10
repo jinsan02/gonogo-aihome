@@ -11,7 +11,7 @@
 | ✅ | 준비 | LOCAL Trace 실물 수신 8/8, 지연 45~131ms | `EXP-2026-10-10-pi-esp-02` |
 | ✅ | 준비 | 말단 장치 점검(스위치·GPIO 출력·전구→조도 5/5) | `EXP-2026-10-10-pi-esp-03` |
 | ✅ | 1단계 | 센서 실측(상자 안)·기준값 적용: 조도 270/520 lux, 압력 590/300 | `EXP-2026-10-10-pi-cal-01` |
-| ⚠️ | 1단계 | 인형이 FSR406을 벗어나면 0: 놓는 자리 표시/분산판 뒤 눕힘 3회 재측정 | [#15 1단계 결과](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097213623) |
+| ✅ | 1단계 | 인형 3회차의 0은 Part 1이 일부러 센서 밖에 둔 음성 대조. 배치 결함이 아니며 시연 때는 센서 위에 둠 | [Part 1 설명](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097454351) |
 | ✅ | 2단계 | chip-tool 빌드(connectedhomeip `9c2a636`) | — |
 | ✅ | 3단계 | 펌웨어 `0.2.1` 세 보드 반영(Part 1) | #14 `9c29d50` |
 | ✅ | 2단계 | 전구 Fabric A·B 등록(Multi-Admin), `fabric_context` 설정 | — |
@@ -20,19 +20,21 @@
 | ✅ | 2·4단계 | **예비 Kill Test A→B→A 30회: 90/90** | `EXP-2026-10-10-pi-p0-pre-01` |
 | ✅ | 2단계 | Group 설정(키·그룹 `0x0101`·ACL) 확인 | — |
 | ✅ | 2단계 | Group 복호화 문제 해결: 전구에 키 세트 `0x01a1` 추가, `0x0101→0x01a1` 매핑. GROUP Off/On Trace seq 304/306 확인 | [#15 해결 회신](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097896122) |
-| ⏳ | 2단계 | GROUP 5회 중 2회 예비 확인. GROUP Off 뒤 조도가 어두워져 자동화 A의 실제 CASE On seq 305도 관측. 남은 3회 정식 대조 필요 | [#15 해결 회신](https://github.com/jinsan02/gonogo-aihome/issues/15#issuecomment-6097896122) |
+| ✅ | 2단계 | GROUP 5/5: seq 304·306·311·313·314 모두 `GROUP`으로 기록, CASE와 분리. 뒤의 3회는 Pi 실측 원장에 추가 | `EXP-2026-10-10-pi-group-01` |
 | ✅ | 4단계 | **CASE/LOCAL 정식 Kill Test PASS**: A→B→A 30회 90/90, LOCAL 10/10, 장치 카운터 일치(USB 대신 계약 6.4 대체 대조 합의). GROUP/재전송까지 완료했다는 뜻은 아님 | `EXP-2026-10-10-pi-p0-01` |
+| ✅ | 실물 장면 부분 확인 | 버튼 LOCAL OFF→조도 dark→A CASE ON, 인형 압력→B CASE OFF→조도 dark→A CASE ON. B에서 Hold, A에서 No-Go. `p0_verified`가 꺼져 A 자동 pause는 없음 | `EXP-2026-10-10-pi-live-01` |
+| ⚠️ | 4단계 | 브로커 중단 중 CASE 2건을 기기가 버퍼링하고 복구 후 seq 315·316 순서대로 전송(`trace_dropped=0`). 허브가 과거 Trace를 현재 Hold·조도 검사로 처리한 오탐 발견 | `EXP-2026-10-10-pi-reconnect-01` |
 
 ## 10/11 (일)
 
 | 상태 | 단계 | 항목 |
 |---|---|---|
-| ⬜ | 2단계 | GROUP 남은 3회로 계약 6.6의 총 5회 정식 대조 완료. CASE와 별도 Source/Trace로 기록 |
+| ✅ | 2단계 | 계약 6.6 GROUP 총 5/5를 CASE와 별도 Source/Trace로 기록 완료 |
 | ⬜ | 2단계(선택) | 조도 #3 Fabric A 등록 + Matter 값 확인. 시나리오 v1.1의 "조도는 Matter/관리 영역 A"와 맞추는 용도. 자동화 A는 MQTT `lux`로 이미 동작하므로 Kill Test·시연 필수 아님 |
 | ⬜ | 2단계 | Wi-Fi 변경 방법 시험(시연 망 대비, Fabric 유지 확인) |
 | ⬜ | 2단계 | 허브를 실제 설정(chip-tool 상시 세션 + Controller별 구독)으로 실행 |
-| ⬜ | 4단계 | 브로커 재연결 후 재전송, Trace 지연(S9) |
-| ⬜ | 4단계 | GROUP 구분·브로커 재연결 재전송 결과를 원장에 추가하고 사람이 확인한 뒤에만 `p0_verified` 검토 |
+| ⏳ | 4단계 | 브로커 재전송은 2/2 관측. 과거 Trace의 live 판정·조도 검사 억제 수정본을 Pi에 배포·재시험, Trace 지연(S9) 확인 |
+| ⬜ | 4단계 | 재시험 원장과 안전 경계를 사람이 확인한 뒤에만 `p0_verified` 검토 |
 
 ## 10/12 ~ 10/13
 

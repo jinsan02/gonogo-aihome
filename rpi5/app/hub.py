@@ -42,6 +42,9 @@ from trace.source_review import CandidateBinding, review_source
 from .events import EVENT_FIELDS, HUB_ONLY_KINDS
 from .trace_ingress import TraceIngress
 
+MAX_LIVE_TRACE_AGE_S = 5.0  # delayed QoS 1 delivery is history, not a live policy trigger
+REPLAY_SETTLE_S = 2.0       # let a burst of buffered Traces finish before using its final state
+
 
 @dataclass(frozen=True)
 class HubConfig:
@@ -114,6 +117,8 @@ class Hub:
         self.ai_enabled = nrf is not None
         self._ai_operator_off = False
         self.light_on: bool | None = None
+        self._replay_state: bool | None = None
+        self._replay_until_s: float | None = None
         self.last_local_at_s: float | None = None
         self._store = recorder.decision_store()
         self._store.start_episode(self.episode_id, None, self._utc())
@@ -173,6 +178,12 @@ class Hub:
         record = InteractionRecord.from_trace(
             trace, interaction_id=stored.interaction_id, receipt_id=receipt_id
         )
+        replay = False
+        if (self.config.run_mode is RunMode.LIVE and transport is TraceTransport.MQTT
+                and trace.fields["time_synced"]):
+            device_at = datetime.strptime(trace.fields["timestamp"],
+                                          "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=timezone.utc)
+            replay = (self._utc() - device_at).total_seconds() > MAX_LIVE_TRACE_AGE_S
         alias = self._alias(record, bindings)
         self._emit(
             "trace", receipt_id=str(receipt_id), seq=record.seq,
@@ -180,13 +191,24 @@ class Hub:
             candidate=alias, source_evidence=self._source_label(),
             quality=review.quality.value, command=record.command_kind,
             pre=record.pre_state, post=record.post_state, delta_t_s=record.delta_t_s,
-            sequence_status=stored.sequence_status,
+            sequence_status=stored.sequence_status, replay=replay,
         )
+        if replay:
+            # Preserve the raw/assessed Interaction, but do not let a command from an
+            # MQTT outage start a current Hold, pause A, or fake a live light/lux check.
+            self._window.reset()
+            self._replay_state = record.post_state
+            self._replay_until_s = received_s + REPLAY_SETTLE_S
+            self.light_on = None
+            self._emit("trace_not_judged", receipt_id=str(receipt_id),
+                       rejection="delayed_delivery", sequence_status=stored.sequence_status)
+            return
         try:
             history = self._window.append(record)
         except ValueError:
             self._emit("trace_not_judged", receipt_id=str(receipt_id), rejection="out_of_order")
             return
+        self._replay_state, self._replay_until_s = None, None
         self.light_on = record.post_state
         if record.source_class == "LOCAL":
             self._last_local_ms[record.scope] = record.mono_ms
@@ -387,6 +409,9 @@ class Hub:
 
     # -- operator actions --------------------------------------------------
     def tick(self) -> None:
+        if self._replay_until_s is not None and self._clock() >= self._replay_until_s:
+            self.light_on = self._replay_state
+            self._replay_state, self._replay_until_s = None, None
         self.poll_holds()
         if self._automation_a is not None:
             # Drain every tick: the Routine's audit list stays bounded, and a pause that

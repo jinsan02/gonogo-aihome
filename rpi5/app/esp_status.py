@@ -245,13 +245,19 @@ class EspStatusBoard:
         self._button_gap = confirmed
         return [("button_without_trace", str(confirmed))] if grew else []
 
-    def on_trace(self, source_class: str | None, post_state: bool | None, now: float) -> None:
+    def on_trace(self, source_class: str | None, post_state: bool | None, now: float, *,
+                 replay: bool = False) -> None:
         """A judged Trace from the light: LOCAL = switch works; a state change starts a lux check."""
 
         if source_class == "LOCAL":
-            self._evidence["button"] = now
             self._local_traces += 1
+            if not replay:
+                self._evidence["button"] = now
         if type(post_state) is not bool:
+            return
+        if replay:
+            self._light_on = post_state
+            self._check = None
             return
         if self._light_on is not None and post_state != self._light_on:
             before = self._lux_before(now - 0.5)  # the bulb changed shortly before the Trace

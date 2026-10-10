@@ -432,7 +432,8 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
                                            "up": auto.up_at_or_below}))
     hub.status_providers.append(live.status)
     # Judged Traces tell the board the switch works and when the light changed (lux check).
-    hub.subscribe(lambda e: esp.on_trace(e.data.get("source_class"), e.data.get("post"), clock())
+    hub.subscribe(lambda e: esp.on_trace(e.data.get("source_class"), e.data.get("post"),
+                                         clock(), replay=e.data.get("replay", False))
                   if e.kind == "trace" else None)
     if supervisor is not None:
         supervisor.start(settings.llm.health_interval_s)

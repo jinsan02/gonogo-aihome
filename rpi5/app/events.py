@@ -18,7 +18,8 @@ EVENT_FIELDS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     # judging path (Hub.on_trace)
     "trace": (frozenset({
         "receipt_id", "seq", "source_class", "source", "candidate", "source_evidence",
-        "quality", "command", "pre", "post", "delta_t_s", "sequence_status"}), frozenset()),
+        "quality", "command", "pre", "post", "delta_t_s", "sequence_status"}),
+              frozenset({"replay"})),
     "trace_not_judged": (frozenset({"receipt_id", "rejection"}),
                          frozenset({"validity", "sequence_status"})),
     "decision": (frozenset({

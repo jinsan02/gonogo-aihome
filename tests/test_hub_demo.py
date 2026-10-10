@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 from gate import RunMode, SourceAttribution  # noqa: E402
 from rpi5.app import simulate  # noqa: E402
 from rpi5.app.hub import HubConfig  # noqa: E402
+from trace.recorder import TraceTransport  # noqa: E402
 
 
 class DemoRun:
@@ -157,6 +158,33 @@ class HubDemoTests(unittest.TestCase):
         self.assertEqual(skipped[0].data["sequence_status"], "duplicate")
         with contextlib.closing(sqlite3.connect(run.db)) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM raw_receipts").fetchone()[0], 2)
+
+    def test_delayed_mqtt_replay_is_stored_without_live_hold_or_pause(self) -> None:
+        run = DemoRun(ai=False, llm=False)
+        self.addCleanup(run.close)
+        run.hub.config = HubConfig(run_mode=RunMode.LIVE,
+                                   source_attribution=SourceAttribution.UNVERIFIED)
+        off = run.room.light.apply("beta", "OFF")
+        run.clock.advance(1.0)
+        on = run.room.light.apply("alpha", "ON")
+        run.clock.advance(90.0)  # broker outage: both are valid but historical
+        run.hub.on_trace(off, TraceTransport.MQTT)
+        run.hub.on_trace(on, TraceTransport.MQTT)
+        self.assertEqual(run.decisions(), [])
+        self.assertEqual([e.data["replay"] for e in run.events("trace")], [True, True])
+        self.assertEqual([e.data["rejection"] for e in run.events("trace_not_judged")],
+                         ["delayed_delivery", "delayed_delivery"])
+        self.assertIsNone(run.hub.light_on)  # automation cannot act on intermediate OFF
+        self.assertEqual(run.hub.snapshot()["llm_calls_total"], 0)
+        with contextlib.closing(sqlite3.connect(run.db)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM raw_receipts").fetchone()[0], 2)
+        run.clock.advance(2.1)
+        run.hub.tick()
+        self.assertIs(run.hub.light_on, True)  # final buffered state, after the burst
+        fresh = run.room.light.apply("beta", "OFF")
+        run.hub.on_trace(fresh, TraceTransport.MQTT)
+        self.assertEqual(run.events("trace")[-1].data["replay"], False)
+        self.assertEqual(run.decisions(), ["Go"])
 
     def test_unverified_source_blocks_the_pause_in_live_mode(self) -> None:
         run = DemoRun(ai=False, llm=False)

@@ -215,6 +215,17 @@ class EndDeviceHealthTests(unittest.TestCase):
         self.assertFalse(rows(board, 4.2)["light"]["light_check"]["ok"])
         self.assertIsNone(board.evidence(4.2)["button"])    # CASE is not the switch
 
+    def test_delayed_trace_replay_does_not_fake_a_current_light_lux_failure(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        board.on_trace("CASE", True, 0.0)
+        self.lux_series(board, 88.0, [1000.0] * 10)
+        board.on_trace("CASE", False, 90.0, replay=True)
+        board.on_trace("CASE", True, 90.1, replay=True)
+        self.lux_series(board, 90.2, [1000.0] * 10)
+        self.assertEqual(board.poll(93.0), [])
+        self.assertNotIn("light_check", rows(board, 93.0)["light"])
+        self.assertIsNone(board.evidence(93.0)["light_lux"])
+
     def test_pressure_press_is_remembered_as_evidence(self) -> None:
         board = EspStatusBoard(EXPECTED)
         for i, value in enumerate([0.0, 50.0, 1800.0]):
