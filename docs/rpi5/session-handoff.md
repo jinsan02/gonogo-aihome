@@ -1,33 +1,32 @@
 # RPi5 다음 코드 세션 인계
 
-2026-10-09 (2차) · Part 2 @jinsan02 · 노트북 오프라인 구현 상태
+2026-10-10 · Part 2 @jinsan02 · 노트북 코드 + 일부 Pi 실물 검증. **ESP/CASE P0는 미완료**
 
 ## 먼저 읽을 것
 
 1. 루트 `AGENTS.md` → `docs/PROJECT_BASELINE.md` **v1.1** → `CLAUDE.md` → 이 문서. 기준선과 충돌하면 v1.1이 우선입니다.
-2. [RPi5 내부 작업 분해](internal-code-work-packages.md), [R3 출처·품질 기준](source-quality-boundary.md), [Pi 내부 데이터 계약](internal-data-contract.md).
+2. [PR #11 Part 1 최신 회신·요청](pr11-part1-reply-2026-10-10.md), [RPi5 내부 작업 분해](internal-code-work-packages.md), [R3 출처·품질 기준](source-quality-boundary.md), [Pi 내부 데이터 계약](internal-data-contract.md).
 3. `git status --short --branch`와 `git log --oneline -8`을 먼저 확인합니다. 무관한 파일을 `git add .`로 묶지 않습니다.
 
 ## 작업 방식 (2026-10-09 사용자 결정)
 
 - RPi5 내부 작업은 브랜치 **`codex/rpi5-recorder`**에 커밋하고 **바로 push**합니다. **PR은 다른 파트와 소통이 필요할 때만** 엽니다 (계약 변경, 다른 파트 확인 요청).
 - 노트북에서 모의 실행까지 끝낸 뒤, 프로토타입이 되면 실물 Pi에 올립니다.
-- PR #11(ESP↔Pi v0.2), #12(내부 스키마) 리뷰는 기다리지 않고 진행하고, 피드백이 오면 반영합니다.
-- `docs/handoff/`, ADR 0002, `tests/test_handoff_examples.py`의 Pi↔nRF 보완은 **커밋하지 않은 작업 트리 변경**으로 남아 있습니다. 계약 문서라 별도 PR과 Part 3 승인으로 올립니다.
+- PR #12(내부 스키마)와 #13(Pi↔nRF 보완)은 병합됐습니다. PR #11(ESP↔Pi v0.2)은 OPEN이고 **Part 1 회신 뒤 Part 2의 S1/S7/S13 후속 댓글도 게시**됐습니다([검토표](pr11-part1-reply-2026-10-10.md)). S7 Pi MQTT 계정 생성·3계정 인증은 완료했고, **비밀번호 비공개 전달은 사용자 보고상 완료**됐습니다. Part 1 수신 확인·실제 ESP 접속, S1 조도 경로·Linux USB 대조는 남았습니다.
+- Pi↔nRF 계약 보완은 PR #13으로 병합됐습니다. 후속 실물 이슈(전원 직후 RESET 전 무응답)는 별도로 확인합니다.
 
-## 지금 구현된 범위 (모두 노트북 오프라인, 모의 입력)
+## 지금 구현된 범위 (로컬 코드와 실물 검증을 구분)
 
 | 단계 | 코드 | 상태 |
 |---|---|---|
 | R1 원본 기록 | `src/trace/recorder/` | SQLite 원본 선저장, 형식·순번 평가, 재시작 복구 |
-| R2 수신 경계 | `rpi5/app/trace_ingress.py` | 원본 commit 후에만 저장 완료. 실제 MQTT/USB 어댑터 없음 |
+| R2 수신 경계 | `rpi5/app/trace_ingress.py`, `mqtt_input.py` | 원본 commit 후 저장 완료, MQTT 입력 코드. 실제 ESP→Pi MQTT Trace/USB 대조는 아직 미검증 |
 | R3 출처·품질 | `src/trace/source_review.py` | 후보 표시만, `automatic_pause_eligible=false` |
 | R4 자동화 A/B | `src/matter/sensors/`, `automations/`, `controllers/` | 조도 hysteresis·압력 debounce·stale→정지, 1.5초 재확인 후 생성, A 정지/연장/만료/해제, B는 정지 경로 없음, chip-tool 인자 생성(실행 미검증) |
-| R5 특징·nRF | `src/model/features/`, `src/model/clients/` | `feature_spec=1` 골든 벡터, 계약 예시 프레임 재현, 150ms·늦은 응답 폐기·ERROR·분리, `ai_source=nrf/fallback/unavailable`, termios 시리얼(Linux CI pty 시험) |
+| R5 특징·nRF | `src/model/features/`, `src/model/clients/` | Pi↔nRF 실물 `EXP-2026-10-10-pi-nrf-01`: DK fw 0x402 Axon 20/20, RTT 중앙값 10.5ms·최대 12ms. 전원 직후 RESET 전 무응답은 Part 3 확인 대기 |
 | R6 Gate | `src/gate/rules.py`, `safety.py` | Rule: 짧은 출처·방향 교대(≤5초) No-Go, 긴 교대(≤120초) Hold. Safety: 기준선 13장 5조건 + 출처 조건(P0 확인 또는 mock 모드의 mock) |
-| R7 Hold LLM | `src/agent/hold_service.py`, `backend.py`, `prompt.py` | 비동기, 2.5초 timeout→wait, No-Go가 대기 중 Hold를 대체, 장면 reset 후 답 폐기, loopback llama.cpp 백엔드(실서버 미검증, 모델 미다운로드) |
+| R7 Hold LLM | `src/agent/hold_service.py`, `backend.py`, `prompt.py` | Pi에서 LFM2.5 서버·nRF와 함께 `serve --mock` 연동(`EXP-2026-10-10-pi-nrf-02`), Hold 답 약 1.2초. **Interaction/Source는 모의**이므로 Matter 통합 결과는 아님 |
 | R8 조립·모의 실행 | `rpi5/app/hub.py`, `rpi5/app/simulate.py`, `rpi5/mocks/` | 장면 A/B/C 전체를 모의 방으로 실행, 이벤트 로그(JSONL 선택) |
-
 | 화면 | `rpi5/dashboard/` | 표준 라이브러리 HTTP + SSE. 발표 화면 `/`, 운영 화면 `/operator`(토큰). 장면 구분·A 정지 해제·AI 경로 스위치, 모의 모드에서만 LOCAL/압력 입력 |
 | 설정·실물 조립 | `rpi5/app/config.py`, `mqtt_input.py`, `live.py` | `hub.toml` 엄격 검사(인라인 비밀·live의 mock 출처·근거 없는 P0 거부), `mosquitto_sub` 기반 MQTT 입력, chip-tool 작업 스레드, 판정·Hold·A 조치·운영 기록 DB 저장 |
 
@@ -47,21 +46,21 @@ PR #12(내부 스키마)는 Part 3 승인 후 `model_id` 형식(`0x`+대문자 1
 
 ## 다음 작업
 
-노트북에서 할 수 있는 작업은 모두 끝났습니다(2026-10-09). 추가한 것: chip-tool interactive 세션(Controller별 OnOff 구독·명령), 배포 파일(systemd·udev·Mosquitto), dry-run 설치 스크립트, 읽기 전용 사전 점검, 이벤트 저널, 측정 보고서(`report.py`), Source Kill Test 도구(`kill_test.py`).
+2026-10-09까지 chip-tool interactive 세션(Controller별 OnOff 구독·명령), 배포 파일(systemd·udev·Mosquitto), 설치 스크립트, 사전 점검, 이벤트 저널, 측정 보고서(`report.py`), Source Kill Test 도구(`kill_test.py`)를 만들었습니다. **Part 1의 새 S1 회신으로 노트북 코드에도 Matter 조도 구독 경로를 추가할 일이 생겼습니다.** 실제 chip-tool 출력·MeasuredValue를 확인한 뒤 파서와 자동화 A 연결을 고정합니다.
 
-남은 것은 **Pi 실물 단계**이며 순서는 [Pi 첫 실행 런북](pi-bringup.md)에 있습니다: SSH 복구 → 설치 → Controller A/B 등록 → chip-tool 로그 형식 확인 → 사전 점검 → **Kill Test(A→B→A ×30)** → 실측(V4·V6·V7·V8).
+다음 우선순위는 **(1) S1 Matter 조도 구독 경로와 ESP#3 표시 정합성, (2) Part 1의 비밀번호 수신 확인·실물 ESP→Pi MQTT 접속, (3) ESP USB Linux DTR/RTS 확인, (4) SDK pin으로 chip-tool A/B 준비, (5) 실제 CASE Source Kill Test**입니다. [Pi 첫 실행 런북](pi-bringup.md)의 이미 완료한 단계는 다시 설치하지 말고 현재 상태를 검증해 이어갑니다. P0 뒤에만 V4·V6·V7·V8을 Matter 실물 지표로 측정합니다.
 
-Part 1 답변 대기: [PR #11 댓글](https://github.com/jinsan02/gonogo-aihome/pull/11#issuecomment-6075065666)의 S1~S6(센서 경로·payload·주기·구독·Node ID)과 기존 E1~E15. Pi 설정 예시는 제안값으로 맞춰 두었습니다.
+Part 1이 [PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11)에 E1~E15/S1~S14를 항목별로 회신했습니다. E7 SDK pin과 세 ESP `device_id`가 나왔습니다. **S1은 Matter 조도 구현으로 수정**, S5/S9/S11/S12 및 CASE/P0 실물 검증은 미완료입니다. 현재 Pi live 코드의 MQTT lux 입력은 시연안 v1.1·Part 1 구현과 맞지 않으므로 [회신 검토표](pr11-part1-reply-2026-10-10.md)에 따라 별도 작업이 필요합니다. 조도 Matter 구독을 확인하기 전에는 실물 자동화 A가 준비됐다고 쓰지 않습니다.
 
 ## 2026-10-09 점검 결과
 
 - 노트북 스모크·장애 주입 테스트(`tests/test_smoke_faults.py`)로 찾은 빈틈을 고쳤습니다: MQTT 묶음 중 한 건 오류 시 나머지 유실, 명령 작업 스레드 사망, 저널 오류로 판정 중단, 시간 초과된 운영 명령의 늦은 실행, 대시보드의 비객체 JSON 처리 오류, 느린 화면 연결 방치, nRF 분리 후 재연결 불가, 이벤트·Hold 기록 무한 증가, 같은 DB 재실행 시 출처 후보 중복 등록.
 - 모니터링 화면을 브라우저로 장면 A→B→전환→C 끝까지 조작해 확인했습니다. 새로고침 시 중복 없이 복원, 375px 폭에서 가로 스크롤 없음.
-- Part 3: [PR #13](https://github.com/jinsan02/gonogo-aihome/pull/13) — PR #10 보완안 main 반영 + 확인 요청(4.2a `unavailable`, 엔진 선택, 장면 B 골든 입력, 바이너리 프로토콜 일정, Tiny AI 판정 역할). **Approve 후 병합.**
-- Part 1: [PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11) 댓글로 S1~S7 확인 요청.
+- Part 3: [PR #13](https://github.com/jinsan02/gonogo-aihome/pull/13)은 2026-10-10 병합됐습니다. Pi↔nRF 실물 확인은 위 원장 참조. 전원 직후 RESET 문제와 PC 골든 `p_q=157` 대조는 후속 확인입니다.
+- Part 1: [PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11) 회신 수신. 시연 네트워크는 공유기 `SEDB`/Pi Wi-Fi로 정정됐고 `192.168.0.13`은 **임시 주소**입니다. Pi에서 ESP #1/#2 MQTT 계정을 만들고 기존 허브 포함 3계정 인증을 확인했습니다. 비밀번호는 `~/gonogo/config/esp-mqtt-credentials.txt`(0600)에만 있으며, 사용자가 Part 1에 비공개 전달했다고 보고했습니다. 수신 확인·실물 ESP 접속은 아직입니다. 계약 본문 1.1~1.3과 GPIO 그림은 아직 이전 값입니다.
 
 ## 아직 하지 않은 것
 
-- Pi SSH는 10-06 이후 접속 실패 상태. 실물 Pi·ESP·nRF·Matter 실행 없음.
-- 실제 MQTT/USB 수신, chip-tool 실행, llama.cpp 서버·모델, nRF 바이너리 프레임 실물 응답은 미검증입니다.
+- Pi SSH는 2026-10-10 복구됐습니다. SafeWave를 멈추고 Pi에 Mosquitto·허브 및 LLM을 준비했으며 nRF 바이너리 프레임 실물 응답을 확인했습니다. **ESP→Pi MQTT/USB, chip-tool CASE, Multi-Admin, P0는 아직 미실시**입니다.
+- Part 1의 로컬 펌웨어 시험과 Pi의 nRF/LLM 시험은 서로 다른 경로입니다. 결합 시연 완료로 합쳐 적지 않습니다.
 - Rule 임계값(5초/120초), A 정지 60초, 최근 LOCAL 120초, 센서 문턱값은 **미측정 기본값**입니다. 리허설 실측 후 로컬 설정에 둡니다.

@@ -1,22 +1,22 @@
 # Pi 첫 실행 순서 (실물 단계 런북)
 
-2026-10-09 · Part 2. 노트북에서 만든 코드·도구를 Pi에 올려 **실측과 실물 검증**을 하는 순서입니다. 아직 한 단계도 실행하지 않았습니다. 각 단계의 결과는 실험 원장에 기록하고, 통과 전에는 다음 단계를 완료로 쓰지 않습니다.
+2026-10-10 상태 갱신 · Part 2. 이 문서는 원래의 첫 실행 순서와 **현재 완료/미완료 경계**를 함께 기록합니다. Pi SSH 복구, `~/gonogo` 배포, Mosquitto·LLM 준비, Pi↔nRF 실물 시험은 진행됐습니다. ESP/Matter/Source P0는 아직입니다. 기존 Pi에서 아래 설치 명령을 처음부터 다시 실행하지 말고 현재 상태와 경로를 확인한 뒤 남은 단계만 수행합니다. [최신 인계](session-handoff.md)와 [PR #11 회신 검토](pr11-part1-reply-2026-10-10.md)를 먼저 읽습니다.
 
 ## 0. 시작 전
 
-- Pi SSH 복구(10-06 이후 timeout). OS·Python·메모리·디스크를 확인합니다: `cat /etc/os-release; python3 --version; free -h; df -h /`.
-- 시연 때 SafeWave를 멈출 수 있다는 결정은 있지만 **중지 절차를 먼저 확인**합니다([호스트 결정안](host-runtime.md) 1a).
-- Part 1 답변이 필요한 항목: PR #11 E7(SDK 버전), S1~S6(센서 경로·payload·구독).
+- Pi SSH·OS·Python·메모리·NVMe는 2026-10-10 확인했습니다([호환성 기록](compatibility.md)). 다음 접속 때 주소와 서비스 상태를 다시 확인합니다.
+- SafeWave는 중지했고, PR 댓글 기준 자동 재시작도 껐습니다. 현재 상태를 확인하기 전 재설치·중지 명령을 반복하지 않습니다.
+- Part 1은 E7 SDK 버전과 S1~S14에 회신했습니다. 10-10 Pi의 ESP #1/#2 MQTT 계정 추가·인증은 완료했고 비밀번호 비공개 전달도 사용자 보고상 완료됐습니다. 남은 결정은 Matter 조도 구독(S1), Part 1 수신 확인·실물 ESP 접속(S7), Linux USB DTR/RTS 확인(S13), 실제 CASE/두 Fabric 시험입니다.
 
 ## 1. 설치 (변경 전 검토)
 
-1. 패키지 설치(직접 검토 후): `python3`(3.11+), `python3-venv`, `mosquitto`, `mosquitto-clients`, ESP와 같은 connectedhomeip 계열 `chip-tool`.
-2. `sudo sh scripts/rpi5/install.sh` → 출력 검토 → `sudo sh scripts/rpi5/install.sh --apply`.
+1. **새 Pi에만** 패키지·배포 절차를 적용합니다. 현재 Pi는 Python·Mosquitto·LLM·nRF 경로가 이미 준비됐고, `chip-tool`은 Part 1이 회신한 connectedhomeip `9c2a63634e880b92e29b25a49543b70a4baf1572`와 맞춰야 합니다. 버전·기존 서비스·경로를 확인하기 전 설치하지 않습니다.
+2. `sudo sh scripts/rpi5/install.sh` → 출력 검토 → `sudo sh scripts/rpi5/install.sh --apply`는 **기존 Pi에 재실행하지 않습니다**. 현재 배포는 `~/gonogo` 경로입니다. 다른 경로의 예시 명령을 그대로 섞지 않습니다.
 3. `/etc/gonogo/runtime.env`에 운영 토큰 생성, `/etc/gonogo/hub.toml` 편집.
-4. MQTT 사용자: `sudo mosquitto_passwd -c /etc/mosquitto/gonogo.passwd gonogo-hub`, 각 ESP `device_id` 사용자 추가. 허브 비밀번호는 `/etc/gonogo/mqtt-hub.pw`(0640 root:gonogo). `sudo systemctl restart mosquitto`.
+4. 현재 Pi 브로커의 `gonogo-hub`와 ESP #1 `esp32s3-457b3c`, #2 `esp32s3-4712d0` 계정은 생성됐고 3계정 인증에 성공했습니다. ESP 비밀번호는 `~/gonogo/config/esp-mqtt-credentials.txt`(0600)에만 있습니다. **이 계정들을 재생성하거나 `mosquitto_passwd -c`로 기존 파일을 덮어쓰지 않습니다.** 사용자 보고상 Part 1에 비공개 전달됐으며 수신 확인·실물 ESP 접속은 남았습니다. #3 조도는 현재 Matter 전용이므로 MQTT 필요 여부는 S1 결정에 따릅니다.
    - **비밀번호 파일 소유자는 `mosquitto:root`, 권한 0600**으로 둡니다. Mosquitto 2.0.21은 그룹이 root가 아니면 경고하고, 이후 버전은 파일을 거부할 예정입니다.
    - 비밀번호는 명령줄에 쓰지 않습니다. `사용자:비밀번호` 평문 파일을 만든 뒤 `mosquitto_passwd -U`로 해시합니다.
-   - **2026-10-10 실물 Pi(`~/gonogo` 구성)**: `gonogo-hub` 계정을 만들고 비밀번호를 `~/gonogo/config/mqtt-hub.pw`(0600)에 넣었습니다. 확인 결과: 익명 접속 거부, 허브 계정 접속 성공, ACL에 따라 허브가 기기 trace 토픽에 쓰는 것은 차단, 노트북에서 1883 접속 가능. ESP 계정은 PR #11 S7 답변을 받은 뒤 추가합니다.
+   - **2026-10-10 실물 Pi(`~/gonogo` 구성)**: `gonogo-hub`와 ESP #1/#2 계정, 익명 접속 거부, ACL, 노트북→1883 접속을 확인했습니다. 세 계정의 실제 브로커 인증은 성공했지만 **ESP 펌웨어에서 Pi로 접속하는 시험은 아직 아닙니다**. Part 1 비공개 전달은 사용자 보고, 수신 확인은 대기 중입니다.
 
 ## 2. Controller A/B 등록 (계약 2.3)
 
@@ -37,7 +37,7 @@ sudo -u gonogo chip-tool pairing code 0x2001 <출력된 manual code> --commissio
 1. `sudo -u gonogo /opt/gonogo/venv/bin/python /opt/gonogo/current/scripts/rpi5/preflight.py --config /etc/gonogo/hub.toml` → 실패 0.
 2. 허브 서비스는 멈춘 상태로 `scripts/rpi5/kill_test.py --config ... --cycles 30` 실행. **오분류 0·누락 0·중복 아닌 추가 0·전송 실패 0**이면 PASS. 보고서는 `/var/lib/gonogo/p0/`에 원본 Trace hex와 함께 남습니다.
    - 계약 6.4 대조: ESP USB를 Pi에 꽂고 `--mirror /dev/serial/by-id/usb-Espressif_…-if00`을 붙입니다. ESP가 USB로 찍은 `TRACE {json}` 줄과 MQTT로 받은 Trace를 `(device_id, boot_id, seq)`로 맞춰 **USB에만 있음 0·MQTT에만 있음 0·출처 불일치 0·기기 seq 구멍 0**이어야 PASS입니다. 빼면 보고서에 `contract_6_4 = "mqtt_only"`로 남고 P0 증거로는 부족합니다.
-   - 포트를 여는 순간 ESP가 재부팅되는지 Part 1과 먼저 확인합니다(S13). 재부팅되면 `boot_id`가 바뀐 것이 보고서에 드러납니다.
+   - Part 1은 Windows에서 DTR/RTS를 낮춰 열면 리셋이 없었다고 보고했지만 **Pi Linux는 미확인**입니다. 현재 `PosixSerialTransport`가 제어선을 명시적으로 낮추지 않으므로 `--mirror` 사용 전 동작을 확인·보완합니다. `boot_id` 변화도 함께 기록합니다(S13).
 3. PASS 보고서를 실험 원장에 기록한 뒤에만 `runtime.source_attribution = "p0_verified"`, `p0_evidence = "<원장 항목>"`으로 바꿉니다. 그 전에는 No-Go가 표시돼도 A가 자동 정지되지 않습니다.
 
 ## 4. 허브 실행과 실측

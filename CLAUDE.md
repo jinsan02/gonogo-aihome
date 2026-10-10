@@ -1,6 +1,6 @@
 # Claude working agreement for Go/No-Go
 
-Read `AGENTS.md` and `docs/PROJECT_BASELINE.md` v1.1 before making architectural or terminology changes. For Raspberry Pi 5 work, next read `docs/rpi5/session-handoff.md`, `docs/rpi5/internal-code-work-packages.md`, and `docs/rpi5/source-quality-boundary.md`. Check the live branch and worktree before editing; the handoff is a dated snapshot.
+Read `AGENTS.md` and `docs/PROJECT_BASELINE.md` v1.1 before making architectural or terminology changes. For Raspberry Pi 5 work, next read `docs/rpi5/session-handoff.md`, `docs/rpi5/pr11-part1-reply-2026-10-10.md`, `docs/rpi5/internal-code-work-packages.md`, and `docs/rpi5/source-quality-boundary.md`. Check the live branch and worktree before editing; the handoff is a dated snapshot.
 
 Keep these facts stable:
 
@@ -15,7 +15,9 @@ Keep these facts stable:
 - Automatic adjustment is for low-risk devices only.
 - Source Attribution is the first Kill Test; do not start with AI.
 
-Current Pi-side R1-R8 code (branch `codex/rpi5-recorder`, pushed without a PR) is an offline implementation exercised with mocks (`python -m rpi5.app.simulate`). A configured A/B Source binding is a candidate, not authenticated CASE evidence; `automatic_pause_eligible` remains false until a separate real Source hook and P0 proof. Do not call mock test success a Matter or Pi hardware result. Keep unrelated dirty/untracked files intact and stage only the intended scope.
+As of 2026-10-10, branch `codex/rpi5-recorder` contains R1-R8 code. Mock scenes run locally; separate Pi↔nRF binary-frame and Pi Hold-LLM checks have partial real-hardware evidence in `experiments/registry.csv`. Neither is an ESP/Matter integration result. Pi Mosquitto has distinct ESP #1/#2 accounts, and all three logins (including `gonogo-hub`) authenticated locally. The two ESP passwords are stored only in `/home/csi/gonogo/config/esp-mqtt-credentials.txt` (0600); the user reports private delivery to Part 1. Never display, copy into Git, or rotate these credentials as part of a routine check. Real ESP login, CASE Source, two-Fabric subscriptions, and the 30-cycle P0 Kill Test remain unverified.
+
+Part 1's PR #11 reply makes ESP #3 a Matter Light Sensor. Pi live code still expects MQTT lux, so automation A is not yet integrated end to end. A configured A/B Source binding is a candidate, not authenticated CASE evidence; `automatic_pause_eligible` remains false until the real Source hook and P0 proof. Do not call mock test success a Matter or Pi hardware result. Keep unrelated dirty/untracked files intact and stage only the intended scope.
 
 Do not install packages, download datasets/models, run training, create GitHub remotes, or push unless explicitly asked in a later task.
 

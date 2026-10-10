@@ -1,14 +1,14 @@
 # RPi5 개발 설명서 — Part 2
 
-2026-10-09 · 담당 @jinsan02 · 브랜치 `codex/rpi5-recorder` (세션 시작 시 재확인)
+2026-10-10 상태 반영 · 담당 @jinsan02 · 브랜치 `codex/rpi5-recorder` (세션 시작 시 재확인)
 
-이 문서는 RPi5 작업 안내입니다. R1~R8 노트북 오프라인 코드가 있고 `python -m rpi5.app.simulate`로 장면 A/B/C를 모의 방에서 끝까지 실행할 수 있습니다. 브랜치에 커밋 후 push하며, PR은 다른 파트와 소통이 필요할 때만 엽니다. Pi/ESP/nRF/Matter 실물 검증은 아닙니다. 최신 스냅샷은 [세션 인계서](session-handoff.md)에서 확인합니다.
+이 문서는 RPi5 작업 안내입니다. R1~R8 코드·노트북 모의 시연이 있고, 2026-10-10에는 **Pi↔nRF 및 Pi의 모의 Interaction+실제 LLM**을 부분 실물 검증했습니다. **ESP↔Pi CASE/Multi-Admin/P0는 아직 미검증**입니다. Part 1의 최신 회신으로 조도 Matter 경로와 현재 Pi MQTT lux 코드의 차이가 드러났습니다. [세션 인계서](session-handoff.md)와 [PR #11 회신 검토표](pr11-part1-reply-2026-10-10.md)를 먼저 확인합니다.
 
 ## 읽는 순서
 
 1. 루트 `AGENTS.md`, [프로젝트 기준선 v1.1](../PROJECT_BASELINE.md).
 2. [세션 인계서](session-handoff.md): 현재 상태·남은 결정·다음 첫 작업.
-3. [내부 코드 작업 분해](internal-code-work-packages.md)와 [R3 출처·품질 기준](source-quality-boundary.md): 구현 상태와 다음 R4 범위.
+3. [PR #11 Part 1 회신 검토](pr11-part1-reply-2026-10-10.md), [내부 코드 작업 분해](internal-code-work-packages.md)와 [R3 출처·품질 기준](source-quality-boundary.md): 최신 센서/출처 경계.
 4. [호스트 환경 결정안](host-runtime.md): OS·네이티브 프레임워크·환경변수·Small LLM 용량.
 5. [개발 전 설계 점검](pre-implementation-review.md): 빠진 계약과 노트북/Pi 검증 경계.
 6. [연동 설명서](integration.md): Part 1/2/3 흐름과 실패 경계.
@@ -19,11 +19,11 @@
 11. [릴리즈 안내](release-guide.md): 나중에 세 프로그램을 묶는 방법.
 12. [Pi↔ESP 계약](../handoff/pi5-esp32-contract.md), [Pi↔nRF 계약](../handoff/pi5-nrf54-contract.md), [시연 이해 동기화](../team/demo-sync-v1.1.md).
 
-[PR #10 리뷰 반영 기록](pr10-review-followup.md): Part 2·3는 라벨 0/null·정수 confidence를 포함한 계약 내용에 합의했습니다. 기존 formal review는 변경 요청 상태이고 보완은 로컬에만 있어 후속 PR 검토가 남습니다.
+[PR #10 리뷰 반영 기록](pr10-review-followup.md)은 당시 과정의 기록입니다. 보완 [PR #13](https://github.com/jinsan02/gonogo-aihome/pull/13)은 2026-10-10 병합됐고, Pi↔nRF 실물 결과는 [호환성 점검](compatibility.md)과 원장을 봅니다.
 
-[ESP↔Pi 계약 PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11): MQTT QoS 1 + USB 대조를 제안한 v0.2 문서는 별도 브랜치에 있습니다. Part 1 @composedly13의 답변·실물 Source hook 확인 전까지 승인된 계약으로 표시하지 않습니다. 이 브랜치의 로컬 handoff 파일은 v0.1입니다.
+[ESP↔Pi 계약 PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11): 2026-10-10 Part 1 @composedly13의 E1~E15/S1~S14 회신이 도착했습니다. [최신 회신 검토표](pr11-part1-reply-2026-10-10.md)를 먼저 읽습니다. S1 조도는 Matter 센서 구현으로 수정됐지만 Pi live 코드는 아직 MQTT lux 경로입니다. 실제 CASE/P0는 미완료이고 PR은 OPEN입니다.
 
-[Pi 내부 스키마 PR #12](https://github.com/jinsan02/gonogo-aihome/pull/12): 12개 테이블의 속성명 제안으로, 2026-10-09 현재 OPEN·CI 성공·승인 전입니다. 사용자는 리뷰를 기다리지 않고 RPi5 내부 코드를 진행한 후 피드백을 반영하기로 했습니다.
+[Pi 내부 스키마 PR #12](https://github.com/jinsan02/gonogo-aihome/pull/12): Part 3 승인과 `model_id` 형식 보완 뒤 2026-10-09 병합됐습니다. [Pi↔nRF 보완 PR #13](https://github.com/jinsan02/gonogo-aihome/pull/13)도 2026-10-10 병합됐습니다. 이는 ESP Source P0 검증 완료를 뜻하지 않습니다.
 
 시연 문서 v1.1과 프로젝트 기준선 v1.1은 서로 다른 문서의 버전입니다. Matter SDK 업그레이드를 의미하지 않습니다. 시연안이 기준선/계약과 다르면 합의가 필요합니다.
 

@@ -1,6 +1,6 @@
 # Pi 중심 3파트 연동 설명서
 
-2026-10-09 · 구현 준비안. 최종 규격은 각 handoff 계약을 따릅니다.
+2026-10-09 작성한 구현 준비안. **현재 상태는 [2026-10-10 세션 인계](session-handoff.md)와 [PR #11 회신 검토](pr11-part1-reply-2026-10-10.md)가 우선**이다. 아래 "답변 대기/실물 미검증" 일부는 당시 상태다. 최종 규격은 반영된 handoff 계약을 따른다.
 
 ## 1. 흐름과 책임
 
@@ -30,15 +30,15 @@ AI 비활성 시 feature/nRF 경로를 생략하고 검증된 Rule 경로만 사
 
 | 경계 | 현재 문서 상태 | 이번 폴더 준비 기준 | 구현 전에 확인 |
 |---|---|---|---|
-| Pi↔ESP Matter | 로컬 v0.1, [PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11) v0.2 제안·답변 대기 | A/B 독립 Controller, Fabric, credential 저장소 | ESP/chip-tool SDK pin, Endpoint/Cluster, 등록 절차 |
-| ESP→Pi Trace | PR #11 v0.2 제안·답변 대기 | MQTT QoS 1 + USB 대조 후보, 순수 `trace/1` parser 시험 | E1~E7 승인, seq/boot/device metadata, 실제 CASE Source hook |
-| Pi↔nRF | v1.0 Part 2·3 내용 합의, 후속 PR 대기 | USB 가상 시리얼, 기존 프레임·feature spec 사용 | 앱 UART·reset·전원·로그 포트 실물 확인 |
-| 센서→Pi | 10/08 시연안 | 조도 Matter → A, 압력 MQTT → B | 조도 Endpoint/Cluster, 압력 토픽/schema |
+| Pi↔ESP Matter | [PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11) OPEN, Part 1 E/S 회신 도착 | A/B 독립 Controller/Fabric 코드와 E7 SDK pin 회신 | chip-tool 실제 A/B CASE·동시 구독/P0 미실시 |
+| ESP→Pi Trace | Part 1 로컬 펌웨어 MQTT QoS 1+USB 구현·LOCAL 대조 보고 | Pi MQTT 수신·USB Kill Test 코드 | ESP→Pi 실망 송신/USB Linux DTR·RTS/CASE 출처 검증 |
+| Pi↔nRF | PR #13 병합, Pi 실물 원장 `EXP-2026-10-10-pi-nrf-01/02` | 앱 UART if02·Axon 응답 20/20 | 전원 직후 RESET 전 무응답 원인 |
+| 센서→Pi | 시연안 v1.1·Part 1 S1 수정 | 조도 **Matter** → A, 압력 MQTT → B | Pi live는 아직 MQTT lux 코드; Matter 조도 구독/환산·stale 시험 필요 |
 | Gate↔Local LLM | 시연 권장안 | Hold-only, wait/notify/ignore, 2.5초 timeout | 실행기·구조화 응답·허용 선택지 정책 |
 
 USB/BLE/UART를 동시에 기본 경로로 만들지 않습니다. 최신 nRF 계약은 USB를 앞세우고 BLE는 시연 후, ESP UART 직결은 M4 이후 확장안입니다. Part 2·3의 **내용 합의**, GitHub 보완 반영, Pi 실물 검증은 각각 다른 상태입니다.
 
-PR #10의 기존 Part 3 formal review는 **CHANGES_REQUESTED**이며, [보완안 댓글 동의](https://github.com/jinsan02/gonogo-aihome/pull/10#issuecomment-6073941694)를 확인했습니다. 보완 파일의 후속 PR 검토는 남았습니다. Windows COM3/VCOM 1의 ASCII 진단 성공 보고는 있지만 Pi 바이너리 통신·AI는 미검증입니다.
+PR #10의 당시 변경 요청과 [보완안 댓글 동의](https://github.com/jinsan02/gonogo-aihome/pull/10#issuecomment-6073941694)는 후속 [PR #13](https://github.com/jinsan02/gonogo-aihome/pull/13) 병합으로 정리됐습니다. Pi↔nRF 바이너리 프레임과 모의 Interaction+실제 Hold LLM은 2026-10-10 원장 `EXP-2026-10-10-pi-nrf-01/02`에서 부분 실물 검증했습니다. Matter/ESP 통합 검증은 아닙니다.
 
 ## 3. Pi 내부 인터페이스 준비
 
@@ -58,7 +58,7 @@ PR #10의 기존 Part 3 formal review는 **CHANGES_REQUESTED**이며, [보완안
 
 먼저 동기적인 단위 함수와 명시적 상태로 계약 테스트를 만들고, 실제 I/O를 붙일 때 async/queue 방식과 backpressure를 선택합니다. 라이브러리 선택과 설치는 별도 작업이며 이번에는 하지 않습니다.
 
-현재 `src/trace/ingest/esp_trace.py`는 메시지 형식과 device/boot/seq 상태만 검증합니다. 그 결과는 기기가 보낸 값의 구조적 유효성일 뿐, CASE 인증이나 A/B 귀속 증거는 아닙니다. MQTT 전송 및 Pi 서비스 구현은 PR #11 답변 뒤 진행합니다.
+`src/trace/ingest/esp_trace.py`의 형식·순번 검증은 기기 주장 값의 구조적 유효성일 뿐 CASE 인증이나 A/B 귀속 증거가 아닙니다. Pi MQTT 입력·서비스 코드는 생겼지만 **실제 ESP→Pi CASE Trace 수신은 아직 시험하지 않았습니다.** PR #11 회신의 S1 Matter 조도는 현재 Pi MQTT lux 입력과 다르며, 실물 구독 확인 전에는 완료로 표시하지 않습니다.
 
 ## 4. 출처·시간·실패 경계
 
@@ -74,8 +74,8 @@ PR #10의 기존 Part 3 formal review는 **CHANGES_REQUESTED**이며, [보완안
 
 ## 5. 먼저 합의할 충돌
 
-1. 시나리오 ESP 판정 표기 vs 현재 Pi Gate 계약안: 당장은 Pi 경계대로 준비하되 팀 합의 전 최종 위치로 주장하지 않습니다.
-2. ESP GPIO4/5 배치가 시연안과 계약 제안에서 반대입니다. Part 1이 실물 확인 후 계약을 맞춥니다. Pi 문서로 펌웨어 pin을 변경하지 않습니다.
+1. 판정 위치: Part 1은 PR #11 회신에서 ESP는 기록·전송만, Pi Coordinator/Gate가 최종 판정한다고 확인했습니다. 이는 실제 CASE/P0 시험 완료와 별개입니다.
+2. GPIO4/5: Part 1 보고 실물은 전구 GPIO4·LOCAL 스위치 GPIO5이고 PR #11 계약 머리 그림은 반대입니다. 계약·시연안 D8·배선 사진을 대조해 고정해야 합니다. Pi 문서만으로 펌웨어 배선을 바꾸지 않습니다.
 3. V2 LOCAL/A/B 혼합 총 30건은 기준선 A→B→A 30회 반복을 대체하지 않습니다. 각 반복이 3 CASE Command면 90건을 대조합니다.
-4. nRF 승인·앱 UART 확인 전에는 USB 실물 연결 성공을 주장하지 않습니다.
+4. nRF 앱 UART와 Pi 계약 프레임은 원장 `EXP-2026-10-10-pi-nrf-01`에서 확인했지만, ESP USB 미러 및 Matter P0는 별도입니다.
 5. Gate 임계값, 센서 schema, UI 상태 형식, Python packaging은 아직 결정하지 않았습니다.

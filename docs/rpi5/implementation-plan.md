@@ -20,6 +20,8 @@ H1/H2는 Source hook을 기다리는 동안 대역으로 준비할 수 있습니
 
 진행 기록(2026-10-09): H1 parser·순번 메모리 추적기에 더해, R1의 SQLite 원본 선저장·평가·재시작 복구, R2의 모의 수신 저장 경계, R3의 출처 주장·기록 품질 분류가 **로컬 코드**로 구현되었습니다. 저장소 계약과 55개 오프라인 테스트가 통과했습니다. 실제 MQTT/USB, 별도 quarantine, Source 인증과 H4 Kill Test는 아직 아닙니다. ESP v0.2 [PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11)과 스키마 [PR #12](https://github.com/jinsan02/gonogo-aihome/pull/12)는 피드백 대기 중이며, 리뷰를 선행 조건으로 멈추지 않고 후속 반영합니다. 다음 노트북 내부 작업은 R4 독립 A/B 자동화 골격입니다. H2 전체 서비스 조립이 완료됐다는 뜻은 아닙니다.
 
+**2026-10-10 최신 상태:** 위 문단은 10-09 당시 기록이다. R4~R8 코드는 이후 구현·push됐고 PR #12/#13은 병합됐다. Pi에서 nRF 계약 프레임과 모의 Interaction+실제 Hold LLM을 부분 검증했다(원장 `EXP-2026-10-10-pi-nrf-01/02`). Part 1이 PR #11에 E1~E15/S1~S14를 회신했으며 [검토표](pr11-part1-reply-2026-10-10.md)에 남은 결정을 분리했다. **S1 Matter 조도 미연결, 실제 ESP→Pi Trace/CASE·P0 미실시**가 현재 H3/H4의 핵심 공백이다. 위 55개는 과거 테스트 수이며 현재 전체 테스트 수로 쓰지 않는다.
+
 ## 우선 작성할 테스트
 
 - **Trace**: 필수 필드, CASE/LOCAL/GROUP 구분, 같은 Source의 상태 변화 없는 Command, 잘못된 인증 metadata, gap/duplicate/reboot.

@@ -1,6 +1,6 @@
 # 전체 시스템 호환성 점검 (Docker 없이 네이티브 실행)
 
-2026-10-09 · Part 2. 결론: **Go/No-Go는 Docker 없이 Pi에서 네이티브로 실행합니다.** 허브는 Python 표준 라이브러리만 쓰고, LLM 실행기(llama.cpp)는 C/C++ 실행 파일이라 컨테이너가 필요 없습니다. 실물 Pi에서 확인하지 않은 항목은 `[Pi 확인]`으로 표시합니다.
+2026-10-10 갱신 · Part 2. 결론: **Go/No-Go는 Docker 없이 Pi에서 네이티브로 실행합니다.** 초기 10-10 실측 표와 이후 PR #11 네트워크·Part 1 회신을 구분합니다. 이 문서의 이전 `[Pi 확인]` 표기는 아래 최신 상태/원장을 함께 봐야 합니다.
 
 ## Pi 실물 확인 (2026-10-10)
 
@@ -12,12 +12,13 @@
 | OS | Debian 13 (trixie), 커널 6.12, Python **3.13.5**, gcc **14.2**, git, ninja. cmake 없음 → `~/gonogo/venv`에 pip로 설치(sudo 불필요) |
 | 우리 코드 | git bundle로 `~/gonogo/repo`에 배포(`1631699`). **테스트 249개 전부 통과**(Windows에서 건너뛰던 실제 pty 시리얼 시험 포함), 모의 시연 결과는 노트북과 같음 |
 | llama.cpp b11172 | **GCC 14로 문제없이 빌드**(5분 15초). LLM 실측은 [모델 선정 문서](sllm-selection.md) 참고 |
-| SafeWave | docker compose 컨테이너 6개(AI 2개가 메모리 약 5GB 사용, `rp5-mqtt`가 **1883 사용**). 결정에 따라 **정지** → 1883과 메모리 7.3GB가 비었습니다. 모두 `restart=always`라 **재부팅하면 다시 켜집니다** |
+| SafeWave | docker compose 컨테이너 6개(AI 2개가 메모리 약 5GB 사용, `rp5-mqtt`가 **1883 사용**). Go/No-Go를 위해 정지했고, 2026-10-10 PR #11 Part 2 보고에서는 자동 재시작도 껐습니다. 재부팅 뒤 실제 상태는 다시 확인해야 합니다 |
 | 포트 | 8080/8081 비어 있음. SafeWave를 정지하면 1883도 비어서 우리 Mosquitto가 1883을 씁니다(결정 (a)) |
 | **nRF54LM20 DK** (원장 `EXP-2026-10-10-pi-nrf-01`) | 연결: Pi USB-A ↔ DK **DEBUGGER USB-C**. J-Link OB(1366:1069)가 VCOM 두 개를 만들고, **앱 UART는 인터페이스 02**(`ttyACM1` → udev로 `/dev/gonogo-nrf`, ModemManager 제외). 115200 8N1. 결과: 펌웨어 **0x402**, feature_spec 1·입력 68·Axon만 탑재. **포트를 다시 열어도 재부팅 없음**. 장면 B 골든 프레임과 Pi Feature Builder 출력이 골든과 일치. Axon 20/20, `p_q` 157 / `c_q` 59(공식 일치), 추론 118µs, **왕복 중앙값 10.5ms·최대 12ms**(150ms 기한의 1/12). Neuton 요청은 ERROR 6(미탑재)로 계약대로 거절 |
 | **주의: 전원을 켠 뒤 무응답** | 처음 연결하고 전원 스위치를 껐다 켠 뒤에도 두 포트 모두 응답이 없었습니다. **RESET 버튼을 누른 뒤에야** 응답했습니다. Pi를 부팅할 때 펌웨어가 저절로 시작되는지 Part 3 확인이 필요합니다. 허브는 5초마다 다시 연결을 시도하므로, 응답이 없는 동안에는 "AI 응답 없음 · 규칙만"으로 표시됩니다 |
 | Mosquitto | 2.0.21 설치. `gonogo-hub` 계정, 익명 거부, ACL 확인, 1883을 모든 주소에서 대기 |
-| 남은 것 | chip-tool(SDK 버전 E7 대기), Pi Wi-Fi/AP(S8), ESP 계정(S7) |
+| 네트워크(S8) | Pi가 공유기 **`SEDB`의 2.4GHz Wi-Fi**에 연결됐다고 Part 2가 PR #11에 보고했습니다. `192.168.0.13`은 DHCP 임시값이며 시연 전 고정 할당·재확인이 필요합니다. 앞선 유선 직결 `192.168.137.x`는 ESP 접속 주소가 아닙니다 |
+| 남은 것 | E7 SDK pin은 Part 1 회신 완료. ESP #1/#2 Pi MQTT 계정 추가·기존 허브 포함 3계정 인증은 성공했고, 비밀번호 비공개 전달은 사용자 보고상 완료됐습니다. Part 1 수신 확인·실물 ESP 접속, chip-tool 동일 connectedhomeip 버전 빌드·실제 A/B CASE와 구독, ESP USB Linux 포트, P0는 남았습니다. S1 Matter 조도 경로는 Pi live 코드에 아직 연결되지 않았습니다 |
 
 ## 구성요소별
 
@@ -26,9 +27,9 @@
 | 허브 (`rpi5/`, `src/`) | `/opt/gonogo/venv` Python, systemd | 표준 라이브러리만 사용(외부 패키지 0). Python 3.11 이상 필요(`tomllib`, `StrEnum`). Debian 13 기본 Python 3.13. CI에서 3.11·3.12·3.13 테스트 | 낮음 |
 | LLM 실행기 llama.cpp | 네이티브 `llama-server` (Docker 불필요) | 고정 버전 **b11172 (2026-09-24)**. 노트북에서 같은 빌드로 LFM2.5 로드·응답 확인. GGUF 모델 파일은 OS·CPU와 무관하게 같은 파일을 씀 | Pi에서는 **소스 빌드 권장**: `cmake -B build -DGGML_NATIVE=ON -DLLAMA_CURL=OFF && cmake --build build -j4 --target llama-server` (Cortex-A76 dotprod·fp16 활용). 공식 `ubuntu-arm64` 실행 파일도 있으나 라이브러리 의존성은 `[Pi 확인]` |
 | LLM 모델 LFM2.5-1.2B Q4_K_M | `/var/lib/gonogo/models/` | 공식 GGUF, SHA256 고정(`hub.toml`의 `model_sha256`, preflight가 검사). LFM2 구조는 b11172에서 지원 확인 | Pi 속도는 `[Pi 확인]` (아래 지연 참고) |
-| chip-tool (Matter A/B) | 네이티브, Controller별 `interactive` 세션 | connectedhomeip 빌드 산출물 | **가장 큰 위험.** ESP의 esp-matter와 같은 계열로 고정해야 함(PR #11 E7, Part 1 답변 대기). 구버전 connectedhomeip는 Debian 13의 GCC 14·Python 3.13에서 빌드가 실패할 수 있음 → 실패하면 **빌드용으로만** Debian 12 환경(컨테이너 또는 다른 기기)에서 arm64 chip-tool을 만들어 복사. 실행은 여전히 네이티브 |
+| chip-tool (Matter A/B) | 네이티브, Controller별 `interactive` 세션 | Part 1 E7 회신: connectedhomeip `9c2a63634e880b92e29b25a49543b70a4baf1572` | **아직 실물 A/B 연결·동시 OnOff 구독 미검증.** 같은 커밋으로 빌드하고 실제 출력/구독 형식을 확인한다. 빌드 실패 시 영향·대안을 검토하되 임의 SDK 업그레이드는 하지 않는다 |
 | Mosquitto | Debian 패키지 2.0.x | 사용하는 기능(`per_listener_settings`, 비밀번호 파일, ACL `%u` 패턴, `mosquitto_sub -F "%t %x"`, `--id-prefix`, 옵션 파일)은 2.0에 있음 | 낮음 |
-| nRF 시리얼 | 커널 `cdc_acm` + `termios` | Linux pty로 CI 시험. udev 이름 고정 | 앱 UART 인터페이스 번호·포트 열 때 리셋 `[Pi 확인]`, 바이너리 펌웨어는 Part 3 일정 |
+| nRF 시리얼 | 커널 `cdc_acm` + `termios` | 원장 `EXP-2026-10-10-pi-nrf-01`: 앱 UART if02·`/dev/gonogo-nrf`, 계약 프레임 실물 확인 | 포트 재열기 리셋 없음. **전원 직후 RESET 전 무응답** 원인은 Part 3 확인 대기. 이 결과는 ESP USB 미러 포트 시험이 아니다 |
 | systemd 서비스 | Debian 13 systemd | 사용한 보안 옵션은 모두 표준 | 낮음 |
 | 대시보드 | 브라우저(노트북) | 표준 HTTP + SSE, 외부 라이브러리 없음 | 낮음 |
 | 시각 동기화 | chrony(Pi) ← ESP SNTP | Debian 기본 | ESP 설정은 Part 1 (PR #11 1.6) |
