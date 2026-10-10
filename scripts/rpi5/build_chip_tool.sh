@@ -23,13 +23,11 @@ git checkout -q "$CHIP_COMMIT"
 test "$(git rev-parse HEAD)" = "$CHIP_COMMIT"
 python3 scripts/checkout_submodules.py --shallow --platform linux
 
-# Pigweed environment (gn, python deps); bootstrap only the first time.
+# Pigweed environment (gn, python deps). "-p build" installs only the core build
+# requirements: the default "all" also pulls the ESP-IDF and Zephyr sets, whose pins
+# conflict on this Python (ResolutionImpossible, 2026-10-10). Re-running is cached.
 set +u
-if [ -f .environment/activate.sh ] || [ -d .environment ]; then
-    . scripts/activate.sh
-else
-    . scripts/bootstrap.sh
-fi
+. scripts/bootstrap.sh -p build
 set -u
 
 # Same as scripts/examples/gn_build_example.sh examples/chip-tool, release build, fewer jobs.
