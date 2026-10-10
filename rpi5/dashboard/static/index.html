@@ -274,7 +274,8 @@
       bar.push(`${id} ${st}`);
     }
     const big = down ? "연결 끊김" : warn ? "누락 있음" : "정상 ✓";
-    return { big, cls: down ? "big No-Go" : warn ? "big Hold" : "big Go", sub: subs.join(" / ") + seen, bar };
+    const mock = state.mode === "mock" ? "모의 · " : "";
+    return { big, cls: down ? "big No-Go" : warn ? "big Hold" : "big Go", sub: mock + subs.join(" / ") + seen, bar };
   }
   function renderDevices(dev) {
     const parts = [];
