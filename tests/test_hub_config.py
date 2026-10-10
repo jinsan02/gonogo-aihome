@@ -31,6 +31,15 @@ class HubConfigTests(unittest.TestCase):
         self.assertEqual(settings.rule_policy().short_reversal_s, 5.0)
         self.assertFalse(settings.runtime.ai_enabled)
 
+    def test_esp_roles_take_device_ids_once_each(self) -> None:
+        doc = example()
+        doc["esp"] = {"light": "esp32s3-a1b2c3", "pressure": "esp32s3-b2b2b2", "lux": ""}
+        self.assertEqual(parse_settings(doc).esp.pressure, "esp32s3-b2b2b2")
+        for bad in ({"light": "ESP32S3-A1B2C3"}, {"light": "esp32s3-a1b2c3", "lux": "esp32s3-a1b2c3"}):
+            doc["esp"] = bad
+            with self.assertRaises(ConfigError):
+                parse_settings(doc)
+
     def test_inline_secret_is_refused(self) -> None:
         doc = example()
         doc["mqtt"]["password"] = "hunter2"

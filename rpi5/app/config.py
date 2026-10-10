@@ -121,6 +121,20 @@ class DashboardSettings:
 
 
 @dataclass(frozen=True)
+class EspSettings:
+    """Which ESP32-S3 plays which demo role (``device_id``, contract 5.1.3).
+
+    Display only: the screen keeps a row per role even before the device is
+    heard. Empty = not known yet; the role is then taken from the topic the
+    device publishes on (trace / pressure / lux).
+    """
+
+    light: str = ""      # ESP #1: Matter light, Trace + LOCAL
+    pressure: str = ""   # ESP #2: FSR406 under the pillow -> automation B
+    lux: str = ""        # ESP #3: BH1750 -> automation A
+
+
+@dataclass(frozen=True)
 class HubSettings:
     runtime: RuntimeSettings
     rule: RuleSettings
@@ -132,6 +146,7 @@ class HubSettings:
     nrf: NrfSettings
     llm: LlmSettings
     dashboard: DashboardSettings
+    esp: EspSettings = EspSettings()
 
     @property
     def run_mode(self) -> RunMode:
@@ -160,6 +175,7 @@ class HubSettings:
 
 _SECRET_KEYS = re.compile(r"(password|secret|token|api_key)$")
 _HEX16 = re.compile(r"[0-9A-Fa-f]{16}\Z")
+_DEVICE_ID = re.compile(r"esp32s3-[0-9a-f]{6}\Z")
 
 
 def _build(cls, section: str, data: dict[str, Any], **extra):
@@ -191,7 +207,7 @@ def parse_settings(document: dict[str, Any]) -> HubSettings:
     if document.get("config_version") != 1:
         raise ConfigError("config_version must be 1")
     known = {"config_version", "runtime", "rule", "safety", "automation", "controllers",
-             "matter", "mqtt", "nrf", "llm", "dashboard"}
+             "matter", "mqtt", "nrf", "llm", "dashboard", "esp"}
     unknown = set(document) - known
     if unknown:
         raise ConfigError(f"unknown sections: {', '.join(sorted(unknown))}")
@@ -245,7 +261,13 @@ def parse_settings(document: dict[str, Any]) -> HubSettings:
         nrf=_build(NrfSettings, "nrf", document.get("nrf", {})),
         llm=_build(LlmSettings, "llm", document.get("llm", {})),
         dashboard=_build(DashboardSettings, "dashboard", document.get("dashboard", {})),
+        esp=_build(EspSettings, "esp", document.get("esp", {})),
     )
+    esp_ids = [v for v in (settings.esp.light, settings.esp.pressure, settings.esp.lux) if v]
+    if any(not _DEVICE_ID.fullmatch(v) for v in esp_ids):
+        raise ConfigError("[esp] device ids must look like esp32s3-<6 lowercase hex>")
+    if len(set(esp_ids)) != len(esp_ids):
+        raise ConfigError("[esp] one device cannot play two roles")
     if settings.matter.session not in ("interactive", "per_command"):
         raise ConfigError("matter.session must be interactive or per_command")
     if settings.matter.light_view not in ("subscription", "trace"):

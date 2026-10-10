@@ -114,7 +114,7 @@ class LiveAssemblyTests(unittest.TestCase):
         self.live.router.route(MqttMessage(topic, doc % 0))
         self.live.router.route(MqttMessage(topic, doc % 2))
         self.live.step(0.0)
-        esp = self.live.status()["esp"]["esp32s3-a1b2c3"]
+        esp = next(r for r in self.live.status()["esp"] if r["device_id"] == "esp32s3-a1b2c3")
         self.assertEqual((esp["rssi"], esp["last_seq"], esp["trace_dropped"]), (-61, 9, 2))
         notes = [(e.data["state"], e.data["detail"]) for e in self.kinds("input_status")
                  if e.data["source"] == "esp:esp32s3-a1b2c3"]

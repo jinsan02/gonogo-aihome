@@ -31,6 +31,11 @@
   .Go { color: var(--go); } .No-Go { color: var(--nogo); } .Hold { color: var(--hold); }
   .bulb-on { color: #ffd84a; } .bulb-off { color: var(--dim); }
   .timeline { grid-column: 1 / -1; }
+  .esp { grid-column: span 2; }
+  .esp ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; }
+  .esp li { padding: 4px 0; border-top: 1px solid var(--line); color: var(--dim); }
+  .esp li b { color: var(--text); margin-right: 6px; }
+  .esp li .st { font-weight: 700; margin-right: 6px; }
   table { width: 100%; border-collapse: collapse; font-size: 15px; }
   th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
   th { color: var(--dim); font-weight: 600; font-size: 13px; }
@@ -51,7 +56,7 @@
   .timeline .scroll { overflow-x: auto; }
   @media (max-width: 700px) {
     main { padding: 12px 16px; }
-    .decision { grid-column: 1 / -1; }
+    .decision, .esp { grid-column: 1 / -1; }
   }
 </style>
 </head>
@@ -71,7 +76,7 @@
   <section class="card decision"><h2>판정</h2><div class="big" id="decision">—</div><div class="sub" id="reason">&nbsp;</div></section>
   <section class="card"><h2>반복 위험 · confidence</h2><div class="big" id="risk">—</div><div class="sub" id="aiSub">&nbsp;</div></section>
   <section class="card"><h2>Tiny AI 연결 (nRF54)</h2><div class="big" id="nrf">—</div><div class="sub" id="nrfSub">&nbsp;</div></section>
-  <section class="card"><h2>Trace 송신 (ESP32-S3)</h2><div class="big" id="esp">—</div><div class="sub" id="espSub">&nbsp;</div></section>
+  <section class="card esp"><h2>ESP32-S3 3대 (전구 · 압력 · 조도)</h2><div class="big" id="esp">—</div><ul id="espList"></ul><div class="sub" id="espSub">&nbsp;</div></section>
   <section class="card"><h2>Small LLM (Hold만)</h2><div class="big" id="llm">호출 없음</div><div class="sub" id="llmSub">&nbsp;</div></section>
   <section class="card"><h2>처리 결과</h2><div class="big" id="action">개입 없음</div><div class="sub" id="actionSub">현재 Matter 명령은 차단하지 않습니다</div></section>
   <section class="card"><h2>자동화 A (재실 → ON, 연동)</h2><div class="big" id="autoA">동작 중</div><div class="sub">정지 대상은 A의 다음 명령뿐</div></section>
@@ -254,28 +259,46 @@
     return { ok: true, short: `호환 ✓${rtt}`, big: "호환 ✓",
       sub: `${mock}fw ${x.fw_build} · spec ${x.feature_spec}/입력 ${x.n_features} · ${engines} ${x.model_id || ""}${rtt}` };
   }
-  // Contract 8: online, RSSI, trace_dropped, last_seq per ESP, plus seq gaps the Pi saw.
-  // "online" is reachability only; it is not a new CASE Source observation.
-  function espView(esp, seq) {
-    const ids = Object.keys(esp || {});
+  // Contract 8 per board: online, RSSI, trace_dropped, last_seq; sensors also show their
+  // latest value. "online" is reachability only, not a new CASE Source observation.
+  const ESP_ROLE = { light: "#1 전구", pressure: "#2 압력", lux: "#3 조도" };
+  const ESP_HEALTH = { ok: ["정상", "Go"], no_status: ["상태 메시지 없음", "Hold"], never_seen: ["미수신", "No-Go"],
+    offline: ["오프라인", "No-Go"], status_stale: ["상태 끊김", "No-Go"], value_stale: ["센서 값 끊김", "No-Go"],
+    unassigned: ["역할 없음", "Hold"] };
+  function espRow(x) {
+    const [label, cls] = ESP_HEALTH[x.health] || [x.health, "Hold"];
+    const bits = [];
+    if (x.rssi != null) bits.push(`RSSI ${x.rssi}dBm`);
+    if (x.role === "light") {
+      bits.push(`seq ${x.last_seq ?? "—"}`, `기기 버림 ${x.trace_dropped ?? "—"}`);
+      if (x.fabrics != null) bits.push(`Fabric ${x.fabrics}`);
+      if (x.message_age_s != null) bits.push(`마지막 Trace ${Math.round(x.message_age_s)}초 전`);
+    } else if (x.role) {
+      if (x.value != null) bits.push(`값 ${x.value} (${x.message_age_s.toFixed(1)}초 전)`);
+    } else if (x.topics) bits.push(`토픽 ${x.topics.join(",")}`);
+    if (x.unexpected_topics) bits.push(`다른 토픽 ${x.unexpected_topics.join(",")}`);
+    if (x.status_age_s != null && x.health !== "ok") bits.push(`상태 ${Math.round(x.status_age_s)}초 전`);
+    const id = x.device_id ? `${x.device_id}${x.configured ? "" : " (자동 인식)"}` : "device_id 미정";
+    const li = document.createElement("li");
+    li.innerHTML = `<b></b><span class="st ${cls}"></span><span></span>`;
+    li.children[0].textContent = ESP_ROLE[x.role] || "기타";
+    li.children[1].textContent = label;
+    li.children[2].textContent = [id, ...bits].join(" · ");
+    return { li, ok: x.health === "ok", bad: cls === "No-Go", warn: (x.trace_dropped || 0) > 0,
+      bar: `${ESP_ROLE[x.role] || x.device_id} ${label}` };
+  }
+  function espView(rows, seq) {
+    rows = Array.isArray(rows) ? rows : [];
     const gaps = (seq && seq.gap) || 0, filled = (seq && seq.late_fill) || 0;
-    const seen = gaps ? ` · 수신 seq 누락 ${gaps}건${filled ? `(나중에 채움 ${filled})` : ""}` : "";
-    if (!ids.length) return { big: "상태 없음", cls: "big", sub: `상태 메시지 미수신${seen}`, bar: [] };
-    let down = false, warn = gaps > filled;
-    const subs = [], bar = [];
-    for (const id of ids) {
-      const x = esp[id];
-      const st = !x.online ? "오프라인" : x.stale ? `상태 ${Math.round(x.age_s)}초 미수신` : "온라인";
-      down = down || !x.online || x.stale;
-      warn = warn || (x.trace_dropped || 0) > 0;
-      const rssi = x.rssi != null ? `RSSI ${x.rssi}dBm` : "RSSI 없음";
-      const fab = x.fabrics != null ? ` · Fabric ${x.fabrics}` : "";
-      subs.push(`${id} ${st} · ${rssi} · seq ${x.last_seq ?? "—"} · 기기 버림 ${x.trace_dropped ?? "—"}${fab}`);
-      bar.push(`${id} ${st}`);
-    }
-    const big = down ? "연결 끊김" : warn ? "누락 있음" : "정상 ✓";
-    const mock = state.mode === "mock" ? "모의 · " : "";
-    return { big, cls: down ? "big No-Go" : warn ? "big Hold" : "big Go", sub: mock + subs.join(" / ") + seen, bar };
+    const made = rows.map(espRow);
+    const roles = rows.filter((x) => x.role);
+    const ok = made.filter((m, i) => rows[i].role && m.ok).length;
+    const bad = made.some((m) => m.bad), warn = made.some((m) => m.warn) || gaps > filled;
+    const seen = gaps ? `Pi 수신 seq 누락 ${gaps}건${filled ? `(나중에 채움 ${filled})` : ""}` : "Pi 수신 seq 누락 없음";
+    return { big: `${ok} / ${roles.length || 3} 정상${warn ? " · 누락 있음" : ""}`,
+      cls: bad ? "big No-Go" : warn || ok < roles.length ? "big Hold" : "big Go",
+      items: made.map((m) => m.li), bar: made.map((m) => m.bar),
+      sub: (state.mode === "mock" ? "모의 기기 · " : "") + seen };
   }
   function renderDevices(dev) {
     const parts = [];
@@ -294,6 +317,7 @@
     parts.push(...e.bar);
     $("esp").textContent = e.big;
     $("esp").className = e.cls;
+    $("espList").replaceChildren(...e.items);
     $("espSub").textContent = e.sub;
     if (dev.input_errors) parts.push(`입력 오류 ${dev.input_errors}`);
     if (state.listener_errors) parts.push(`기록 오류 ${state.listener_errors}`);

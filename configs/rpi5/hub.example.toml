@@ -77,6 +77,13 @@ status_topic = "gonogo/v1/+/status"       # PR #11 5.1.5 (retained, Last Will of
 username = "gonogo-hub"            # read-only ACL user (deploy/rpi5/mqtt/gonogo.acl.example)
 password_file = "/etc/gonogo/mqtt-hub.pw"   # 0640 root:gonogo; never put the password here
 
+[esp]
+# device_id per demo board (esp32s3-<MAC 뒤 6자리 소문자>, PR #11 S7). Display only:
+# the screen keeps a row per role; empty = learn it from the topic the board publishes on.
+light = ""        # ESP #1: Matter light, Trace + LOCAL
+pressure = ""     # ESP #2: FSR406 -> automation B
+lux = ""          # ESP #3: BH1750 -> automation A
+
 [nrf]
 device = "/dev/gonogo-nrf"
 baud = 115200

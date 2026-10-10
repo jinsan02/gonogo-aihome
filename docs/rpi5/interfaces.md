@@ -49,6 +49,7 @@
 | `ChipToolSession.send` | `CommandIntent`, 시각 | `CommandOutcome`(수락 여부, 지연) | 시간 초과·종료는 실패 결과로 반환 |
 | `MqttRouter.route` | MQTT 메시지 | 처리한 종류 | 메시지 하나의 오류는 `input_error`로 남기고 다음 메시지를 처리 |
 | `EspStatusBoard.update` | `device_id`, 상태 메시지(계약 5.4), 시각 | 일지에 남길 (state, detail) 목록 | 형식이 틀린 필드는 버림. Last Will(`online` 하나)은 마지막 값을 유지. `boot_id`가 바뀌면 카운터를 새로 시작. `online`은 도달 여부일 뿐 새 CASE 출처 관측이 아님 |
+| `EspStatusBoard.observe` / `EspStatusBoard.view` | `device_id`, 토픽 종류(trace/pressure/lux), 시각, 센서 값 / 시각 | 없음 / 역할별 행(전구·압력·조도 + 역할 없는 기기) | `[esp]` 설정이 비면 토픽으로 역할을 정함. 아무 신호가 없어도 역할별 행은 `never_seen`으로 남음. 추적 기기 수는 16대로 제한 |
 | `load_settings` | `hub.toml` 경로 | `HubSettings` | 모르는 키·잘못된 값은 `ConfigError` |
 
 ## 4. 오프라인 (학습 데이터)

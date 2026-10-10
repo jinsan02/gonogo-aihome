@@ -38,6 +38,8 @@ from trace.recorder import SQLiteTraceRecorder  # noqa: E402
 SCHEMA = ROOT / "configs" / "rpi5" / "internal-schema-v0.1.sql"
 # Scripted answers use the same {"pattern", "action"} schema as the real model.
 SCRIPTED_PATTERN = {"wait": "one_change", "notify": "back_and_forth", "ignore": "one_change"}
+# Mock device ids for the three ESP rows (format of contract 5.1.3; not real boards).
+MOCK_ESP = {"light": "esp32s3-a1b2c3", "pressure": "esp32s3-0000b2", "lux": "esp32s3-0000c3"}
 
 
 def fixture_p_q(features: bytes) -> int:
@@ -92,11 +94,16 @@ def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
               utc_clock=lambda: MOCK_EPOCH + timedelta(seconds=clock()))
     room.hub = hub
     room.before_tick.append(spawn.run_due)
-    esp = EspStatusBoard()
+    esp = EspStatusBoard(MOCK_ESP)
 
     def esp_status() -> dict:
-        esp.update(room.light.device_id, room.light.status(), clock())  # mock: fresh each refresh
-        return {"esp": esp.view(clock())}
+        # Mock boards are fresh at every refresh; sensor rows show the room's mock values.
+        now = clock()
+        esp.update(room.light.device_id, room.light.status(), now)
+        for role, value in (("pressure", room.pressure), ("lux", room.lux)):
+            esp.update(MOCK_ESP[role], {"online": True, "fw_version": "mock", "fabrics": 0}, now)
+            esp.observe(MOCK_ESP[role], role, now, value)
+        return {"esp": esp.view(now)}
 
     hub.status_providers.append(esp_status)
     if supervisor is not None:

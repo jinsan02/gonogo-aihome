@@ -37,7 +37,7 @@ from .config import HubSettings
 from .esp_status import EspStatusBoard
 from .hub import Hub, HubConfig
 from .journal import EventJournal
-from .mqtt_input import MosquittoSubscriber, MqttRouter
+from .mqtt_input import MosquittoSubscriber, MqttRouter, parse_sensor_value
 from .nrf_link import link_view, maintain_link
 
 SCHEMA = Path(__file__).resolve().parents[2] / "configs" / "rpi5" / "internal-schema-v0.1.sql"
@@ -123,7 +123,7 @@ class LiveHub:
             "chip_tool": sessions,
             "light_view": self.light_view,
             "nrf": link_view(self.nrf, kind="device", configured=self.open_nrf is not None),
-            "esp": {} if self.esp is None else self.esp.view(self.clock()),
+            "esp": [] if self.esp is None else self.esp.view(self.clock()),
             "llm": None if self.llm is None else self.llm.status(),
         }
 
@@ -170,7 +170,12 @@ class LiveHub:
             self.hub.note("input_status", source=source, state=state, detail=detail)
         for message in self.subscriber.drain():
             try:
-                self.router.route(message)
+                kind = self.router.route(message)
+                if self.esp is not None and kind in ("trace", "pressure", "lux"):
+                    parts = message.topic.split("/")
+                    value = None if kind == "trace" else parse_sensor_value(message.payload)
+                    if len(parts) >= 3:
+                        self.esp.observe(parts[2], kind, now, value)
             except Exception as exc:  # noqa: BLE001 - one bad message must not drop the batch
                 self.input_errors += 1
                 self.hub.note("input_error", topic=message.topic, error=exc.__class__.__name__,
@@ -348,7 +353,9 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
              p0_evidence=settings.runtime.p0_evidence or None)
 
     mqtt = settings.mqtt
-    esp = EspStatusBoard()
+    esp = EspStatusBoard(
+        {"light": settings.esp.light, "pressure": settings.esp.pressure, "lux": settings.esp.lux},
+        sensor_stale_s=settings.automation.sensor_stale_after_s)
     status_queue_put = status.put
     subscriber = MosquittoSubscriber(
         mqtt, [mqtt.trace_topic, mqtt.pressure_topic, mqtt.lux_topic, mqtt.status_topic],
