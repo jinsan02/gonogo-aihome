@@ -1,7 +1,7 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # Build chip-tool on the Pi at the connectedhomeip commit Part 1's firmware uses (PR #11 E7).
 #
-#   sh scripts/rpi5/build_chip_tool.sh            # ~/gonogo/connectedhomeip -> ~/gonogo/bin/chip-tool
+#   bash scripts/rpi5/build_chip_tool.sh            # ~/gonogo/connectedhomeip -> ~/gonogo/bin/chip-tool
 #
 # Needs (once, with sudo, by the user): libssl-dev libdbus-1-dev libglib2.0-dev
 # libavahi-client-dev libgirepository1.0-dev libcairo2-dev libreadline-dev
