@@ -23,6 +23,14 @@
  */
 void app_button_init();
 
+/** Install the Source Attribution hook
+ *
+ * Every OnOff command on the light endpoint is queued as an Interaction Trace record with the
+ * fabric and the authenticated subject it came from. Commands are always processed normally.
+ * Call after `worker_start()`.
+ */
+void app_source_hook_init();
+
 /** Initialize the bulb driver
  *
  * Drives the bulb pin to its OFF level. Call this first at boot so the bulb does not flash at power-up.

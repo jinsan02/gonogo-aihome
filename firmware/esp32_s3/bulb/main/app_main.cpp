@@ -175,6 +175,7 @@ extern "C" void app_main()
 
     /* Interaction Trace worker first, then the inputs that feed it */
     worker_start();
+    app_source_hook_init();
     app_button_init();
 
 #if CONFIG_ENABLE_CHIP_SHELL

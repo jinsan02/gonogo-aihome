@@ -43,6 +43,14 @@ idf.py -B ~/gonogo-build/bulb -p <PORT> flash monitor
 
 업로드와 로그는 보드의 'COM'(CH343) 표기 USB-C를 씁니다. 직렬 콘솔 입력도 이 단자로만 받습니다.
 
+전구 노드는 OnOff 명령과 벽 스위치 누름마다 직렬에 `TRACE {json}` 한 줄을 냅니다(공통 계약 A.7.1). 이 JSON을 만드는 코드는 PC에서 따로 시험할 수 있습니다.
+
+```bash
+cd firmware/esp32_s3/bulb
+cc -std=c11 -Wall -Wextra -Imain -o /tmp/host_trace_format test/host_trace_format.c main/trace_format.c
+/tmp/host_trace_format
+```
+
 압력 노드는 esp-matter 없이 ESP-IDF만으로 빌드합니다.
 
 ```bash
