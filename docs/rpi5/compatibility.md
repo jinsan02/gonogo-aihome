@@ -2,6 +2,20 @@
 
 2026-10-09 · Part 2. 결론: **Go/No-Go는 Docker 없이 Pi에서 네이티브로 실행합니다.** 허브는 Python 표준 라이브러리만 쓰고, LLM 실행기(llama.cpp)는 C/C++ 실행 파일이라 컨테이너가 필요 없습니다. 실물 Pi에서 확인하지 않은 항목은 `[Pi 확인]`으로 표시합니다.
 
+## Pi 실물 확인 (2026-10-10)
+
+노트북과 유선 직결로 연결했습니다(Windows 인터넷 연결 공유, Pi `192.168.137.x`). 모두 읽기 전용으로 확인했고, 설치는 `~/gonogo` 한 곳에만 했습니다.
+
+| 항목 | 결과 |
+|---|---|
+| 하드웨어 | Raspberry Pi 5 Model B Rev 1.1, RAM 7.9GB, **NVMe** 234GB(여유 143GB), 공식 전원 5.10V, `throttled=0x0` |
+| OS | Debian 13 (trixie), 커널 6.12, Python **3.13.5**, gcc **14.2**, git, ninja. cmake 없음 → `~/gonogo/venv`에 pip로 설치(sudo 불필요) |
+| 우리 코드 | git bundle로 `~/gonogo/repo`에 배포(`1631699`). **테스트 249개 전부 통과**(Windows에서 건너뛰던 실제 pty 시리얼 시험 포함), 모의 시연 결과는 노트북과 같음 |
+| llama.cpp b11172 | **GCC 14로 문제없이 빌드**(5분 15초). LLM 실측은 [모델 선정 문서](sllm-selection.md) 참고 |
+| SafeWave | docker compose 컨테이너 6개(AI 2개가 메모리 약 5GB 사용, `rp5-mqtt`가 **1883 사용**). 결정에 따라 **정지** → 1883과 메모리 7.3GB가 비었습니다. 모두 `restart=always`라 **재부팅하면 다시 켜집니다** |
+| 포트 | 8080/8081 비어 있음. SafeWave를 정지하면 1883도 비어서 우리 Mosquitto가 1883을 씁니다(결정 (a)) |
+| 남은 것 | mosquitto·mosquitto-clients(apt, sudo 필요), chip-tool(SDK 버전 E7 대기), systemd 등록(mlock은 서비스의 `LimitMEMLOCK`으로) |
+
 ## 구성요소별
 
 | 구성요소 | Pi 실행 방식 | 호환성 근거 | 위험·조치 |
