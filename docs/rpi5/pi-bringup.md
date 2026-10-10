@@ -14,6 +14,9 @@
 2. `sudo sh scripts/rpi5/install.sh` → 출력 검토 → `sudo sh scripts/rpi5/install.sh --apply`.
 3. `/etc/gonogo/runtime.env`에 운영 토큰 생성, `/etc/gonogo/hub.toml` 편집.
 4. MQTT 사용자: `sudo mosquitto_passwd -c /etc/mosquitto/gonogo.passwd gonogo-hub`, 각 ESP `device_id` 사용자 추가. 허브 비밀번호는 `/etc/gonogo/mqtt-hub.pw`(0640 root:gonogo). `sudo systemctl restart mosquitto`.
+   - **비밀번호 파일 소유자는 `mosquitto:root`, 권한 0600**으로 둡니다. Mosquitto 2.0.21은 그룹이 root가 아니면 경고하고, 이후 버전은 파일을 거부할 예정입니다.
+   - 비밀번호는 명령줄에 쓰지 않습니다. `사용자:비밀번호` 평문 파일을 만든 뒤 `mosquitto_passwd -U`로 해시합니다.
+   - **2026-10-10 실물 Pi(`~/gonogo` 구성)**: `gonogo-hub` 계정을 만들고 비밀번호를 `~/gonogo/config/mqtt-hub.pw`(0600)에 넣었습니다. 확인 결과: 익명 접속 거부, 허브 계정 접속 성공, ACL에 따라 허브가 기기 trace 토픽에 쓰는 것은 차단, 노트북에서 1883 접속 가능. ESP 계정은 PR #11 S7 답변을 받은 뒤 추가합니다.
 
 ## 2. Controller A/B 등록 (계약 2.3)
 
