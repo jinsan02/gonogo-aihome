@@ -77,7 +77,8 @@ def journal_breaks(events: Iterable[dict]) -> list[Break]:
         source, state = str(data.get("source", "")), data.get("state")
         if source == "mqtt":
             key, down, device = "mqtt", state != "connected", None
-        elif source.startswith("esp:"):
+        elif source.startswith("esp:") and state in ("online", "offline"):
+            # Other ESP notes (e.g. trace_dropped) are not reachability changes.
             key, down, device = source, state == "offline", source[4:]
         else:
             continue

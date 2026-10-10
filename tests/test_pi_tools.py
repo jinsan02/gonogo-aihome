@@ -10,6 +10,7 @@ import contextlib
 import io
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from uuid import uuid4
@@ -85,6 +86,7 @@ class KillTestHarness:
         self.misattribute_at = misattribute_at
         self.drop_at = drop_at
         self.duplicate_at = duplicate_at
+        self.usb: list[bytes] = []
 
     def send(self, controller: str, command: str) -> CommandOutcome:
         index = self.n
@@ -93,6 +95,8 @@ class KillTestHarness:
         if index == self.misattribute_at:
             source = "beta" if controller == "alpha" else "alpha"
         payload = self.light.apply(source, command)
+        # USB mirror (contract 5.1.8): every Trace the device made, between log lines.
+        self.usb += [b"I (1234) wifi: rssi -52\r", b"TRACE " + payload + b"\r"]
         if index != self.drop_at:
             self.pending.append((self.clock(), payload))
             if index == self.duplicate_at:
@@ -147,6 +151,79 @@ class KillTestToolTests(unittest.TestCase):
         result = self.run_tool(harness, cycles=1)
         self.assertEqual(result["non_case_traces"], 1)
         self.assertTrue(result["passed"])
+
+
+class KillTestMirrorTests(unittest.TestCase):
+    """Contract 6.4: ESP USB mirror vs MQTT, keyed by (device_id, boot_id, seq)."""
+
+    def run_tool(self, harness: KillTestHarness, mirror=None) -> dict:
+        return kill_test.run_kill_test(
+            send=harness.send, collect=harness.collect, expected=EXPECTED, cycles=10,
+            gap_s=2.0, clock=harness.clock, mirror=mirror or (lambda: harness.usb))
+
+    def test_clean_run_matches_the_mirror(self) -> None:
+        result = self.run_tool(KillTestHarness(duplicate_at=4))
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["contract_6_4"], "mqtt+usb")
+        self.assertEqual((result["mirror"]["mirror_traces"], result["mirror"]["mqtt_traces"]),
+                         (30, 30))
+
+    def test_trace_printed_but_never_delivered_is_named(self) -> None:
+        harness = KillTestHarness(drop_at=7)
+        result = self.run_tool(harness)
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["mirror"]["missing_in_mqtt"], [["esp32s3-a1b2c3", "5e1f0a3c", 8]])
+
+    def test_mirror_line_lost_and_device_seq_hole_fail(self) -> None:
+        harness = KillTestHarness()
+        result = self.run_tool(harness, mirror=lambda: [
+            line for line in harness.usb if b'"seq":5,' not in line])
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["mirror"]["missing_in_mirror"], [["esp32s3-a1b2c3", "5e1f0a3c", 5]])
+        self.assertEqual(result["mirror"]["device_seq_gaps"], 1)
+
+    def test_source_differs_between_paths(self) -> None:
+        harness = KillTestHarness()
+        result = self.run_tool(harness, mirror=lambda: [
+            line.replace(b'"command_kind":"ON"', b'"command_kind":"OFF"', 1)
+            if b'"seq":3,' in line else line for line in harness.usb])
+        self.assertEqual(result["mirror"]["source_mismatch"], [["esp32s3-a1b2c3", "5e1f0a3c", 3]])
+        self.assertFalse(result["passed"])
+
+    def test_without_mirror_the_report_says_mqtt_only(self) -> None:
+        harness = KillTestHarness()
+        result = kill_test.run_kill_test(send=harness.send, collect=harness.collect,
+                                         expected=EXPECTED, cycles=1, gap_s=2.0,
+                                         clock=harness.clock)
+        self.assertEqual((result["contract_6_4"], result["passed"]), ("mqtt_only", True))
+
+    def test_console_bytes_split_anywhere_become_lines(self) -> None:
+        splitter = kill_test.LineSplitter(limit=16)
+        lines = []
+        for chunk in (b"TRA", b"CE {\"a\"", b": 1}\r\nlog\n", b"x" * 20, b"\nTRACE {}"):
+            lines += splitter.feed(chunk)
+        self.assertEqual(kill_test.mirror_payloads(lines), [b'{"a": 1}'])
+        self.assertEqual(splitter.overflows, 1)
+
+    @unittest.skipUnless(hasattr(__import__("os"), "openpty"), "needs a POSIX pty")
+    def test_reader_on_a_serial_port(self) -> None:
+        import os
+
+        from model.clients.serial_posix import PosixSerialTransport
+
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master)
+        reader = kill_test.MirrorReader(PosixSerialTransport(os.ttyname(slave)))
+        os.close(slave)
+        reader.start()
+        os.write(master, b"boot log\r\nTRACE {\"seq\": 1}\r\n")
+        deadline = time.monotonic() + 2
+        lines: list[bytes] = []
+        while len(lines) < 2 and time.monotonic() < deadline:
+            lines += reader.drain()
+            time.sleep(0.02)
+        lines += reader.stop()
+        self.assertEqual(kill_test.mirror_payloads(lines), [b'{"seq": 1}'])
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@ for path in (ROOT / "src", ROOT):
 
 from agent import HoldService  # noqa: E402
 from model.clients import NrfInferenceClient  # noqa: E402
+from rpi5.app.esp_status import EspStatusBoard  # noqa: E402
 from rpi5.app.hub import Hub, HubConfig, HubEvent  # noqa: E402
 from rpi5.app.nrf_link import NrfLink, link_view  # noqa: E402
 from rpi5.mocks.clock import VirtualClock  # noqa: E402
@@ -91,6 +92,13 @@ def build(db_path: str, *, ai: bool, llm: bool, llm_answer: str | None = None,
               utc_clock=lambda: MOCK_EPOCH + timedelta(seconds=clock()))
     room.hub = hub
     room.before_tick.append(spawn.run_due)
+    esp = EspStatusBoard()
+
+    def esp_status() -> dict:
+        esp.update(room.light.device_id, room.light.status(), clock())  # mock: fresh each refresh
+        return {"esp": esp.view(clock())}
+
+    hub.status_providers.append(esp_status)
     if supervisor is not None:
         hub.status_providers.append(lambda: {"llm": supervisor.status()})
         hub.llm_supervisor = supervisor

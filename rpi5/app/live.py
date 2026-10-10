@@ -34,6 +34,7 @@ from model.clients import NrfInferenceClient
 from trace.recorder import SQLiteTraceRecorder, TraceTransport
 
 from .config import HubSettings
+from .esp_status import EspStatusBoard
 from .hub import Hub, HubConfig
 from .journal import EventJournal
 from .mqtt_input import MosquittoSubscriber, MqttRouter
@@ -106,7 +107,7 @@ class LiveHub:
     _next_session_check: float = 0.0
     mqtt_state: str = "starting"
     input_errors: int = 0
-    devices_online: dict | None = None
+    esp: EspStatusBoard | None = None
     llm: LlmSupervisor | None = None
 
     def status(self) -> dict[str, Any]:
@@ -122,7 +123,7 @@ class LiveHub:
             "chip_tool": sessions,
             "light_view": self.light_view,
             "nrf": link_view(self.nrf, kind="device", configured=self.open_nrf is not None),
-            "esp": dict(self.devices_online or {}),
+            "esp": {} if self.esp is None else self.esp.view(self.clock()),
             "llm": None if self.llm is None else self.llm.status(),
         }
 
@@ -226,13 +227,12 @@ class LiveHub:
         self.recorder.close()
 
 
-def _device_status(online: dict, put: Callable[[tuple], None], device: str, status: dict) -> None:
-    """Track ESP online state; journal each change (export treats offline as an outage)."""
+def _device_status(board: EspStatusBoard, put: Callable[[tuple], None], device: str,
+                   status: dict, now: float) -> None:
+    """Keep the contract-8 ESP view; journal online changes and new trace_dropped."""
 
-    now_online = bool(status["online"])
-    if online.get(device) != now_online:
-        put((f"esp:{device}", "online" if now_online else "offline", ""))
-    online[device] = now_online
+    for state, detail in board.update(device, status, now):
+        put((f"esp:{device}", state, detail))
 
 
 def _register_bindings(recorder: SQLiteTraceRecorder, settings: HubSettings) -> list[str]:
@@ -348,7 +348,7 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
              p0_evidence=settings.runtime.p0_evidence or None)
 
     mqtt = settings.mqtt
-    online: dict = {}
+    esp = EspStatusBoard()
     status_queue_put = status.put
     subscriber = MosquittoSubscriber(
         mqtt, [mqtt.trace_topic, mqtt.pressure_topic, mqtt.lux_topic, mqtt.status_topic],
@@ -360,13 +360,13 @@ def build_live(settings: HubSettings, factories: LiveFactories | None = None,
         on_trace=lambda payload: hub.on_trace(payload, TraceTransport.MQTT),
         on_pressure=lambda value: automation_b.on_pressure(value, clock()),
         on_lux=lambda value: automation_a.on_lux(value, clock()),
-        on_status=lambda device, status: _device_status(online, status_queue_put, device, status),
+        on_status=lambda device, doc: _device_status(esp, status_queue_put, device, doc, clock()),
     )
     subscriber.start()
     live = LiveHub(hub, recorder, automation_a, automation_b, senders, subscriber, router,
                    nrf, clock, status, sessions, journal, settings.matter.light_view,
                    settings.matter.subscribe_max_interval_s, open_nrf,
-                   settings.nrf.timeout_ms / 1000, devices_online=online, llm=supervisor)
+                   settings.nrf.timeout_ms / 1000, esp=esp, llm=supervisor)
     hub.status_providers.append(live.status)
     if supervisor is not None:
         supervisor.start(settings.llm.health_interval_s)

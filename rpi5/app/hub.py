@@ -110,6 +110,7 @@ class Hub:
         self.episode_id = uuid4()
         self.scene: str | None = None
         self.decision_counts = {d.value: 0 for d in Decision}
+        self.sequence_counts: dict[str, int] = {}  # per-Trace seq status (gap = lost Trace)
         self.ai_enabled = nrf is not None
         self._ai_operator_off = False
         self.light_on: bool | None = None
@@ -153,6 +154,9 @@ class Hub:
         receipt_id = self._ingress.accept(payload, transport)
         self._recorder.process_pending()
         stored = self._recorder.get_assessment(receipt_id)
+        if stored is not None and stored.sequence_status:
+            key = stored.sequence_status
+            self.sequence_counts[key] = self.sequence_counts.get(key, 0) + 1
         if stored is None or not stored.is_new_interaction:
             self._emit(
                 "trace_not_judged", receipt_id=str(receipt_id),
@@ -473,6 +477,7 @@ class Hub:
             "scene": self.scene,
             "episode_id": str(self.episode_id),
             "decisions": dict(self.decision_counts),
+            "sequence": dict(self.sequence_counts),
             "llm_calls_scene": self._hold.calls_scene,
             "llm_calls_total": self._hold.calls_total,
             "a_paused_until": a.paused_until_mono_s if a else None,

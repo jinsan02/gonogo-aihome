@@ -63,6 +63,8 @@ BOUNDARIES = {
     "matter.controllers.chip_tool_interactive:ChipToolSession.send": (("self", "intent", "now_s"),
                                                                       "CommandOutcome"),
     "rpi5.app.mqtt_input:MqttRouter.route": (("self", "message"), "str"),
+    "rpi5.app.esp_status:EspStatusBoard.update": (("self", "device", "status", "now"),
+                                                 "list[tuple[str, str]]"),
     "train.labels:label_sample": (("sample", "device_records", "breaks", "lookback_start_s",
                                    "observed_until_s", "horizon_ms"), "Label"),
     "train.export:collect": (("db_path", "journal_events", "pause_s", "horizon_ms"),

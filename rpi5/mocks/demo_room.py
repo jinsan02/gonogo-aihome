@@ -41,6 +41,13 @@ class MockLight:
     def _mono_ms(self) -> int:
         return int(round((self._clock() - self._boot_s) * 1000)) + 5_000
 
+    def status(self) -> dict:
+        """Contract 5.4 status document. A mock has no radio, so no ``rssi``."""
+
+        return {"online": True, "device_id": self.device_id, "boot_id": self.boot_id,
+                "uptime_s": round(self._clock() - self._boot_s, 1), "fabrics": 2,
+                "last_seq": self.seq, "trace_dropped": 0, "fw_version": "mock"}
+
     def apply(self, source: str, command: str) -> bytes:
         pre = self.on
         self.on = (not pre) if command == "TOGGLE" else command == "ON"

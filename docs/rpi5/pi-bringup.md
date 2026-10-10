@@ -36,6 +36,8 @@ sudo -u gonogo chip-tool pairing code 0x2001 <출력된 manual code> --commissio
 
 1. `sudo -u gonogo /opt/gonogo/venv/bin/python /opt/gonogo/current/scripts/rpi5/preflight.py --config /etc/gonogo/hub.toml` → 실패 0.
 2. 허브 서비스는 멈춘 상태로 `scripts/rpi5/kill_test.py --config ... --cycles 30` 실행. **오분류 0·누락 0·중복 아닌 추가 0·전송 실패 0**이면 PASS. 보고서는 `/var/lib/gonogo/p0/`에 원본 Trace hex와 함께 남습니다.
+   - 계약 6.4 대조: ESP USB를 Pi에 꽂고 `--mirror /dev/serial/by-id/usb-Espressif_…-if00`을 붙입니다. ESP가 USB로 찍은 `TRACE {json}` 줄과 MQTT로 받은 Trace를 `(device_id, boot_id, seq)`로 맞춰 **USB에만 있음 0·MQTT에만 있음 0·출처 불일치 0·기기 seq 구멍 0**이어야 PASS입니다. 빼면 보고서에 `contract_6_4 = "mqtt_only"`로 남고 P0 증거로는 부족합니다.
+   - 포트를 여는 순간 ESP가 재부팅되는지 Part 1과 먼저 확인합니다(S13). 재부팅되면 `boot_id`가 바뀐 것이 보고서에 드러납니다.
 3. PASS 보고서를 실험 원장에 기록한 뒤에만 `runtime.source_attribution = "p0_verified"`, `p0_evidence = "<원장 항목>"`으로 바꿉니다. 그 전에는 No-Go가 표시돼도 A가 자동 정지되지 않습니다.
 
 ## 4. 허브 실행과 실측

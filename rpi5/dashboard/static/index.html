@@ -71,6 +71,7 @@
   <section class="card decision"><h2>판정</h2><div class="big" id="decision">—</div><div class="sub" id="reason">&nbsp;</div></section>
   <section class="card"><h2>반복 위험 · confidence</h2><div class="big" id="risk">—</div><div class="sub" id="aiSub">&nbsp;</div></section>
   <section class="card"><h2>Tiny AI 연결 (nRF54)</h2><div class="big" id="nrf">—</div><div class="sub" id="nrfSub">&nbsp;</div></section>
+  <section class="card"><h2>Trace 송신 (ESP32-S3)</h2><div class="big" id="esp">—</div><div class="sub" id="espSub">&nbsp;</div></section>
   <section class="card"><h2>Small LLM (Hold만)</h2><div class="big" id="llm">호출 없음</div><div class="sub" id="llmSub">&nbsp;</div></section>
   <section class="card"><h2>처리 결과</h2><div class="big" id="action">개입 없음</div><div class="sub" id="actionSub">현재 Matter 명령은 차단하지 않습니다</div></section>
   <section class="card"><h2>자동화 A (재실 → ON, 연동)</h2><div class="big" id="autoA">동작 중</div><div class="sub">정지 대상은 A의 다음 명령뿐</div></section>
@@ -253,6 +254,28 @@
     return { ok: true, short: `호환 ✓${rtt}`, big: "호환 ✓",
       sub: `${mock}fw ${x.fw_build} · spec ${x.feature_spec}/입력 ${x.n_features} · ${engines} ${x.model_id || ""}${rtt}` };
   }
+  // Contract 8: online, RSSI, trace_dropped, last_seq per ESP, plus seq gaps the Pi saw.
+  // "online" is reachability only; it is not a new CASE Source observation.
+  function espView(esp, seq) {
+    const ids = Object.keys(esp || {});
+    const gaps = (seq && seq.gap) || 0, filled = (seq && seq.late_fill) || 0;
+    const seen = gaps ? ` · 수신 seq 누락 ${gaps}건${filled ? `(나중에 채움 ${filled})` : ""}` : "";
+    if (!ids.length) return { big: "상태 없음", cls: "big", sub: `상태 메시지 미수신${seen}`, bar: [] };
+    let down = false, warn = gaps > filled;
+    const subs = [], bar = [];
+    for (const id of ids) {
+      const x = esp[id];
+      const st = !x.online ? "오프라인" : x.stale ? `상태 ${Math.round(x.age_s)}초 미수신` : "온라인";
+      down = down || !x.online || x.stale;
+      warn = warn || (x.trace_dropped || 0) > 0;
+      const rssi = x.rssi != null ? `RSSI ${x.rssi}dBm` : "RSSI 없음";
+      const fab = x.fabrics != null ? ` · Fabric ${x.fabrics}` : "";
+      subs.push(`${id} ${st} · ${rssi} · seq ${x.last_seq ?? "—"} · 기기 버림 ${x.trace_dropped ?? "—"}${fab}`);
+      bar.push(`${id} ${st}`);
+    }
+    const big = down ? "연결 끊김" : warn ? "누락 있음" : "정상 ✓";
+    return { big, cls: down ? "big No-Go" : warn ? "big Hold" : "big Go", sub: subs.join(" / ") + seen, bar };
+  }
   function renderDevices(dev) {
     const parts = [];
     if (dev.mqtt) parts.push(`MQTT ${dev.mqtt === "connected" ? "연결" : dev.mqtt}`);
@@ -266,7 +289,11 @@
     if (dev.llm && dev.llm.warmup_s != null && dev.llm.state === "ready") parts.push(`LLM 예열 ${dev.llm.warmup_s.toFixed(2)}초`);
     if (dev.llm) parts.push(`LLM ${({ready: "준비", loading: "로딩 중", down: "중단", circuit_open: "일시 차단", unknown: "확인 중", disabled: "꺼짐"})[dev.llm.state] || dev.llm.state}`
       + (dev.llm.state === "ready" ? (dev.llm.prefix_cache ? " (빠른 경로)" : " (일반 경로)") : ""));
-    for (const [id, on] of Object.entries(dev.esp || {})) parts.push(`${id} ${on ? "온라인" : "오프라인"}`);
+    const e = espView(dev.esp, state.sequence);
+    parts.push(...e.bar);
+    $("esp").textContent = e.big;
+    $("esp").className = e.cls;
+    $("espSub").textContent = e.sub;
     if (dev.input_errors) parts.push(`입력 오류 ${dev.input_errors}`);
     if (state.listener_errors) parts.push(`기록 오류 ${state.listener_errors}`);
     if (state.hub_errors) parts.push(`허브 오류 ${state.hub_errors}`);

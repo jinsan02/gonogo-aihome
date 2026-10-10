@@ -48,6 +48,7 @@
 | `Routine.step` | 현재 시각, 조건 | 보낼 명령 또는 None | 정지 중이면 None |
 | `ChipToolSession.send` | `CommandIntent`, 시각 | `CommandOutcome`(수락 여부, 지연) | 시간 초과·종료는 실패 결과로 반환 |
 | `MqttRouter.route` | MQTT 메시지 | 처리한 종류 | 메시지 하나의 오류는 `input_error`로 남기고 다음 메시지를 처리 |
+| `EspStatusBoard.update` | `device_id`, 상태 메시지(계약 5.4), 시각 | 일지에 남길 (state, detail) 목록 | 형식이 틀린 필드는 버림. Last Will(`online` 하나)은 마지막 값을 유지. `boot_id`가 바뀌면 카운터를 새로 시작. `online`은 도달 여부일 뿐 새 CASE 출처 관측이 아님 |
 | `load_settings` | `hub.toml` 경로 | `HubSettings` | 모르는 키·잘못된 값은 `ConfigError` |
 
 ## 4. 오프라인 (학습 데이터)
@@ -76,7 +77,7 @@
 | `ai_toggled` | enabled | 화면 |
 | `shutdown` | episode_id | 일지(관측 끝) |
 | `startup` | mode, bindings, ai, ai_requested, llm, light_view, matter_session, p0_evidence | 일지 |
-| `input_status` | source(mqtt, esp:<id>, nrf, chip-tool:<이름>, llm), state, detail | 일지, export(입력 중단) |
+| `input_status` | source(mqtt, esp:<id>, nrf, chip-tool:<이름>, llm), state, detail. `esp:<id>`의 state는 online/offline/trace_dropped(detail = 기기가 버린 누적 수) | 일지, export(입력 중단은 online/offline만 읽음) |
 | `input_error` | topic, error, detail | 일지 |
 | `command_intent` | routine, controller, command | report(V6) |
 | `command_outcome` | controller, command, accepted, latency_s, error | report(명령 지연) |

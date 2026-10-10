@@ -1,7 +1,8 @@
 """Source Attribution Kill Test (P0): A -> B -> A repeated, compare sent vs received Source.
 
     sudo systemctl stop gonogo-hub      # the test owns chip-tool and MQTT while it runs
-    python scripts/rpi5/kill_test.py --config /etc/gonogo/hub.toml --cycles 30
+    python scripts/rpi5/kill_test.py --config /etc/gonogo/hub.toml --cycles 30 \
+        --mirror /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_<mac>-if00
 
 For every Command a Controller sends, exactly one CASE Trace must arrive whose
 ``fabric_context`` + ``case_peer_node_id`` match *that* Controller. Pass =
@@ -9,6 +10,12 @@ misattributed 0 and missing 0 (baseline section 7). The JSON report keeps
 every raw Trace so the result can be audited; it does not change any config.
 Setting ``runtime.source_attribution = "p0_verified"`` stays a human decision
 recorded in the experiment ledger.
+
+Contract 6.4 also compares the ESP's own USB mirror (``TRACE {json}`` lines,
+contract 5.1.8) with what arrived over MQTT, keyed by ``(device_id, boot_id,
+seq)``: a Trace the device printed but MQTT never delivered is a loss the
+MQTT side alone cannot see. Without ``--mirror`` the report says
+``contract_6_4 = "mqtt_only"``.
 """
 
 from __future__ import annotations
@@ -17,8 +24,9 @@ import argparse
 import hashlib
 import json
 import sys
+import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,6 +43,8 @@ from trace.ingest import TraceValidationError, parse_esp_trace  # noqa: E402
 
 Send = Callable[[str, str], CommandOutcome]
 Collect = Callable[[float], list[tuple[float, bytes]]]
+MIRROR_PREFIX = b"TRACE "
+MIRROR_FIELDS = ("source_class", "fabric", "peer", "command")
 
 
 @dataclass
@@ -64,18 +74,125 @@ def _trace_view(arrived: float, payload: bytes) -> dict:
     return view
 
 
+def mirror_payloads(lines: Iterable[bytes]) -> list[bytes]:
+    """Trace JSON from ESP USB console lines; other log lines are skipped."""
+
+    out = []
+    for line in lines:
+        at = line.find(MIRROR_PREFIX)
+        if at >= 0:
+            out.append(line[at + len(MIRROR_PREFIX):].strip())
+    return out
+
+
+class LineSplitter:
+    """Bytes in, complete lines out (the console splits writes arbitrarily)."""
+
+    def __init__(self, limit: int = 8192) -> None:
+        self._buffer = b""
+        self._limit = limit
+        self.overflows = 0
+
+    def feed(self, data: bytes) -> list[bytes]:
+        self._buffer += data
+        *lines, self._buffer = self._buffer.split(b"\n")
+        if len(self._buffer) > self._limit:  # no newline in sight: drop it, but count it
+            self._buffer = b""
+            self.overflows += 1
+        return [line.rstrip(b"\r") for line in lines]
+
+
+class MirrorReader:
+    """Read the ESP USB console on a thread; keep complete lines until drained."""
+
+    def __init__(self, transport) -> None:
+        self._transport = transport
+        self.splitter = LineSplitter()
+        self._lines: list[bytes] = []
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="kill-test-mirror", daemon=True)
+        self.error: str | None = None
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                data = self._transport.read(0.2)
+            except OSError as exc:
+                self.error = f"{exc.__class__.__name__}: {exc}"
+                return
+            if data:
+                lines = self.splitter.feed(data)
+                with self._lock:
+                    self._lines.extend(lines)
+
+    def drain(self) -> list[bytes]:
+        with self._lock:
+            lines, self._lines = self._lines, []
+        return lines
+
+    def stop(self) -> list[bytes]:
+        self._stop.set()
+        if self._thread.is_alive():
+            self._thread.join(2.0)
+        return self.drain()
+
+
+def compare_mirror(received: list[dict], printed: list[bytes]) -> dict:
+    """Contract 6.4: the device's USB mirror and MQTT must hold the same Traces and Sources."""
+
+    device: dict[tuple, dict] = {}
+    invalid = 0
+    for payload in printed:
+        view = _trace_view(0.0, payload)
+        if "invalid" in view:
+            invalid += 1
+            continue
+        device.setdefault((view["device"], view["boot"], view["seq"]), view)
+    mqtt = {(v["device"], v["boot"], v["seq"]): v for v in received if "invalid" not in v}
+    missing_in_mqtt = sorted(device.keys() - mqtt.keys())
+    missing_in_mirror = sorted(mqtt.keys() - device.keys())
+    mismatched = sorted(k for k in device.keys() & mqtt.keys()
+                        if any(device[k][f] != mqtt[k][f] for f in MIRROR_FIELDS))
+    # A seq hole in what the device itself printed: lost before either path.
+    seqs: dict[tuple, list[int]] = {}
+    for dev, boot, seq in device:
+        seqs.setdefault((dev, boot), []).append(seq)
+    device_gaps = sum(max(v) - min(v) + 1 - len(v) for v in seqs.values())
+    return {
+        "checked": True,
+        "passed": not (missing_in_mqtt or missing_in_mirror or mismatched or invalid
+                       or device_gaps),
+        "mirror_traces": len(device),
+        "mqtt_traces": len(mqtt),
+        "missing_in_mqtt": [list(k) for k in missing_in_mqtt],
+        "missing_in_mirror": [list(k) for k in missing_in_mirror],
+        "source_mismatch": [list(k) for k in mismatched],
+        "mirror_invalid": invalid,
+        "device_seq_gaps": device_gaps,
+    }
+
+
 def run_kill_test(
     *, send: Send, collect: Collect, expected: dict[str, tuple[str, str]], cycles: int,
     gap_s: float, clock: Callable[[], float] = time.monotonic,
     pattern: tuple[tuple[str, str], ...] = (("A", "ON"), ("B", "OFF"), ("A", "ON")),
     alias_to_controller: dict[str, str] | None = None,
+    mirror: Callable[[], list[bytes]] | None = None,
 ) -> dict:
-    """Send the pattern ``cycles`` times; assign Traces arriving in each gap to that Command."""
+    """Send the pattern ``cycles`` times; assign Traces arriving in each gap to that Command.
+
+    ``mirror`` returns the ESP USB console lines seen during the run (contract 6.4).
+    """
 
     names = alias_to_controller or {"A": "alpha", "B": "beta"}
     steps: list[Step] = []
     other: list[dict] = []
     seen_keys: set[tuple] = set()
+    received: list[dict] = []
     duplicates = 0
     index = 0
     for cycle in range(1, cycles + 1):
@@ -92,6 +209,7 @@ def run_kill_test(
                     duplicates += 1
                     continue
                 seen_keys.add(key)
+                received.append(view)
                 if view.get("source_class") == "CASE":
                     step.traces.append(view)
                 else:
@@ -111,10 +229,14 @@ def run_kill_test(
 
     verdicts = {v: sum(s.verdict == v for s in steps) for v in
                 ("ok", "missing", "misattributed", "extra", "wrong_command")}
+    usb = (compare_mirror(received, mirror_payloads(mirror())) if mirror is not None
+           else {"checked": False})
     return {
         "passed": verdicts["misattributed"] == 0 and verdicts["missing"] == 0
                   and verdicts["extra"] == 0 and verdicts["wrong_command"] == 0
-                  and all(s.accepted for s in steps),
+                  and all(s.accepted for s in steps) and usb.get("passed", True),
+        "contract_6_4": "mqtt+usb" if usb["checked"] else "mqtt_only",
+        "mirror": usb,
         "commands": len(steps),
         "verdicts": verdicts,
         "send_failures": sum(not s.accepted for s in steps),
@@ -135,6 +257,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cycles", type=int, default=30)
     parser.add_argument("--gap", type=float, default=2.0, help="seconds to wait after each Command")
     parser.add_argument("--out", help="report path (default: <state_dir>/p0/kill-test-<utc>.json)")
+    parser.add_argument("--mirror", help="ESP USB console for contract 6.4 (/dev/serial/by-id/...)")
+    parser.add_argument("--mirror-baud", type=int, default=115200)
     args = parser.parse_args(argv)
 
     settings = load_settings(args.config)
@@ -155,8 +279,20 @@ def main(argv: list[str] | None = None) -> int:
         sessions[c.name] = session
     subscriber = MosquittoSubscriber(settings.mqtt, [settings.mqtt.trace_topic])
     subscriber.start()
-    time.sleep(2.0)  # let sessions and the subscriber settle
+    reader = None
+    if args.mirror:
+        from model.clients.serial_posix import PosixSerialTransport
+
+        reader = MirrorReader(PosixSerialTransport(args.mirror, baud=args.mirror_baud))
+        reader.start()
+    time.sleep(2.0)  # let sessions, the subscriber, and the mirror settle
     subscriber.drain()
+    if reader is not None:
+        reader.drain()
+
+    def mirror() -> list[bytes]:
+        time.sleep(0.5)  # the last Trace's USB line may trail its MQTT publish
+        return reader.stop()
 
     def send(controller: str, command: str) -> CommandOutcome:
         alias = next(c.alias for c in settings.controllers if c.name == controller)
@@ -171,9 +307,12 @@ def main(argv: list[str] | None = None) -> int:
     names = {c.alias: c.name for c in settings.controllers}
     try:
         result = run_kill_test(send=send, collect=collect, expected=expected, cycles=args.cycles,
-                               gap_s=args.gap, alias_to_controller=names)
+                               gap_s=args.gap, alias_to_controller=names,
+                               mirror=mirror if reader is not None else None)
     finally:
         subscriber.stop()
+        if reader is not None:
+            reader.stop()
         for session in sessions.values():
             session.stop()
 
@@ -186,9 +325,13 @@ def main(argv: list[str] | None = None) -> int:
         "expected": {k: {"fabric": v[0], "peer": v[1]} for k, v in expected.items()},
         "note": "Evidence candidate for the experiment ledger; does not change any config.",
     }
+    if reader is not None:
+        result["meta"]["mirror"] = {"device": args.mirror, "error": reader.error,
+                                    "line_overflows": reader.splitter.overflows}
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"{'PASS' if result['passed'] else 'FAIL'}  commands={result['commands']}  "
-          f"verdicts={result['verdicts']}  send_failures={result['send_failures']}  report={out}")
+          f"verdicts={result['verdicts']}  send_failures={result['send_failures']}  "
+          f"6.4={result['contract_6_4']}  report={out}")
     return 0 if result["passed"] else 1
 
 

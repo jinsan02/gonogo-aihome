@@ -107,6 +107,19 @@ class LiveAssemblyTests(unittest.TestCase):
         self.assertFalse(startup["ai"])
         self.assertEqual(self.live.hub.events[-1].mode, "live")
 
+    def test_esp_status_reaches_the_screen_and_drops_are_journaled(self) -> None:
+        topic = "gonogo/v1/esp32s3-a1b2c3/status"
+        doc = (b'{"online": true, "boot_id": "5e1f0a3c", "rssi": -61, "last_seq": 9,'
+               b' "trace_dropped": %d, "fabrics": 2}')
+        self.live.router.route(MqttMessage(topic, doc % 0))
+        self.live.router.route(MqttMessage(topic, doc % 2))
+        self.live.step(0.0)
+        esp = self.live.status()["esp"]["esp32s3-a1b2c3"]
+        self.assertEqual((esp["rssi"], esp["last_seq"], esp["trace_dropped"]), (-61, 9, 2))
+        notes = [(e.data["state"], e.data["detail"]) for e in self.kinds("input_status")
+                 if e.data["source"] == "esp:esp32s3-a1b2c3"]
+        self.assertEqual(notes, [("online", ""), ("trace_dropped", "2")])
+
     def test_sensors_drive_automations_to_chip_tool_and_unverified_source_never_pauses(self) -> None:
         self.wait_for(lambda: self.kinds("decision"))  # LOCAL OFF processed: light OFF
         self.live.router.route(MqttMessage("gonogo/v1/esp32s3-eeeeee/lux", b'{"value": 5}'))
