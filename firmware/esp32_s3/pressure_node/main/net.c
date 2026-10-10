@@ -26,7 +26,7 @@
 #error "Copy main/secrets.local.h.example to main/secrets.local.h and fill in the Wi-Fi and MQTT settings."
 #endif
 
-#define FW_VERSION "0.1.0"
+#define FW_VERSION "0.2.0"
 #define MQTT_KEEPALIVE_S 15
 #define STATUS_PERIOD_MS 10000
 #define PRESSURE_JSON_SIZE 192
@@ -36,6 +36,8 @@ static const char *TAG = "net";
 static esp_mqtt_client_handle_t s_mqtt;
 static QueueHandle_t s_latest_pressure;
 static volatile bool s_mqtt_connected;
+static volatile bool s_sensor_ok;
+static volatile uint32_t s_sensor_errors;
 static bool s_ip_services_started;
 
 static char s_device_id[24];
@@ -44,18 +46,24 @@ static char s_client_id[40];
 static char s_topic_pressure[64];
 static char s_topic_status[64];
 
-static void publish_status(void)
+static void publish_status(bool log)
 {
     wifi_ap_record_t ap;
     int rssi = (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) ? ap.rssi : 0;
 
-    /* Sensor node: no trace counters and no fabrics (PR #11 S14) */
-    char json[192];
+    /* Sensor node: no trace counters and no fabrics (PR #11 S14). sensor_ok is the last ADC read,
+     * sensor_errors the failed reads since boot. */
+    char json[256];
     snprintf(json, sizeof(json),
              "{\"online\":true,\"device_id\":\"%s\",\"boot_id\":\"%s\",\"uptime_s\":%" PRIu32
-             ",\"rssi\":%d,\"free_heap\":%" PRIu32 ",\"fw_version\":\"" FW_VERSION "\"}",
-             s_device_id, s_boot_id, (uint32_t)(esp_timer_get_time() / 1000000), rssi, esp_get_free_heap_size());
+             ",\"rssi\":%d,\"free_heap\":%" PRIu32 ",\"sensor_ok\":%s,\"sensor_errors\":%" PRIu32
+             ",\"fw_version\":\"" FW_VERSION "\"}",
+             s_device_id, s_boot_id, (uint32_t)(esp_timer_get_time() / 1000000), rssi, esp_get_free_heap_size(),
+             s_sensor_ok ? "true" : "false", s_sensor_errors);
     esp_mqtt_client_enqueue(s_mqtt, s_topic_status, json, 0, 1, 1, true);
+    if (log) {
+        ESP_LOGI(TAG, "status %s", json);
+    }
 }
 
 static void status_task(void *arg)
@@ -63,7 +71,7 @@ static void status_task(void *arg)
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(STATUS_PERIOD_MS));
         if (s_mqtt_connected) {
-            publish_status();
+            publish_status(false);
         }
     }
 }
@@ -73,7 +81,8 @@ static void mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     if (id == MQTT_EVENT_CONNECTED) {
         ESP_LOGI(TAG, "MQTT connected as %s", s_client_id);
         s_mqtt_connected = true;
-        publish_status();
+        /* The first one after a (re)connect is also shown on the console. */
+        publish_status(true);
     } else if (id == MQTT_EVENT_DISCONNECTED) {
         ESP_LOGW(TAG, "MQTT disconnected");
         s_mqtt_connected = false;
@@ -97,6 +106,14 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             esp_netif_sntp_init(&sntp);
             esp_mqtt_client_start(s_mqtt);
         }
+    }
+}
+
+void net_sensor_result(bool ok)
+{
+    s_sensor_ok = ok;
+    if (!ok) {
+        s_sensor_errors++;
     }
 }
 

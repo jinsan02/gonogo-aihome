@@ -138,6 +138,7 @@ static void sensor_task(void *arg)
         if (err != ESP_OK) {
             /* Sensor missing or unplugged: say so every 5 s and set it up again when it answers. */
             configured = false;
+            mqtt_out_publish_lux_failed();
             if (failures++ % 25 == 0) {
                 ESP_LOGW(TAG, "BH1750 at 0x%02x does not answer: %s", BH1750_ADDRESS, esp_err_to_name(err));
                 i2c_scan();
@@ -150,7 +151,7 @@ static void sensor_task(void *arg)
         double lux = ((data[0] << 8) | data[1]) / 1.2;
         uint16_t value = lux_to_measured_value(lux);
 
-        /* Every reading goes to MQTT in lux; Matter gets the encoded value below. No reading, no message. */
+        /* Every reading goes to MQTT in lux; Matter gets the encoded value below. */
         mqtt_out_publish_lux(lux);
 
         if (!updated || abs((int)value - (int)last_value) >= UPDATE_MIN_DELTA || (value == 0) != (last_value == 0)) {

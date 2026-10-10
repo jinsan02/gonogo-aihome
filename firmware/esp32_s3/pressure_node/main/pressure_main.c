@@ -3,11 +3,13 @@
  *
  * FSR406 with a 10 kOhm divider on GPIO1 (ADC1 channel 0, readable with Wi-Fi on).
  * Sampled at 20 Hz. Every 200 ms one pressure/1 message (common contract A.7.6)
- * carries the latest raw value and the mean of the last four samples.
+ * carries the latest raw value and the mean of the last four samples, or null when a read
+ * of that cycle failed.
  * The lying-down threshold is not decided here; the hub's automation B does that.
  */
 
 #include <inttypes.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 
@@ -58,14 +60,22 @@ static void sensor_init(void)
     ESP_ERROR_CHECK(adc_oneshot_config_channel(s_adc, s_channel, &chan_cfg));
 }
 
-static void pressure_publish(uint32_t seq, uint32_t mono_ms, int raw, int avg)
+static void pressure_publish(uint32_t seq, uint32_t mono_ms, bool ok, int raw, int avg)
 {
-    /* "value" repeats avg: the hub reads the sensor reading from a field of that name (PR #11 S3). */
     char json[176];
-    snprintf(json, sizeof(json),
-             "{\"schema\":\"pressure/1\",\"device_id\":\"%s\",\"seq\":%" PRIu32 ",\"mono_ms\":%" PRIu32
-             ",\"raw\":%d,\"avg\":%d,\"value\":%d}",
-             s_device_id, seq, mono_ms, raw, avg, avg);
+    if (ok) {
+        /* "value" repeats avg: the hub reads the sensor reading from a field of that name (PR #11 S3). */
+        snprintf(json, sizeof(json),
+                 "{\"schema\":\"pressure/1\",\"device_id\":\"%s\",\"seq\":%" PRIu32 ",\"mono_ms\":%" PRIu32
+                 ",\"raw\":%d,\"avg\":%d,\"value\":%d}",
+                 s_device_id, seq, mono_ms, raw, avg, avg);
+    } else {
+        /* A cycle with a failed read carries null, never the previous value (PR #11). */
+        snprintf(json, sizeof(json),
+                 "{\"schema\":\"pressure/1\",\"device_id\":\"%s\",\"seq\":%" PRIu32 ",\"mono_ms\":%" PRIu32
+                 ",\"raw\":null,\"avg\":null,\"value\":null}",
+                 s_device_id, seq, mono_ms);
+    }
 
     net_publish_pressure(json);
     printf("PRESSURE %s\n", json);
@@ -75,25 +85,30 @@ static void sample_task(void *arg)
 {
     int window[AVG_SAMPLES] = {0};
     uint32_t samples = 0;
+    uint32_t ticks = 0;
     uint32_t seq = 0;
+    bool cycle_ok = true;
     TickType_t wake = xTaskGetTickCount();
 
     for (;;) {
         int raw = 0;
         esp_err_t err = adc_oneshot_read(s_adc, s_channel, &raw);
+        net_sensor_result(err == ESP_OK);
         if (err == ESP_OK) {
             window[samples % AVG_SAMPLES] = raw;
             samples++;
-            if (samples % SAMPLES_PER_MESSAGE == 0) {
-                int sum = 0;
-                for (int i = 0; i < AVG_SAMPLES; i++) {
-                    sum += window[i];
-                }
-                pressure_publish(++seq, (uint32_t)(esp_timer_get_time() / 1000), raw,
-                                 (sum + AVG_SAMPLES / 2) / AVG_SAMPLES);
-            }
         } else {
+            cycle_ok = false;
             ESP_LOGW(TAG, "ADC read failed: %s", esp_err_to_name(err));
+        }
+        if (++ticks % SAMPLES_PER_MESSAGE == 0) {
+            int sum = 0;
+            for (int i = 0; i < AVG_SAMPLES; i++) {
+                sum += window[i];
+            }
+            pressure_publish(++seq, (uint32_t)(esp_timer_get_time() / 1000), cycle_ok, raw,
+                             (sum + AVG_SAMPLES / 2) / AVG_SAMPLES);
+            cycle_ok = true;
         }
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(SAMPLE_PERIOD_MS));
     }

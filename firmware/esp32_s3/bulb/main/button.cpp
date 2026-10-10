@@ -16,6 +16,7 @@
 #include <esp_matter.h>
 
 #include <app_priv.h>
+#include <app_stats.h>
 #include <worker.h>
 
 using namespace chip::app::Clusters;
@@ -27,6 +28,12 @@ extern uint16_t light_endpoint_id;
 #define SWITCH_RELEASE_POLL_MS 10
 
 static TaskHandle_t s_switch_task;
+static uint32_t s_presses; /* for status.button_presses */
+
+uint32_t app_button_presses(void)
+{
+    return s_presses;
+}
 
 static void IRAM_ATTR switch_isr(void *arg)
 {
@@ -70,6 +77,7 @@ static void switch_task(void *arg)
         if (gpio_get_level(SWITCH_GPIO) != 0) {
             continue;
         }
+        s_presses++;
         switch_toggle();
 
         /* One toggle per press: wait until the switch has stayed released for the debounce time. */

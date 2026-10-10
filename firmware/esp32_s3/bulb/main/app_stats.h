@@ -1,7 +1,8 @@
-/* Counters of the Matter side that the status message reports. Implemented in source_hook.cpp. */
+/* Counters and states that the status message reports. */
 
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -16,6 +17,12 @@ uint32_t app_source_unresolved(void);
 
 /** Number of fabrics the node is commissioned into. Takes the Matter stack lock. */
 uint8_t app_fabric_count(void);
+
+/** Wall switch presses since boot, counted after the debounce. Each press queues one LOCAL trace record. */
+uint32_t app_button_presses(void);
+
+/** true while the bulb pin reads back at its ON level. Read from the pin, not from the OnOff attribute. */
+bool app_output_on(void);
 
 #ifdef __cplusplus
 }

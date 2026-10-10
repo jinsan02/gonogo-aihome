@@ -11,6 +11,7 @@
 
 #include <esp_matter.h>
 #include <app_priv.h>
+#include <app_stats.h>
 
 using namespace chip::app::Clusters;
 using namespace esp_matter;
@@ -26,6 +27,11 @@ extern uint16_t light_endpoint_id;
 static void app_driver_light_set_power(bool on)
 {
     gpio_set_level(BULB_GPIO, on ? BULB_ON_LEVEL : !BULB_ON_LEVEL);
+}
+
+bool app_output_on(void)
+{
+    return gpio_get_level(BULB_GPIO) == BULB_ON_LEVEL;
 }
 
 esp_err_t app_driver_attribute_update(uint16_t endpoint_id, uint32_t cluster_id, uint32_t attribute_id,
@@ -58,7 +64,8 @@ void app_driver_light_init()
 
     gpio_config_t config = {};
     config.pin_bit_mask = 1ULL << BULB_GPIO;
-    config.mode = GPIO_MODE_OUTPUT;
+    /* The input stays enabled so that the status message can read the real pin level back. */
+    config.mode = GPIO_MODE_INPUT_OUTPUT;
     config.pull_up_en = GPIO_PULLUP_DISABLE;
     config.pull_down_en = GPIO_PULLDOWN_DISABLE;
     config.intr_type = GPIO_INTR_DISABLE;

@@ -24,7 +24,7 @@
 #error "Copy main/secrets.local.h.example to main/secrets.local.h and fill in the MQTT settings."
 #endif
 
-#define FW_VERSION "0.1.0"
+#define FW_VERSION "0.2.0"
 #define MQTT_KEEPALIVE_S 15
 #define STATUS_PERIOD_MS 10000
 #define LUX_JSON_SIZE 160
@@ -34,6 +34,8 @@ static const char *TAG = "mqtt_out";
 static esp_mqtt_client_handle_t s_mqtt;
 static QueueHandle_t s_latest_lux;
 static volatile bool s_connected;
+static volatile bool s_sensor_ok;
+static volatile uint32_t s_sensor_errors;
 static bool s_mqtt_started;
 
 static char s_device_id[20];
@@ -43,7 +45,7 @@ static char s_topic_lux[48];
 static char s_topic_status[48];
 static uint32_t s_seq;
 
-void mqtt_out_publish_lux(double lux)
+static void push_lux(const char *value)
 {
     if (!s_latest_lux) {
         return;
@@ -51,9 +53,24 @@ void mqtt_out_publish_lux(double lux)
     /* Only the newest reading matters: overwrite whatever the publisher has not taken yet. */
     char message[LUX_JSON_SIZE];
     snprintf(message, sizeof(message),
-             "{\"schema\":\"lux/1\",\"device_id\":\"%s\",\"seq\":%" PRIu32 ",\"mono_ms\":%" PRIu32 ",\"value\":%.1f}",
-             s_device_id, ++s_seq, (uint32_t)(esp_timer_get_time() / 1000), lux);
+             "{\"schema\":\"lux/1\",\"device_id\":\"%s\",\"seq\":%" PRIu32 ",\"mono_ms\":%" PRIu32 ",\"value\":%s}",
+             s_device_id, ++s_seq, (uint32_t)(esp_timer_get_time() / 1000), value);
     xQueueOverwrite(s_latest_lux, message);
+}
+
+void mqtt_out_publish_lux(double lux)
+{
+    char value[16];
+    snprintf(value, sizeof(value), "%.1f", lux);
+    s_sensor_ok = true;
+    push_lux(value);
+}
+
+void mqtt_out_publish_lux_failed(void)
+{
+    s_sensor_ok = false;
+    s_sensor_errors++;
+    push_lux("null");
 }
 
 /* Publishing can stall with the network. It runs here so that the sensor task never waits for it. */
@@ -69,18 +86,24 @@ static void lux_task(void *arg)
     }
 }
 
-static void publish_status(void)
+static void publish_status(bool log)
 {
     wifi_ap_record_t ap;
     int rssi = (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) ? ap.rssi : 0;
 
-    /* Sensor node: same fields as the pressure node, no trace counters (PR #11 S14) */
-    char json[192];
+    /* Sensor node: same fields as the pressure node, no trace counters (PR #11 S14). sensor_ok is
+     * the last BH1750 read, sensor_errors the failed reads since boot. */
+    char json[256];
     snprintf(json, sizeof(json),
              "{\"online\":true,\"device_id\":\"%s\",\"boot_id\":\"%s\",\"uptime_s\":%" PRIu32
-             ",\"rssi\":%d,\"free_heap\":%" PRIu32 ",\"fw_version\":\"" FW_VERSION "\"}",
-             s_device_id, s_boot_id, (uint32_t)(esp_timer_get_time() / 1000000), rssi, esp_get_free_heap_size());
+             ",\"rssi\":%d,\"free_heap\":%" PRIu32 ",\"sensor_ok\":%s,\"sensor_errors\":%" PRIu32
+             ",\"fw_version\":\"" FW_VERSION "\"}",
+             s_device_id, s_boot_id, (uint32_t)(esp_timer_get_time() / 1000000), rssi, esp_get_free_heap_size(),
+             s_sensor_ok ? "true" : "false", s_sensor_errors);
     esp_mqtt_client_enqueue(s_mqtt, s_topic_status, json, 0, 1, 1, true);
+    if (log) {
+        ESP_LOGI(TAG, "status %s", json);
+    }
 }
 
 static void status_task(void *arg)
@@ -94,7 +117,8 @@ static void status_task(void *arg)
         const TickType_t now = xTaskGetTickCount();
         /* Right after every (re)connect, then every 10 s */
         if (connected && (!was_connected || now - last >= pdMS_TO_TICKS(STATUS_PERIOD_MS))) {
-            publish_status();
+            /* The first one after a (re)connect is also shown on the console. */
+            publish_status(!was_connected);
             last = now;
         }
         was_connected = connected;

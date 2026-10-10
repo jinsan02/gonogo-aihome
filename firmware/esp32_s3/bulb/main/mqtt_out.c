@@ -27,7 +27,7 @@
 #error "Copy main/secrets.local.h.example to main/secrets.local.h and fill in the MQTT and SNTP settings."
 #endif
 
-#define FW_VERSION "0.1.0"
+#define FW_VERSION "0.2.0"
 #define MQTT_KEEPALIVE_S 15
 #define STATUS_PERIOD_MS 10000
 #define PUBACK_WAIT_MS 5000
@@ -136,21 +136,27 @@ static void sender_task(void *arg)
     }
 }
 
-static void publish_status(void)
+static void publish_status(bool log)
 {
     wifi_ap_record_t ap;
     int rssi = (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) ? ap.rssi : 0;
 
-    /* source_unresolved: the Source hook saw a command but could not name its fabric (contract 5.4, E15) */
-    char json[320];
+    /* source_unresolved: the Source hook saw a command but could not name its fabric (contract 5.4, E15).
+     * button_presses and output_on let the hub notice a dead switch or bulb line (PR #11). */
+    char json[384];
     snprintf(json, sizeof(json),
              "{\"online\":true,\"device_id\":\"%s\",\"boot_id\":\"%s\",\"uptime_s\":%" PRIu32 ",\"rssi\":%d"
              ",\"free_heap\":%" PRIu32 ",\"fabrics\":%u,\"last_seq\":%" PRIu32 ",\"trace_dropped\":%" PRIu32
-             ",\"pase_commands\":%" PRIu32 ",\"source_unresolved\":%" PRIu32 ",\"fw_version\":\"" FW_VERSION "\"}",
+             ",\"pase_commands\":%" PRIu32 ",\"source_unresolved\":%" PRIu32 ",\"button_presses\":%" PRIu32
+             ",\"output_on\":%s,\"fw_version\":\"" FW_VERSION "\"}",
              s_device_id, s_boot_id, (uint32_t)(esp_timer_get_time() / 1000000), rssi, esp_get_free_heap_size(),
              (unsigned)app_fabric_count(), worker_last_seq(), worker_queue_dropped() + s_ring_dropped,
-             app_pase_commands(), app_source_unresolved());
+             app_pase_commands(), app_source_unresolved(), app_button_presses(),
+             app_output_on() ? "true" : "false");
     esp_mqtt_client_enqueue(s_mqtt, s_topic_status, json, 0, 1, 1, true);
+    if (log) {
+        ESP_LOGI(TAG, "status %s", json);
+    }
 }
 
 static void status_task(void *arg)
@@ -164,7 +170,8 @@ static void status_task(void *arg)
         const TickType_t now = xTaskGetTickCount();
         /* Right after every (re)connect, then every 10 s */
         if (connected && (!was_connected || now - last >= pdMS_TO_TICKS(STATUS_PERIOD_MS))) {
-            publish_status();
+            /* The first one after a (re)connect is also shown on the console. */
+            publish_status(!was_connected);
             last = now;
         }
         was_connected = connected;

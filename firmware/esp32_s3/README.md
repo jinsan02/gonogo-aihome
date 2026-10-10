@@ -43,7 +43,18 @@ Windows에서는 WSL2(Ubuntu 24.04) 안에서 빌드합니다. esp-matter는 Win
 | `gonogo/v1/<device_id>/trace` | 전구 | 1 | 기록 1건마다. 브로커 확인(PUBACK) 전에는 최근 256건을 보관하고, 끊겼다 붙으면 순서대로 다시 보냄 |
 | `gonogo/v1/<device_id>/status` | 전구, 압력, 조도 | 1, retain | 10초마다와 접속 직후 |
 | `gonogo/v1/<device_id>/pressure` | 압력 | 0 | 200ms마다. `value`(= `avg`), `raw`, `avg`, `seq`, `mono_ms` |
-| `gonogo/v1/<device_id>/lux` | 조도 | 0 | 센서를 읽을 때마다(200ms). `value`(lux, 소수 1자리), `seq`, `mono_ms`. 센서가 응답하지 않으면 보내지 않음 |
+| `gonogo/v1/<device_id>/lux` | 조도 | 0 | 센서를 읽을 때마다(200ms). `value`(lux, 소수 1자리), `seq`, `mono_ms` |
+
+`status`에는 공통 필드(`online`, `device_id`, `boot_id`, `uptime_s`, `rssi`, `free_heap`, `fw_version`)에 더해, 보드에 달린 장치의 상태가 들어갑니다(PR #11). 접속 직후의 `status`는 직렬 콘솔에도 `status {json}`으로 한 번 찍힙니다.
+
+| 노드 | 필드 | 의미 |
+|---|---|---|
+| 전구 | `fabrics`, `last_seq`, `trace_dropped`, `pase_commands`, `source_unresolved` | 계약 5.4, E15 |
+| 전구 | `button_presses` | 부팅 후 벽 스위치 눌림 횟수(디바운스 후). 한 번 누를 때마다 LOCAL 기록이 1건 생김 |
+| 전구 | `output_on` | GPIO4 핀에서 되읽은 실제 출력이 켜짐 레벨인지. OnOff 속성 값이 아님 |
+| 압력, 조도 | `sensor_ok`, `sensor_errors` | 마지막 센서 읽기의 성공 여부, 부팅 후 읽기 실패 횟수 |
+
+센서 읽기에 실패한 회차의 `pressure`·`lux` 메시지는 `value`가 `null`입니다. 직전 값을 다시 보내지 않습니다. 압력 센서 선이 빠진 경우는 ADC가 0을 읽을 뿐 읽기 실패가 아니어서 `sensor_ok`로는 드러나지 않습니다.
 
 ## 빌드와 실행
 
