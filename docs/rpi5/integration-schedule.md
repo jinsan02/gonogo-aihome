@@ -15,6 +15,7 @@
 | ✅ | 3단계 | 펌웨어 `0.2.1` 세 보드 반영(Part 1) | #14 `9c29d50` |
 | ✅ | 2단계 | 전구 Fabric A·B 등록(Multi-Admin), `fabric_context` 설정 | — |
 | ✅ | 2단계 | CASE On(A)·Off(B) 출처 일치 | — |
+| ✅ | 2단계 | 전구 status `fabrics: 2`, `fabric_ids`가 Pi `fabric_context`와 일치(0.2.1) | — |
 | ✅ | 2·4단계 | **예비 Kill Test A→B→A 30회: 90/90** | `EXP-2026-10-10-pi-p0-pre-01` |
 | ✅ | 2단계 | Group 설정(키·그룹 `0x0101`·ACL) 확인 | — |
 | ⚠️ | 2단계 | Group 명령이 전구에 도착하지 않음(IPv6 멀티캐스트) → Part 1 콘솔 확인·공유기 설정 | #15 |
@@ -25,7 +26,7 @@
 | 상태 | 단계 | 항목 |
 |---|---|---|
 | ⬜ | 2단계 | Group 원인 해결 후 GROUP 5회(계약 6.6) |
-| ⬜ | 2단계 | 조도 #3 Fabric A 등록 + Matter 값 구독(확인용) |
+| ⬜ | 2단계(선택) | 조도 #3 Fabric A 등록 + Matter 값 확인. 시나리오 v1.1의 "조도는 Matter/관리 영역 A"와 맞추는 용도. 자동화 A는 MQTT `lux`로 이미 동작하므로 Kill Test·시연 필수 아님 |
 | ⬜ | 2단계 | Wi-Fi 변경 방법 시험(시연 망 대비, Fabric 유지 확인) |
 | ⬜ | 2단계 | 허브를 실제 설정(chip-tool 상시 세션 + Controller별 구독)으로 실행 |
 | ⬜ | 4단계 | 브로커 재연결 후 재전송, Trace 지연(S9) |
