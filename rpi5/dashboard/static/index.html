@@ -264,13 +264,14 @@
   const ESP_ROLE = { light: "#1 전구", pressure: "#2 압력", lux: "#3 조도" };
   const ESP_HEALTH = { ok: ["정상", "Go"], no_status: ["상태 메시지 없음", "Hold"], never_seen: ["미수신", "No-Go"],
     offline: ["오프라인", "No-Go"], status_stale: ["상태 끊김", "No-Go"], value_stale: ["센서 값 끊김", "No-Go"],
-    unassigned: ["역할 없음", "Hold"] };
+    unassigned: ["역할 없음", "Hold"], matter_only: ["Matter 전용 · MQTT 없음", "Hold"] };
   function espRow(x) {
     const [label, cls] = ESP_HEALTH[x.health] || [x.health, "Hold"];
     const bits = [];
     if (x.rssi != null) bits.push(`RSSI ${x.rssi}dBm`);
     if (x.role === "light") {
       bits.push(`seq ${x.last_seq ?? "—"}`, `기기 버림 ${x.trace_dropped ?? "—"}`);
+      if (x.source_unresolved) bits.push(`출처 못 찾음 ${x.source_unresolved}`);
       if (x.fabrics != null) bits.push(`Fabric ${x.fabrics}`);
       if (x.message_age_s != null) bits.push(`마지막 Trace ${Math.round(x.message_age_s)}초 전`);
     } else if (x.role) {
@@ -284,7 +285,8 @@
     li.children[0].textContent = ESP_ROLE[x.role] || "기타";
     li.children[1].textContent = label;
     li.children[2].textContent = [id, ...bits].join(" · ");
-    return { li, ok: x.health === "ok", bad: cls === "No-Go", warn: (x.trace_dropped || 0) > 0,
+    return { li, ok: x.health === "ok", bad: cls === "No-Go",
+      warn: (x.trace_dropped || 0) > 0 || (x.source_unresolved || 0) > 0,
       bar: `${ESP_ROLE[x.role] || x.device_id} ${label}` };
   }
   function espView(rows, seq) {

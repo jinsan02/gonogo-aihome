@@ -107,6 +107,17 @@ class EspStatusBoardTests(unittest.TestCase):
         board.update(LIGHT, STATUS, 0.0)
         self.assertEqual(rows(board, STALE_S + 1)["light"]["health"], "status_stale")
 
+    def test_matter_only_board_is_not_shown_as_silent(self) -> None:
+        board = EspStatusBoard(EXPECTED, matter_roles=("lux",))
+        self.assertEqual(rows(board, 0.0)["lux"]["health"], "matter_only")
+        board.observe(LUX, "lux", 0.0, 500.0)  # if it ever does publish lux, judge the values
+        self.assertEqual(rows(board, 1.0)["lux"]["health"], "ok")
+
+    def test_unresolved_source_counter_reaches_the_light_row(self) -> None:
+        board = EspStatusBoard(EXPECTED)
+        board.update(LIGHT, {**STATUS, "source_unresolved": 2}, 0.0)
+        self.assertEqual(rows(board, 0.0)["light"]["source_unresolved"], 2)
+
     def test_tracked_boards_are_bounded(self) -> None:
         board = EspStatusBoard()
         for i in range(40):

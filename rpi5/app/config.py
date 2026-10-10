@@ -132,6 +132,9 @@ class EspSettings:
     light: str = ""      # ESP #1: Matter light, Trace + LOCAL
     pressure: str = ""   # ESP #2: FSR406 under the pillow -> automation B
     lux: str = ""        # ESP #3: BH1750 -> automation A
+    # PR #11 S1: ESP #3 is a Matter Light Sensor (no MQTT). "matter" keeps its row from
+    # reading as a silent board; the Matter subscription itself is not wired yet.
+    lux_via: str = "mqtt"
 
 
 @dataclass(frozen=True)
@@ -268,6 +271,8 @@ def parse_settings(document: dict[str, Any]) -> HubSettings:
         raise ConfigError("[esp] device ids must look like esp32s3-<6 lowercase hex>")
     if len(set(esp_ids)) != len(esp_ids):
         raise ConfigError("[esp] one device cannot play two roles")
+    if settings.esp.lux_via not in ("mqtt", "matter"):
+        raise ConfigError("esp.lux_via must be mqtt or matter")
     if settings.matter.session not in ("interactive", "per_command"):
         raise ConfigError("matter.session must be interactive or per_command")
     if settings.matter.light_view not in ("subscription", "trace"):

@@ -22,7 +22,8 @@ MAX_DEVICES = 16  # topic names are device-chosen; bound what the screen tracks
 ROLES = ("light", "pressure", "lux")
 TOPIC_ROLE = {"trace": "light", "pressure": "pressure", "lux": "lux"}
 
-INT_FIELDS = ("rssi", "fabrics", "last_seq", "trace_dropped", "pase_commands", "free_heap")
+INT_FIELDS = ("rssi", "fabrics", "last_seq", "trace_dropped", "pase_commands", "free_heap",
+              "source_unresolved")  # E15: commands seen whose Fabric the hook could not find
 STR_FIELDS = ("boot_id", "fw_version")
 
 
@@ -46,9 +47,10 @@ class EspStatusBoard:
     """Latest status and last message per device; one screen row per role."""
 
     def __init__(self, expected: dict[str, str] | None = None, *,
-                 sensor_stale_s: float = 10.0) -> None:
+                 sensor_stale_s: float = 10.0, matter_roles: tuple[str, ...] = ()) -> None:
         self._expected = {role: dev for role, dev in (expected or {}).items()
                           if role in ROLES and dev}
+        self._matter_roles = frozenset(matter_roles)  # reported over Matter, not MQTT
         self._sensor_stale_s = sensor_stale_s
         self._devices: dict[str, dict[str, Any]] = {}
         self._seen: dict[str, dict[str, tuple[float, float | None]]] = {}
@@ -121,7 +123,8 @@ class EspStatusBoard:
 
     def _health(self, role, status, message, now) -> str:
         if status is None and message is None:
-            return "never_seen"
+            # Silence on MQTT is expected for a Matter-only board; the hub cannot see it here.
+            return "matter_only" if role in self._matter_roles else "never_seen"
         if status is not None and not status["online"]:
             return "offline"
         if status is not None and now - status["at_s"] > STALE_S:

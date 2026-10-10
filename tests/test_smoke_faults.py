@@ -331,9 +331,9 @@ class LiveFaultTests(unittest.TestCase):
         self.live.subscriber.messages.put(MqttMessage("gonogo/v1/esp32s3-ffffff/status", b"garbage"))
         self.live.step(0.0)
         devices = self.live.hub.snapshot()["devices"]
-        heard = [r for r in devices["esp"] if r["device_id"]]  # garbage status is ignored
-        self.assertEqual([(r["device_id"], r["health"]) for r in heard],
-                         [("esp32s3-a1b2c3", "offline")])
+        heard = [r for r in devices["esp"] if r["device_id"] == "esp32s3-a1b2c3"]
+        self.assertEqual([r["health"] for r in heard], ["offline"])
+        self.assertNotIn("esp32s3-ffffff", [r["device_id"] for r in devices["esp"]])  # garbage
         self.assertIn("mqtt", devices)
 
 

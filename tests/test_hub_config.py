@@ -39,6 +39,10 @@ class HubConfigTests(unittest.TestCase):
             doc["esp"] = bad
             with self.assertRaises(ConfigError):
                 parse_settings(doc)
+        doc["esp"] = {"lux_via": "zigbee"}
+        with self.assertRaises(ConfigError):
+            parse_settings(doc)
+        self.assertEqual(load_settings(EXAMPLE).esp.lux_via, "matter")  # PR #11 S1
 
     def test_inline_secret_is_refused(self) -> None:
         doc = example()

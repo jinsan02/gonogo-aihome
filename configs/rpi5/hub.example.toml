@@ -80,9 +80,10 @@ password_file = "/etc/gonogo/mqtt-hub.pw"   # 0640 root:gonogo; never put the pa
 [esp]
 # device_id per demo board (esp32s3-<MAC 뒤 6자리 소문자>, PR #11 S7). Display only:
 # the screen keeps a row per role; empty = learn it from the topic the board publishes on.
-light = ""        # ESP #1: Matter light, Trace + LOCAL
-pressure = ""     # ESP #2: FSR406 -> automation B
-lux = ""          # ESP #3: BH1750 -> automation A
+light = "esp32s3-457b3c"      # ESP #1: Matter light, Trace + LOCAL (PR #11 S7)
+pressure = "esp32s3-4712d0"   # ESP #2: FSR406 -> automation B
+lux = "esp32s3-470cf8"        # ESP #3: BH1750 -> automation A
+lux_via = "matter"            # PR #11 S1: Matter Light Sensor; Pi subscription not wired yet
 
 [nrf]
 device = "/dev/gonogo-nrf"
