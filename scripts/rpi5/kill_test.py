@@ -16,6 +16,13 @@ contract 5.1.8) with what arrived over MQTT, keyed by ``(device_id, boot_id,
 seq)``: a Trace the device printed but MQTT never delivered is a loss the
 MQTT side alone cannot see. Without ``--mirror`` the report says
 ``contract_6_4 = "mqtt_only"``.
+
+Agreed alternative to the USB mirror (issue #15): ``--device-counters`` compares the
+light's own status counters before and after the run. Its ``last_seq`` must advance by
+exactly the Traces that arrived, ``trace_dropped`` must not move, ``boot_id`` must
+not change, and ``button_presses`` must advance by exactly the LOCAL Traces. With
+``--local-count N`` the run ends with a LOCAL phase: someone presses the wall
+switch N times while the tool waits (contract 6.5).
 """
 
 from __future__ import annotations
@@ -176,6 +183,35 @@ def compare_mirror(received: list[dict], printed: list[bytes]) -> dict:
     }
 
 
+def compare_counters(start: dict | None, end: dict | None, received: list[dict],
+                     local_expected: int | None = None) -> dict:
+    """Device-side counters vs what arrived (alternative to the USB mirror, issue #15).
+
+    ``start``/``end``: the light's status documents before and after the run.
+    ``received``: unique Trace views that arrived over MQTT during the run.
+    """
+
+    if not start or not end:
+        return {"checked": True, "passed": False, "error": "no status from the light before or after"}
+    boot = start.get("boot_id")
+    mine = [v for v in received if "invalid" not in v and v.get("boot") == (boot or "").lower()]
+    local = sum(v.get("source_class") == "LOCAL" for v in mine)
+    out = {"checked": True, "device": start.get("device_id"), "boot_same": end.get("boot_id") == boot,
+           "seq_delta": None, "traces_received": len(mine), "dropped_delta": None,
+           "button_delta": None, "local_received": local, "local_expected": local_expected}
+    if type(start.get("last_seq")) is int and type(end.get("last_seq")) is int:
+        out["seq_delta"] = end["last_seq"] - start["last_seq"]
+    if type(start.get("trace_dropped")) is int and type(end.get("trace_dropped")) is int:
+        out["dropped_delta"] = end["trace_dropped"] - start["trace_dropped"]
+    if type(start.get("button_presses")) is int and type(end.get("button_presses")) is int:
+        out["button_delta"] = end["button_presses"] - start["button_presses"]
+    out["passed"] = bool(
+        out["boot_same"] and out["seq_delta"] == len(mine) and out["dropped_delta"] == 0
+        and (out["button_delta"] is None or out["button_delta"] == local)
+        and (local_expected is None or local == local_expected))
+    return out
+
+
 def run_kill_test(
     *, send: Send, collect: Collect, expected: dict[str, tuple[str, str]], cycles: int,
     gap_s: float, clock: Callable[[], float] = time.monotonic,
@@ -259,6 +295,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", help="report path (default: <state_dir>/p0/kill-test-<utc>.json)")
     parser.add_argument("--mirror", help="ESP USB console for contract 6.4 (/dev/serial/by-id/...)")
     parser.add_argument("--mirror-baud", type=int, default=115200)
+    parser.add_argument("--device-counters", action="store_true",
+                        help="compare the light's status counters (agreed alternative to --mirror)")
+    parser.add_argument("--local-count", type=int, help="LOCAL phase: wall switch presses to expect")
+    parser.add_argument("--local-wait", type=float, default=120.0, help="LOCAL phase time limit (s)")
     args = parser.parse_args(argv)
 
     settings = load_settings(args.config)
@@ -277,7 +317,25 @@ def main(argv: list[str] | None = None) -> int:
                                   command_timeout_s=settings.matter.command_timeout_s)
         session.start()
         sessions[c.name] = session
-    subscriber = MosquittoSubscriber(settings.mqtt, [settings.mqtt.trace_topic])
+    topics = [settings.mqtt.trace_topic]
+    if args.device_counters:
+        topics.append(settings.mqtt.status_topic)
+    subscriber = MosquittoSubscriber(settings.mqtt, topics)
+    statuses: dict[str, tuple[float, dict]] = {}  # device -> (arrived, latest status)
+
+    def drain_traces() -> list[tuple[float, bytes]]:
+        out = []
+        for m in subscriber.drain():
+            if topic_matches(settings.mqtt.trace_topic, m.topic):
+                out.append((time.monotonic(), m.payload))
+            elif args.device_counters and topic_matches(settings.mqtt.status_topic, m.topic):
+                try:
+                    doc = json.loads(m.payload.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    continue
+                if isinstance(doc, dict) and len(m.topic.split("/")) >= 3:
+                    statuses[m.topic.split("/")[2]] = (time.monotonic(), doc)
+        return out
     subscriber.start()
     reader = None
     if args.mirror:
@@ -288,7 +346,8 @@ def main(argv: list[str] | None = None) -> int:
         reader = MirrorReader(port)
         reader.start()
     time.sleep(2.0)  # let sessions, the subscriber, and the mirror settle
-    subscriber.drain()
+    drain_traces()  # discard old Traces; keep the retained status as the start counters
+    start_statuses = {d: doc for d, (_, doc) in statuses.items()}
     if reader is not None:
         reader.drain()
 
@@ -303,14 +362,49 @@ def main(argv: list[str] | None = None) -> int:
 
     def collect(gap: float) -> list[tuple[float, bytes]]:
         time.sleep(gap)
-        return [(time.monotonic(), m.payload) for m in subscriber.drain()
-                if topic_matches(settings.mqtt.trace_topic, m.topic)]
+        return drain_traces()
 
     names = {c.alias: c.name for c in settings.controllers}
     try:
         result = run_kill_test(send=send, collect=collect, expected=expected, cycles=args.cycles,
                                gap_s=args.gap, alias_to_controller=names,
                                mirror=mirror if reader is not None else None)
+        received = [t for s in result["steps"] for t in s["traces"]] + list(result["other_traces"])
+        seen = {(v.get("device"), v.get("boot"), v.get("seq")) for v in received}
+        if args.local_count:
+            print(f"LOCAL phase: press the wall switch {args.local_count} times now "
+                  f"(waiting up to {args.local_wait:.0f} s)", flush=True)
+            deadline = time.monotonic() + args.local_wait
+            local = 0
+            while time.monotonic() < deadline and local < args.local_count:
+                for arrived, payload in collect(1.0):
+                    view = _trace_view(arrived, payload)
+                    key = (view.get("device"), view.get("boot"), view.get("seq"))
+                    if None not in key and key in seen:
+                        continue
+                    seen.add(key)
+                    received.append(view)
+                    result["other_traces"].append(view)
+                    local += view.get("source_class") == "LOCAL"
+            print(f"LOCAL phase: {local} LOCAL Traces", flush=True)
+        if args.device_counters:
+            device = next((v["device"] for v in received if v.get("device")), None)
+            ended = time.monotonic()
+            # Wait for a status sent after the run (every 10 s on the light).
+            while time.monotonic() - ended < 25 and not (
+                    device in statuses and statuses[device][0] > ended + 0.5):
+                collect(1.0)
+            end_status = statuses.get(device, (0.0, None))[1] if device else None
+            counters = compare_counters(start_statuses.get(device), end_status, received,
+                                        args.local_count)
+            result["device_counters"] = counters
+            result["passed"] = bool(result["passed"] and counters["passed"])
+            if not result["mirror"]["checked"]:
+                result["contract_6_4"] = "mqtt+device_counters"
+        if args.local_count:
+            local_total = sum(v.get("source_class") == "LOCAL" for v in received)
+            result["local"] = {"expected": args.local_count, "received": local_total}
+            result["passed"] = bool(result["passed"] and local_total == args.local_count)
     finally:
         subscriber.stop()
         if reader is not None:

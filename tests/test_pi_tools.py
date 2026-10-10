@@ -153,6 +153,42 @@ class KillTestToolTests(unittest.TestCase):
         self.assertTrue(result["passed"])
 
 
+class KillTestDeviceCounterTests(unittest.TestCase):
+    """Agreed alternative to the USB mirror (issue #15): the light's own counters."""
+
+    START = {"device_id": "esp32s3-457b3c", "boot_id": "3b870d17", "last_seq": 95,
+             "trace_dropped": 0, "button_presses": 0}
+
+    def views(self, n_case: int, n_local: int, boot: str = "3b870d17") -> list[dict]:
+        out = [{"device": "esp32s3-457b3c", "boot": boot, "seq": 96 + i, "source_class": "CASE"}
+               for i in range(n_case)]
+        out += [{"device": "esp32s3-457b3c", "boot": boot, "seq": 96 + n_case + i,
+                 "source_class": "LOCAL"} for i in range(n_local)]
+        return out
+
+    def test_counters_matching_the_arrivals_pass(self) -> None:
+        end = {**self.START, "last_seq": 195, "button_presses": 10}
+        out = kill_test.compare_counters(self.START, end, self.views(90, 10), 10)
+        self.assertTrue(out["passed"])
+        self.assertEqual((out["seq_delta"], out["traces_received"], out["button_delta"]), (100, 100, 10))
+
+    def test_a_trace_the_device_made_but_mqtt_lost_fails(self) -> None:
+        end = {**self.START, "last_seq": 186, "button_presses": 0}
+        out = kill_test.compare_counters(self.START, end, self.views(90, 0)[:-1])
+        self.assertFalse(out["passed"])
+        self.assertEqual((out["seq_delta"], out["traces_received"]), (91, 89))
+
+    def test_press_without_trace_drop_or_reboot_fails(self) -> None:
+        for end in ({**self.START, "last_seq": 105, "button_presses": 11},
+                    {**self.START, "last_seq": 105, "button_presses": 10, "trace_dropped": 1},
+                    {**self.START, "boot_id": "c0ffee00", "last_seq": 10, "button_presses": 10}):
+            with self.subTest(end=end):
+                self.assertFalse(kill_test.compare_counters(self.START, end, self.views(0, 10), 10)["passed"])
+
+    def test_missing_status_is_not_a_pass(self) -> None:
+        self.assertFalse(kill_test.compare_counters(None, self.START, [])["passed"])
+
+
 class KillTestMirrorTests(unittest.TestCase):
     """Contract 6.4: ESP USB mirror vs MQTT, keyed by (device_id, boot_id, seq)."""
 
