@@ -1,6 +1,6 @@
 # 실물 장면 A/B/C 시험 순서 (2026-10-10)
 
-기준: `docs/PROJECT_BASELINE.md` v1.1, `docs/team/demo-sync-v1.1.md`. 장면 A/B/C는 자동화 A/B와 다르다. 실제 버튼·조도·압력·Matter Interaction만 사용하고 Source나 LLM 응답을 꾸미지 않는다.
+기준: `docs/PROJECT_BASELINE.md` v1.1, `docs/team/demo-sync-v1.1.md`. 실측 지연으로 계산한 초 단위 행동 지시는 [시연 큐시트](../team/demo-cue-sheet-2026-10-11.md)(C 인형 큐 39초). 장면 A/B/C는 자동화 A/B와 다르다. 실제 버튼·조도·압력·Matter Interaction만 사용하고 Source나 LLM 응답을 꾸미지 않는다.
 
 ## 선행 관문
 
