@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -49,6 +51,31 @@ class DeployFileTests(unittest.TestCase):
         self.assertIn("LimitMEMLOCK=infinity", unit)
         self.assertIn("--slot-save-path /run/gonogo-llm", unit)
         self.assertIn("RuntimeDirectory=gonogo-llm", unit)
+
+    @unittest.skipIf(os.name == "nt" or shutil.which("sh") is None, "POSIX sh needed")
+    def test_home_layout_render_keeps_hardening_and_rewrites_every_path(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, "GONOGO_HOME": tmp, "GONOGO_OWNER": "csi"}
+            done = subprocess.run(["sh", str(ROOT / "scripts" / "rpi5" / "install_home.sh"),
+                                   "--render"], env=env, capture_output=True, text=True,
+                                  timeout=60)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            hub = Path(tmp, "deploy", "gonogo-hub.service").read_text(encoding="utf-8")
+            llm = Path(tmp, "deploy", "gonogo-llm.service").read_text(encoding="utf-8")
+            config = Path(tmp, "config", "hub.toml").read_text(encoding="utf-8")
+            runtime = Path(tmp, "config", "runtime.env").read_text(encoding="utf-8")
+            for text in (hub, llm, config, runtime):
+                for old in ("/opt/gonogo", "/var/lib/gonogo", "/etc/gonogo"):
+                    self.assertNotIn(old, text)
+            self.assertIn("User=csi", hub)
+            self.assertIn(f"ReadWritePaths={tmp}/state", hub)
+            self.assertIn("ProtectHome=read-only", hub)
+            self.assertIn(f"ExecStart={tmp}/llama.cpp/build/bin/llama-server", llm)
+            self.assertIn("--load-mode mmap+mlock", llm)
+            self.assertIn("LimitMEMLOCK=infinity", llm)
+            self.assertIn(f'state_dir = "{tmp}/state"', config)
+            self.assertRegex(runtime, r"GONOGO_OPERATOR_TOKEN=\S{20,}")
+            self.assertEqual(oct(Path(tmp, "config", "runtime.env").stat().st_mode & 0o777), "0o600")
 
     def test_broker_requires_auth_and_hub_is_read_only(self) -> None:
         conf = read(DEPLOY / "mqtt" / "gonogo.conf")
