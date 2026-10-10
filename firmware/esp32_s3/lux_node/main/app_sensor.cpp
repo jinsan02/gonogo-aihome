@@ -44,9 +44,27 @@ static i2c_master_bus_handle_t s_bus;
 static i2c_master_dev_handle_t s_bh1750;
 static uint16_t s_endpoint_id;
 
-/* Wiring check: which addresses answer on the bus. 0x5c instead of 0x23 means ADDR reads high. */
+/* A powered BH1750 module pulls SDA and SCL up through its own resistors. With only the weak
+ * internal pull-down switched on, a line that still reads high reaches such a module. */
+static bool line_reaches_powered_module(gpio_num_t pin)
+{
+    gpio_set_pull_mode(pin, GPIO_PULLDOWN_ONLY);
+    vTaskDelay(pdMS_TO_TICKS(2));
+    bool high = gpio_get_level(pin) != 0;
+    gpio_set_pull_mode(pin, GPIO_PULLUP_ONLY);
+    vTaskDelay(pdMS_TO_TICKS(2));
+    return high;
+}
+
+/* Wiring check: line levels, then which addresses answer. 0x5c instead of 0x23 means ADDR reads high. */
 static void i2c_scan()
 {
+    bool sda_module = line_reaches_powered_module(LUX_SDA_GPIO);
+    bool scl_module = line_reaches_powered_module(LUX_SCL_GPIO);
+    ESP_LOGW(TAG, "I2C lines: SDA GPIO%d %s, SCL GPIO%d %s", LUX_SDA_GPIO,
+             sda_module ? "pulled up by a powered module" : "NOT pulled up by a module", LUX_SCL_GPIO,
+             scl_module ? "pulled up by a powered module" : "NOT pulled up by a module");
+
     /* Both lines idle high on a healthy bus. A line held low makes every probe time out. */
     int sda = gpio_get_level(LUX_SDA_GPIO);
     int scl = gpio_get_level(LUX_SCL_GPIO);
