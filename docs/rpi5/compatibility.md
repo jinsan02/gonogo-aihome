@@ -14,7 +14,10 @@
 | llama.cpp b11172 | **GCC 14로 문제없이 빌드**(5분 15초). LLM 실측은 [모델 선정 문서](sllm-selection.md) 참고 |
 | SafeWave | docker compose 컨테이너 6개(AI 2개가 메모리 약 5GB 사용, `rp5-mqtt`가 **1883 사용**). 결정에 따라 **정지** → 1883과 메모리 7.3GB가 비었습니다. 모두 `restart=always`라 **재부팅하면 다시 켜집니다** |
 | 포트 | 8080/8081 비어 있음. SafeWave를 정지하면 1883도 비어서 우리 Mosquitto가 1883을 씁니다(결정 (a)) |
-| 남은 것 | mosquitto·mosquitto-clients(apt, sudo 필요), chip-tool(SDK 버전 E7 대기), systemd 등록(mlock은 서비스의 `LimitMEMLOCK`으로) |
+| **nRF54LM20 DK** (원장 `EXP-2026-10-10-pi-nrf-01`) | 연결: Pi USB-A ↔ DK **DEBUGGER USB-C**. J-Link OB(1366:1069)가 VCOM 두 개를 만들고, **앱 UART는 인터페이스 02**(`ttyACM1` → udev로 `/dev/gonogo-nrf`, ModemManager 제외). 115200 8N1. 결과: 펌웨어 **0x402**, feature_spec 1·입력 68·Axon만 탑재. **포트를 다시 열어도 재부팅 없음**. 장면 B 골든 프레임과 Pi Feature Builder 출력이 골든과 일치. Axon 20/20, `p_q` 157 / `c_q` 59(공식 일치), 추론 118µs, **왕복 중앙값 10.5ms·최대 12ms**(150ms 기한의 1/12). Neuton 요청은 ERROR 6(미탑재)로 계약대로 거절 |
+| **주의: 전원을 켠 뒤 무응답** | 처음 연결하고 전원 스위치를 껐다 켠 뒤에도 두 포트 모두 응답이 없었습니다. **RESET 버튼을 누른 뒤에야** 응답했습니다. Pi를 부팅할 때 펌웨어가 저절로 시작되는지 Part 3 확인이 필요합니다. 허브는 5초마다 다시 연결을 시도하므로, 응답이 없는 동안에는 "AI 응답 없음 · 규칙만"으로 표시됩니다 |
+| Mosquitto | 2.0.21 설치. `gonogo-hub` 계정, 익명 거부, ACL 확인, 1883을 모든 주소에서 대기 |
+| 남은 것 | chip-tool(SDK 버전 E7 대기), Pi Wi-Fi/AP(S8), ESP 계정(S7) |
 
 ## 구성요소별
 
