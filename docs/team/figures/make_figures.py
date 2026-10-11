@@ -190,70 +190,6 @@ def fig_verify() -> str:
     return svg("".join(o))
 
 
-# ---------------------------------------------------------------- Figure 3: system as built
-def fig_system() -> str:
-    o = []
-    o.append(t(60, 62, "실물 구성: 전구 하나를 독립 관리자 두 개가 함께 관리 (Multi-Admin)", 30, 700))
-    o.append(t(60, 96, "판정은 전구가 받은 Matter Interaction만 본다. 센서 값은 자동화 A·B만 쓴다", 18, 400, INK2))
-
-    def group(x, y, w, h, title):
-        return (r(x, y, w, h, "#f9f9f7", rx=10, stroke=BASE, sw=1.5)
-                + t(x + 18, y + 30, title, 18, 700, INK2))
-
-    def box(x, y, w, h, title, lines, accent=None):
-        s = r(x, y, w, h, "#ffffff", rx=8, stroke=accent or BASE, sw=2 if accent else 1.5)
-        s += t(x + 16, y + 30, title, 18, 700, INK)
-        for k, line in enumerate(lines):
-            s += t(x + 16, y + 56 + k * 22, line, 15, 400, INK2)
-        return s
-
-    # ESP column
-    o.append(group(50, 130, 380, 690, "ESP32-S3 ×3 · Part 1"))
-    o.append(box(70, 175, 340, 190, "Matter 전구 #1", ["Fabric A·B 두 관리자에 등록", "벽 스위치 = LOCAL", "명령마다 출처·상태 기록(Trace)", "현재 명령은 항상 그대로 실행"], INK))
-    o.append(box(70, 470, 340, 110, "압력 #2 · FSR406", ["침대 '누움' → 자동화 B 입력", "MQTT"]))
-    o.append(box(70, 610, 340, 110, "조도 #3 · BH1750", ["방 '어두움' → 자동화 A 입력", "MQTT"]))
-    o.append(t(70, 790, "센서 값은 판정에 들어가지 않음", 14, 400, MUTED))
-    # Pi column
-    o.append(group(520, 130, 690, 690, "Raspberry Pi 5 · Part 2"))
-    C1, C2, BW = 540, 880, 310
-    o.append(box(C1, 175, BW, 85, "Controller A", ["alpha · Fabric A · Node A001"], A))
-    o.append(box(C2, 175, BW, 85, "자동화 A · 재실", ["사람 있음(고정) + 어두움 → 켜기", ] , A))
-    o.append(box(C1, 280, BW, 85, "Controller B", ["beta · Fabric B · Node B001"], B))
-    o.append(box(C2, 280, BW, 85, "자동화 B · 수면", ["누움 → 끄기 · 외부, 멈추지 않음"], B))
-    o.append(box(C1, 430, BW, 85, "기록기", ["Trace 수신 · 순서·누락 검사"]))
-    o.append(box(C2, 430, BW, 85, "판정 (규칙 + Tiny AI)", ["Go / No-Go / Hold"], INK))
-    o.append(box(C1, 580, BW, 95, "Small LLM · Hold만", ["LFM2.5 1.2B · Pi 로컬", "← Hold: 허용 선택지 중 하나만"]))
-    o.append(box(C2, 580, BW, 95, "안전 검사 (Safety Gate)", ["저위험 · 최근 LOCAL · 확신도", "허용 선택지 결정"]))
-    o.append(box(C1, 705, 650, 80, "화면", ["타임라인 · 판정 · LLM 호출 수 · 자동화 A/B 상태"]))
-    # nRF
-    o.append(group(1290, 380, 260, 220, "nRF54LM20 DK · Part 3"))
-    o.append(box(1305, 425, 230, 150, "Tiny AI", ["Axon NPU", "반복 위험 · 확신도", "추론 118µs"], INK))
-    # arrows
-    o.append(path(f"M{C1},{217} L{410 + 8},{217}", A, 2.5, marker="ma"))
-    o.append(t(475, 207, "ON", 14, 700, INK, "middle"))
-    o.append(path(f"M{C1},{322} L{410 + 8},{322}", B, 2.5, marker="mb"))
-    o.append(t(475, 312, "OFF", 14, 700, INK, "middle"))
-    o.append(t(475, 345, "Matter CASE", 13, 400, MUTED, "middle"))
-    o.append(path(f"M{C2},{217} L{C1 + BW + 8},{217}", A, 2, marker="ma"))
-    o.append(path(f"M{C2},{322} L{C1 + BW + 8},{322}", B, 2, marker="mb"))
-    o.append(path(f"M240,365 L240,400 L470,400 L470,472 L{C1 - 6},472", INK2, 2, "6 4", marker="mink"))
-    o.append(t(255, 392, "Trace (MQTT)", 14, 700, INK))
-    o.append(path(f"M{C1 + BW},{472} L{C2 - 6},{472}", INK2, 2, marker="mink"))
-    o.append(path(f"M{C2 + BW},{465} L1297,465", INK2, 2, marker="mink"))
-    o.append(path(f"M1305,485 L{C2 + BW + 8},485", INK2, 2, marker="mink"))
-    o.append(t(1420, 593, "Pi ↔ nRF: USB 가상 시리얼", 13, 400, MUTED, "middle"))
-    o.append(path(f"M{C2 + BW / 2},{515} L{C2 + BW / 2},{574}", INK2, 2, marker="mink"))
-    o.append(path(f"M{C2},{627} L{C1 + BW + 8},{627}", INK2, 2, marker="mink"))
-    # No-Go pause: from safety gate right side up to automation A
-    o.append(path(f"M{C2 + BW},{612} L1240,612 L1240,235 L{C2 + BW + 8},235", SURF, 9))
-    o.append(path(f"M{C2 + BW},{612} L1240,612 L1240,235 L{C2 + BW + 8},235", NOGO, 3, marker="mred"))
-    o.append(t(1252, 300, "No-Go:", 15, 700, INK))
-    o.append(t(1252, 322, "A의 다음 명령만", 15, 700, INK))
-    o.append(t(1252, 344, "잠시 정지", 15, 700, INK))
-    o.append(t(W - 50, 864, "관리자 A·B는 같은 Pi 안의 독립 Controller(서로 다른 Fabric)입니다. 상용 플랫폼을 연결한 것은 아닙니다.", 13, 400, MUTED, "end"))
-    return svg("".join(o))
-
-
 # ---------------------------------------------------------------- Figure 4: unified demo cue (target)
 def fig_cue() -> str:
     X0, X1, DMAX = 250, 1540, 120.0
@@ -334,6 +270,6 @@ def fig_cue() -> str:
 
 
 for name, fn in [("fig1-scene-c-real-timeline", fig_scene_c), ("fig2-verification", fig_verify),
-                 ("fig3-system-as-built", fig_system), ("fig4-unified-demo-cue", fig_cue)]:
+                 ("fig4-unified-demo-cue", fig_cue)]:  # fig3 is draw.io: make_fig3_drawio.py
     (OUT / f"{name}.svg").write_text(fn(), encoding="utf-8")
     print(name)
