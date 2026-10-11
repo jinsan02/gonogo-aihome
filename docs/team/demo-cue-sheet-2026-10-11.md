@@ -3,6 +3,7 @@
 - 갱신: 2026-10-11 · 작성 Part 2 (@jinsan02)
 - 기준: [`PROJECT_BASELINE.md` v1.1](../PROJECT_BASELINE.md), [시연 이해 동기화 v1.1](demo-sync-v1.1.md), [장면 시험 순서·결과](../rpi5/scene-abc-rehearsal-2026-10-10.md)
 - 근거: Pi 실물 기록(`experiments/registry.csv`, Pi 저널 `events-20261010.jsonl`). 아래 초 단위 시각은 **10/10 실측 지연으로 계산한 목표**이며, 3회 연속 리허설로 아직 확인되지 않았습니다.
+- 2026-10-11 제안: 세 장면을 한 흐름으로 합친 [통합 1장면 시연안](demo-scenario-unified-draft-2026-10-11.md)과 [발표 대본 초안](presentation-script-draft-2026-10-11.md). 채택 전까지 이 큐시트를 예비안으로 둡니다.
 - 역할 이름은 D5 미정이라 **발표자**(인형·벽 스위치·대사)와 **운영자**(스톱워치·운영 화면)로만 적습니다. 대사는 제안입니다.
 
 ## 1. 지금까지의 실물 기록
