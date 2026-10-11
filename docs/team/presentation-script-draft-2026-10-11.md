@@ -134,6 +134,17 @@
 | 4:37~4:47 | 1:37~1:47 | 맺음 "모든 변화를 AI에게 묻지 않고…" | P1로 되돌아감 |
 | 4:47~5:00 | 1:47~2:00 | 질의응답으로 | 여유 13초 |
 
+## 2.5 시각 자료
+
+[`figures/`](figures/README.md)에 실측값으로 만든 그림이 있습니다.
+
+| 쪽 | 그림 |
+|---|---|
+| P4 (또는 P7) | `fig1-scene-c-real-timeline.png`: 실물 C 4회차에서 Go → Hold → No-Go, LLM 1회 |
+| P5 | `fig3-system-as-built.png`: 현재 실물 구성 (기존 `docs/architecture` 그림은 BLE 시절 안이라 쓰지 않음) |
+| P6 | `fig2-verification.png`: 90/90 · 10/10 · 5/5 · 2/2와 응답 시간 |
+| 리허설 | `fig4-unified-demo-cue.png`: 역할별 큐(목표) |
+
 ## 3. 질의응답 준비 (기준선 37장 그대로) `[합의]`
 
 | 예상 질문 | 답의 핵심 |
