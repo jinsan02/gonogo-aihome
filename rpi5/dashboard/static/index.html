@@ -45,6 +45,9 @@
   .pill { font-weight: 800; }
   .ops { grid-column: 1 / -1; display: none; }
   .ops.show { display: block; }
+  .cue { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
+  .cue strong { font-size: 18px; }
+  .cue .note { display: block; margin-top: 4px; }
   .ops .row { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0; align-items: center; }
   button { font: inherit; font-size: 15px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--line);
            background: #232a33; color: var(--text); cursor: pointer; }
@@ -78,20 +81,25 @@
   <section class="card"><h2>반복 위험 · confidence</h2><div class="big" id="risk">—</div><div class="sub" id="aiSub">&nbsp;</div></section>
   <section class="card"><h2>Tiny AI 연결 (nRF54)</h2><div class="big" id="nrf">—</div><div class="sub" id="nrfSub">&nbsp;</div></section>
   <section class="card esp"><h2>ESP32-S3 3대 (전구 · 압력 · 조도)</h2><div class="big" id="esp">—</div><ul id="espList"></ul><div class="sub" id="espCheck">&nbsp;</div><div class="sub" id="espSub">&nbsp;</div></section>
-  <section class="card"><h2>Small LLM (Hold만)</h2><div class="big" id="llm">호출 없음</div><div class="sub" id="llmSub">&nbsp;</div></section>
+  <section class="card"><h2>Small LLM (Hold만)</h2><div class="big" id="llm">호출 없음</div><div class="sub" id="llmCalls">이번 장면 0회 · 전체 0회</div><div class="sub" id="llmSub">&nbsp;</div></section>
   <section class="card"><h2>처리 결과</h2><div class="big" id="action">개입 없음</div><div class="sub" id="actionSub">현재 Matter 명령은 차단하지 않습니다</div></section>
   <section class="card"><h2>자동화 A (재실 → ON, 연동)</h2><div class="big" id="autoA">동작 중</div><div class="sub">정지 대상은 A의 다음 명령뿐</div></section>
   <section class="card"><h2>자동화 B (수면 → OFF, 외부)</h2><div class="big">동작 중</div><div class="sub">비연동 · 정지하지 않음</div></section>
-  <section class="card"><h2>판정 횟수 (누적)</h2><div class="big" id="counts">—</div><div class="sub">Go / No-Go / Hold</div></section>
+  <section class="card"><h2>이번 장면 판정</h2><div class="big" id="counts">—</div><div class="sub">Go / No-Go / Hold</div><div class="sub" id="totalCounts">전체 누적: —</div></section>
   <section class="card timeline"><h2>Matter Interaction 타임라인</h2>
     <div class="scroll"><table><thead><tr><th>시각</th><th>출처</th><th>명령</th><th>상태</th><th>간격</th><th>판정</th><th>근거</th><th>Tiny AI</th></tr></thead>
     <tbody id="rows"></tbody></table></div>
   </section>
   <section class="card ops" id="ops"><h2>운영 조작 (기록됨)</h2>
+    <div class="cue" aria-live="polite">
+      <strong id="cueClock">장면 C를 시작하면 시연 큐가 표시됩니다</strong>
+      <span class="note" id="cuePressure">압력: —</span>
+      <span class="note">LOCAL OFF 수신 시각 기준 · 인형 놓기 목표 37~39초 · 실제 A ON↔B OFF 간격은 판정 근거로 확인</span>
+    </div>
     <div class="row">
       <button data-cmd="scene" data-scene="A">장면 A 시작</button>
       <button data-cmd="scene" data-scene="B">장면 B 시작</button>
-      <button data-cmd="scene" data-scene="C">장면 C 시작</button>
+      <button data-cmd="scene" data-scene="C">장면 C · 통합 시연 시작</button>
       <button class="warn" data-cmd="release_a">A 정지 해제</button>
       <button data-cmd="ai_toggle" id="aiBtn">AI 경로 끄기</button>
       <span class="note">장면 구분은 판정 창만 비웁니다 · A 정지는 유지됩니다</span>
@@ -278,7 +286,11 @@
     $("local").textContent = s.last_local_at_s == null ? "없음" : `${(s.now_mono_s - s.last_local_at_s).toFixed(0)}초 전`;
     const left = s.a_paused_until ? s.a_paused_until - s.now_mono_s : 0;
     $("autoA").textContent = left > 0 ? `정지 · ${left.toFixed(0)}초 남음` : "동작 중";
-    $("counts").textContent = `${s.decisions.Go} / ${s.decisions["No-Go"]} / ${s.decisions.Hold}`;
+    const scene = s.scene_decisions || {};
+    $("counts").textContent = `${scene.Go ?? 0} / ${scene["No-Go"] ?? 0} / ${scene.Hold ?? 0}`;
+    $("totalCounts").textContent = `전체 누적: ${s.decisions.Go} / ${s.decisions["No-Go"]} / ${s.decisions.Hold}`;
+    $("llmCalls").textContent = `이번 장면 ${s.llm_calls_scene ?? 0}회 · 전체 ${s.llm_calls_total ?? 0}회`;
+    if (operator) renderCue(s);
     $("aiBtn").textContent = s.ai_enabled ? "AI 경로 끄기" : "AI 경로 켜기";
     // Only the server's hello/state reply carries mock_controls; loop states leave it out.
     if (operator && s.mock_controls !== undefined) $("mockRow").hidden = !s.mock_controls;
@@ -303,6 +315,25 @@
   // Contract 8 per board: online, RSSI, trace_dropped, last_seq; sensors also show their
   // latest value. "online" is reachability only, not a new CASE Source observation.
   const ESP_ROLE = { light: "#1 전구", pressure: "#2 압력", lux: "#3 조도" };
+  function renderCue(s) {
+    const p = (s.devices?.esp || []).find((x) => x.role === "pressure");
+    const fresh = p && p.health === "ok" && p.value != null && p.message_age_s != null && p.message_age_s <= 5;
+    $("cuePressure").textContent = fresh
+      ? `압력: ${p.value} / 590 ${p.value >= 590 ? "(기준 이상)" : "(기준 미만)"} · ${Math.round(p.message_age_s)}초 전`
+      : "압력: 최신 값 미확인 — 센서 연결과 갱신 시각 확인";
+    if (s.scene !== "C") {
+      $("cueClock").textContent = "장면 C를 시작하면 시연 큐가 표시됩니다";
+      return;
+    }
+    if (s.scene_local_off_at_s == null) {
+      $("cueClock").textContent = "LOCAL OFF 대기 · 벽 스위치를 한 번 눌러 주세요";
+      return;
+    }
+    const elapsed = Math.max(0, s.now_mono_s - s.scene_local_off_at_s);
+    const phase = fresh && p.value >= 590 ? "압력 기준 확인" : elapsed < 36 ? "인형 대기" :
+      elapsed <= 44 ? "인형 놓기 · 압력 확인" : "목표 시각 경과 · 실제 간격 확인";
+    $("cueClock").textContent = `LOCAL OFF 후 ${elapsed.toFixed(0)}초 · ${phase}`;
+  }
   const ESP_HEALTH = { ok: ["정상", "Go"], no_status: ["상태 메시지 없음", "Hold"], never_seen: ["미수신", "No-Go"],
     offline: ["오프라인", "No-Go"], status_stale: ["상태 끊김", "No-Go"], value_stale: ["센서 값 끊김", "No-Go"],
     unassigned: ["역할 없음", "Hold"], matter_only: ["Matter 전용 · MQTT 없음", "Hold"],

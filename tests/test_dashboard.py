@@ -79,6 +79,24 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(state["mode"], "mock")
         self.assertTrue(state["mock_controls"])
 
+    def test_demo_cue_uses_real_scene_counts_and_local_off(self) -> None:
+        self.assertEqual(self.post({"name": "scene", "args": {"scene": "C"}})[0], 200)
+        before = json.loads(self.get("/api/state")[2])
+        self.assertEqual(before["scene_decisions"], {"Go": 0, "No-Go": 0, "Hold": 0})
+        self.assertIsNone(before["scene_local_off_at_s"])
+
+        self.assertEqual(self.post({"name": "mock_local", "args": {"command": "OFF"}})[0], 200)
+        after = json.loads(self.get("/api/state")[2])
+        self.assertIsNotNone(after["scene_local_off_at_s"])
+        self.assertGreaterEqual(after["scene_decisions"]["Go"], 1)
+        self.assertEqual(after["scene_decisions"], after["decisions"])
+
+        self.assertEqual(self.post({"name": "scene", "args": {"scene": "A"}})[0], 200)
+        next_scene = json.loads(self.get("/api/state")[2])
+        self.assertEqual(next_scene["scene_decisions"], {"Go": 0, "No-Go": 0, "Hold": 0})
+        self.assertIsNone(next_scene["scene_local_off_at_s"])
+        self.assertGreaterEqual(next_scene["decisions"]["Go"], 1)
+
     def test_commands_need_the_operator_token(self) -> None:
         self.assertEqual(self.post({"name": "scene", "args": {"scene": "A"}}, token=None)[0], 403)
         self.assertEqual(self.post({"name": "scene", "args": {"scene": "A"}}, token="wrong")[0], 403)
