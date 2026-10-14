@@ -1,33 +1,143 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Go/No-Go · 심사관용</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Go/No-Go · 본선 시연 화면</title>
 <style>
-:root{color-scheme:dark;--bg:#07111f;--card:#101c2d;--line:#24354c;--text:#f4f7fb;--muted:#9fb0c6;--cyan:#5ee7f3;--go:#5fe0a0;--hold:#ffd166;--no:#ff6b78}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#17345a 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Noto Sans KR",sans-serif}
-main{width:min(760px,100%);margin:auto;padding:18px 14px 44px}header{display:flex;justify-content:space-between;gap:12px;align-items:start;margin-bottom:14px}h1{font-size:24px;margin:0}h1 small{display:block;color:var(--cyan);font-size:11px;letter-spacing:.14em;margin-top:4px}.live{border:1px solid var(--line);border-radius:999px;padding:6px 10px;color:var(--muted);white-space:nowrap}.live.ok{color:var(--go);border-color:#29634a}.live.bad{color:var(--no);border-color:#66343c}
-.card{background:linear-gradient(150deg,#132239,#0d1828);border:1px solid var(--line);border-radius:18px;padding:16px;margin:10px 0;box-shadow:0 12px 30px #0004}.eyebrow{color:var(--muted);font-size:12px;letter-spacing:.08em}.decision{font-size:42px;font-weight:900;margin:3px 0}.decision.Go{color:var(--go)}.decision.Hold{color:var(--hold)}.decision.No-Go{color:var(--no)}.reason{font-size:17px}.rule{margin-top:12px;padding:10px 12px;border-left:3px solid var(--cyan);background:#081320;color:#c9d7e8}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.metric b{display:block;font-size:21px;margin-top:3px}.metric span{color:var(--muted);font-size:12px}
-.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px}.step{min-width:0;border:1px solid var(--line);border-radius:12px;padding:10px 7px;text-align:center;color:var(--muted);font-size:11px}.step b{display:block;color:var(--text);font-size:12px}.step.on{border-color:var(--cyan);box-shadow:inset 0 0 0 1px #5ee7f344}.step.skip{opacity:.48}.models{display:grid;grid-template-columns:1fr 1fr;gap:10px}.model{border:1px solid var(--line);border-radius:14px;padding:12px}.model strong{display:block}.model p{color:var(--muted);margin:5px 0 0;font-size:13px}
-.timeline{list-style:none;margin:8px 0 0;padding:0}.timeline li{display:grid;grid-template-columns:54px 58px 1fr;gap:8px;padding:9px 0;border-top:1px solid var(--line)}.timeline time,.timeline .src{color:var(--muted);font-size:12px}.empty{color:var(--muted)}footer{color:var(--muted);font-size:11px;text-align:center;margin-top:18px}
-@media(max-width:560px){.flow{grid-template-columns:1fr}.step{text-align:left;display:flex;gap:8px}.models{grid-template-columns:1fr}.decision{font-size:36px}}
+:root{
+  color-scheme:light;
+  --paper:#f3f3f1;--surface:#ffffff;--ink:#1e1e1e;--muted:#6b6b6b;--line:#d6d6d6;
+  --go:#2bb673;--hold:#ffc943;--hold-ink:#8b6200;--no:#ff5a3c;
+  --go-soft:#e8f7f0;--hold-soft:#fff6d9;--no-soft:#fff0ec;--shadow:0 12px 28px rgba(30,30,30,.07);
+}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{background:var(--paper);color:var(--ink);font-family:"Pretendard Variable",Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:clamp(12px,.86vw,17px);line-height:1.42}
+button,input,select{font:inherit}
+.screen{height:100dvh;min-width:960px;padding:clamp(12px,1.35vw,26px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(9px,1vw,18px)}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:54px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}.brand-lights{width:58px;height:24px;flex:0 0 58px;display:flex;align-items:center;justify-content:center;gap:6px;padding:5px 8px;border:1px solid #353535;border-radius:999px;background:var(--ink);box-shadow:0 4px 10px rgba(30,30,30,.12)}.brand-lights i{display:block;width:9px;height:9px;flex:0 0 9px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}.brand-lights i:nth-child(1){background:var(--go)}.brand-lights i:nth-child(2){background:var(--hold)}.brand-lights i:nth-child(3){background:var(--no)}
+h1{font-size:clamp(24px,2vw,38px);line-height:1;margin:0;letter-spacing:-.04em}.subtitle{margin-top:5px;color:var(--muted);font-size:.78em;letter-spacing:.01em}
+.statusbar{display:flex;align-items:center;gap:9px;white-space:nowrap}.pill{border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.65);padding:8px 13px;color:var(--muted);font-weight:700}
+.pill strong{color:var(--ink)}.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:var(--no)}.live.ok::before{background:var(--go);box-shadow:0 0 0 4px rgba(43,182,115,.12)}
+.preview-badge,.preview-controls{display:none}.preview-badge{color:var(--hold-ink);border-color:#e1bd54}.preview .preview-badge{display:block}.preview .preview-controls{display:flex}
+.preview-controls{align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.7)}.preview-controls button{border:0;border-radius:999px;padding:5px 9px;background:transparent;color:var(--muted);font-size:.72em;font-weight:900;cursor:pointer}.preview-controls button:hover,.preview-controls button.active{background:var(--ink);color:white}
+.dashboard{min-height:0;display:grid;grid-template-columns:minmax(340px,.78fr) minmax(600px,1.42fr);gap:clamp(10px,1vw,18px)}
+.card{min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.eyebrow{font-size:.74em;color:var(--muted);font-weight:800;letter-spacing:.08em;text-transform:uppercase}.section-title{font-size:clamp(16px,1.2vw,22px);font-weight:900;letter-spacing:-.025em}
+.verdict-card{padding:clamp(16px,1.4vw,26px);display:grid;grid-template-rows:auto auto auto minmax(78px,auto) auto auto;gap:clamp(8px,1vh,14px);border-top:7px solid var(--ink)}
+.verdict-card.state-Go{border-top-color:var(--go)}.verdict-card.state-Hold{border-top-color:var(--hold)}.verdict-card.state-No-Go{border-top-color:var(--no)}
+.decision-tabs{width:max-content;display:flex;gap:8px;padding:8px 10px;border-radius:999px;background:var(--ink)}.decision-tab{width:31px;height:31px;border-radius:50%;font-size:0;opacity:.2;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}.decision-tab:nth-child(1){background:var(--go)}.decision-tab:nth-child(2){background:var(--hold)}.decision-tab:nth-child(3){background:var(--no)}.decision-tab.active-Go,.decision-tab.active-Hold,.decision-tab.active-No-Go{opacity:1;box-shadow:0 0 0 4px rgba(30,30,30,.13),inset 0 0 0 1px rgba(255,255,255,.4)}
+.decision{font-size:clamp(48px,5vw,88px);font-weight:950;line-height:.94;letter-spacing:-.065em;color:var(--ink);margin-top:2px}.decision.Go{color:var(--go)}.decision.Hold{color:var(--hold-ink)}.decision.No-Go{color:var(--no)}
+.decision-meaning{font-size:clamp(18px,1.55vw,28px);font-weight:900;letter-spacing:-.025em}.reason-box{background:var(--paper);border-radius:13px;padding:12px 14px;border-left:5px solid var(--ink)}.reason-label{display:block;color:var(--muted);font-size:.76em;font-weight:800;margin-bottom:4px}.reason{font-size:1.04em;font-weight:750}
+.action-box{border-radius:13px;padding:12px 14px;background:var(--paper);color:var(--ink)}.state-Go .action-box{background:var(--go-soft);color:#176945}.state-Hold .action-box{background:var(--hold-soft);color:var(--hold-ink)}.state-No-Go .action-box{background:var(--no-soft);color:#a43a29}.action-box strong{display:block;font-size:1.05em}.action-box span{font-size:.82em;color:var(--muted)}
+.device-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.device{padding:10px;border:1px solid var(--line);border-radius:12px;background:#fbfaf6}.device span{display:block;color:var(--muted);font-size:.72em;font-weight:800}.device b{display:block;margin-top:3px;font-size:clamp(16px,1.25vw,23px)}
+.sensor-note{color:var(--muted);font-size:.72em;text-align:center}
+.right-column{min-height:0;display:grid;grid-template-rows:minmax(142px,.76fr) minmax(0,1.55fr);gap:clamp(10px,1vw,18px)}
+.flow-card{padding:clamp(14px,1.25vw,22px);display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px}.flow-head{display:flex;justify-content:space-between;align-items:end}.flow-head p{margin:0;color:var(--muted);font-size:.78em}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;align-items:stretch}.step{position:relative;border:1px solid var(--line);border-radius:12px;padding:11px 10px;background:#f8f8f6;color:var(--muted);min-width:0}.step:not(:last-child)::after{content:"›";position:absolute;z-index:2;right:-8px;top:50%;transform:translateY(-52%);font-size:22px;color:#9a9a9a;background:var(--surface);line-height:22px}.step-num{font-size:.66em;font-weight:900;letter-spacing:.08em}.step b{display:block;color:var(--ink);font-size:.88em;margin:4px 0 2px}.step span{display:block;font-size:.72em;line-height:1.25}.step.on{border-color:#8f8f8f;background:#f1f1ef;box-shadow:inset 0 0 0 1px #c7c7c4}.step.skip{opacity:.56}
+.details{min-height:0;display:grid;grid-template-columns:minmax(420px,1.35fr) minmax(260px,.8fr);gap:clamp(10px,1vw,18px)}
+.timeline-card{padding:clamp(14px,1.25vw,22px);display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px}.timeline-head{display:flex;justify-content:space-between;align-items:end}.counts{font-size:.75em;color:var(--muted)}.counts b{color:var(--ink)}
+.timeline{list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(4,minmax(0,1fr));min-height:0}.timeline li{display:grid;grid-template-columns:58px 58px 1fr auto;align-items:center;gap:9px;border-top:1px solid var(--line);min-height:0}.timeline li:first-child{border-top:0}.timeline time{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:800}.source{font-weight:900;color:var(--ink)}.source.LOCAL{color:var(--muted)}.trace{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.decision-chip{border-radius:999px;padding:4px 8px;font-size:.72em;font-weight:900}.decision-chip.Go{background:var(--go-soft);color:#176945}.decision-chip.Hold{background:var(--hold-soft);color:var(--hold-ink)}.decision-chip.No-Go{background:var(--no-soft);color:#b23e2a}.empty{color:var(--muted);grid-column:1/-1}
+.evidence-card{padding:clamp(14px,1.25vw,22px);display:grid;grid-template-rows:auto repeat(3,minmax(0,1fr));gap:8px}.evidence{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;align-content:center;background:#fbfaf6}.evidence-head{display:flex;justify-content:space-between;gap:8px;align-items:center}.evidence strong{font-size:.9em}.tag{border-radius:999px;background:#eceae3;color:var(--muted);padding:3px 7px;font-size:.65em;font-weight:900}.evidence p{margin:4px 0 0;color:var(--muted);font-size:.76em;line-height:1.3}.evidence p b{color:var(--ink)}
+.footer{display:flex;align-items:center;justify-content:space-between;gap:18px;color:var(--muted);font-size:.74em}.principle{color:var(--ink);font-weight:800}.principle b{color:#b23e2a}
+@media(max-height:760px){.screen{padding:10px 14px;gap:8px}.topbar{min-height:43px}.verdict-card,.flow-card,.timeline-card,.evidence-card{padding:12px}.reason-box,.action-box{padding:9px 11px}.device{padding:7px 9px}.step{padding:8px}.subtitle,.sensor-note{display:none}.right-column{grid-template-rows:136px minmax(0,1fr)}}
+@media(max-width:1120px){body{font-size:12px}.screen{min-width:900px}.dashboard{grid-template-columns:330px minmax(540px,1fr)}.details{grid-template-columns:minmax(370px,1.2fr) 250px}.statusbar .scene-pill,.preview-badge{display:none!important}}
 </style>
 </head>
-<body><main>
-<header><h1>Go / No-Go<small>MATTER INTERACTION DECISION RELAY</small></h1><div class="live bad" id="live">연결 대기</div></header>
-<section class="card"><div class="eyebrow">현재 판단</div><div class="decision" id="decision">—</div><div class="reason" id="reason">시연 시작을 기다리고 있습니다.</div><div class="rule">현재 Matter Command는 그대로 처리합니다. No-Go는 연동 자동화 A의 <b>다음 Command 생성만</b> 잠시 멈춥니다.</div></section>
-<section class="grid">
- <div class="card metric"><span>조명</span><b id="light">—</b></div><div class="card metric"><span>출처 · Command</span><b id="interaction">—</b></div>
- <div class="card metric"><span>A 자동화</span><b id="automation">동작 중</b></div><div class="card metric"><span>이번 장면</span><b id="counts">0 / 0 / 0</b><span>Go / No-Go / Hold</span></div>
-</section>
-<section class="card"><div class="eyebrow">판단 근거 흐름</div><div class="flow">
- <div class="step on"><b>01 · Interaction</b>Source · Command · State · Timing</div><div class="step" id="tinyStep"><b>02 · nRF54</b><span id="tiny">반복 위험도 · confidence</span></div><div class="step" id="gateStep"><b>03 · Pi Gate</b><span id="gate">Go / No-Go / Hold</span></div><div class="step skip" id="llmStep"><b>04 · Small LLM</b><span id="llm">Hold에서만 호출</span></div><div class="step" id="actionStep"><b>05 · 후속 조치</b><span id="action">현재 명령 처리</span></div>
-</div></section>
-<section class="card models"><div class="model"><strong>nRF54 Tiny AI</strong><p id="aiDetail">반복 위험도와 confidence를 보조합니다.</p></div><div class="model"><strong>Local Small LLM</strong><p id="llmDetail">명확한 Go·No-Go에서는 호출하지 않습니다.</p></div></section>
-<section class="card"><div class="eyebrow">Matter Interaction 타임라인</div><ul class="timeline" id="timeline"><li class="empty">아직 표시할 Interaction이 없습니다.</li></ul></section>
-<footer>심사관용 · 읽기 전용 · 운영 조작과 기기 식별 정보는 제공하지 않습니다.<br>생체 신호는 표시하거나 판단에 사용하지 않습니다.</footer>
-</main><script>
-const $=id=>document.getElementById(id); const labels={no_recent_local:"최근 직접 조작 없음",alternate_reversal:"다른 출처의 짧은 반전",long_gap_ambiguous:"긴 간격으로 불확실",stable_or_same_direction:"반복 위험 낮음"};
-function text(id,v){$(id).textContent=v??"—"} function render(s){const d=s.decision||{},i=s.interaction||{},a=s.automation||{},ai=s.ai||{},llm=s.llm||{}; text("decision",d.label||"—"); $("decision").className=`decision ${d.label||""}`; text("reason",labels[d.reason]||d.reason_text||"Matter Interaction을 기다리고 있습니다."); text("light",s.devices?.light||"—"); text("interaction",i.source&&i.command?`${i.source} · ${i.command}`:"—"); text("automation",a.pause_remaining_s>0?`A 정지 ${Math.ceil(a.pause_remaining_s)}초`:"A 동작 중"); const c=s.counts||{}; text("counts",`${c.Go||0} / ${c["No-Go"]||0} / ${c.Hold||0}`); text("tiny",ai.available?`${ai.p_repeat?.toFixed(2)??"—"} / ${ai.confidence?.toFixed(2)??"—"}`:"규칙 경로"); text("gate",d.label?`${d.label} 결정`:"판정 대기"); text("action",a.action||"현재 명령 처리"); text("aiDetail",ai.available?`반복 위험도 ${ai.p_repeat?.toFixed(2)??"—"} · confidence ${ai.confidence?.toFixed(2)??"—"} · ${ai.source||"nRF54"}`:"AI 결과가 없으면 안전한 규칙 경로를 사용합니다."); text("llm",llm.called?`${llm.status||"처리 중"}`:"호출하지 않음"); text("llmDetail",llm.called?`Hold에서만 호출 · ${llm.action||"판단 중"}`:"Go·No-Go에서는 호출하지 않았습니다."); $("llmStep").classList.toggle("skip",!llm.called); const ul=$("timeline"); ul.innerHTML=""; (s.timeline||[]).forEach(x=>{const li=document.createElement("li"),tm=document.createElement("time"),src=document.createElement("span"),body=document.createElement("span"); tm.textContent=x.elapsed_s==null?"—":`+${x.elapsed_s.toFixed(1)}s`; src.className="src";src.textContent=x.source;body.textContent=`${x.command} · ${x.pre?"ON":"OFF"}→${x.post?"ON":"OFF"}${x.decision?` · ${x.decision}`:""}`;li.append(tm,src,body);ul.append(li)}); if(!ul.children.length)ul.innerHTML='<li class="empty">아직 표시할 Interaction이 없습니다.</li>';}
-async function tick(){try{const r=await fetch("/api/state",{cache:"no-store"}),p=await r.json();$("live").className=`live ${p.connected?"ok":"bad"}`;$("live").textContent=p.connected?`실시간 · ${p.age_s.toFixed(1)}초 전`:p.state?`연결 지연 · ${Math.round(p.age_s)}초 전`:"연결 대기";if(p.state)render(p.state)}catch(e){$("live").className="live bad";$("live").textContent="연결 오류"}} tick();setInterval(tick,1000);
-</script></body></html>
+<body>
+<main class="screen">
+  <header class="topbar">
+    <div class="brand"><div class="brand-lights" aria-hidden="true"><i></i><i></i><i></i></div><div><h1>Go / No-Go</h1><div class="subtitle">Matter Interaction을 보고 반복 제어 위험을 설명합니다</div></div></div>
+    <div class="statusbar">
+      <div class="pill preview-badge">실물 결과 기반 더미 재생</div>
+      <div class="preview-controls" aria-label="더미 장면 선택"><button type="button" data-scene="A">A</button><button type="button" data-scene="B">B</button><button type="button" data-scene="C">C</button><button type="button" data-scene="AUTO">자동</button></div>
+      <div class="pill scene-pill">시연 장면 <strong id="scene">—</strong></div>
+      <div class="pill live" id="live">연결 대기</div>
+    </div>
+  </header>
+
+  <div class="dashboard">
+    <section class="card verdict-card" id="verdictCard" aria-live="polite">
+      <div class="decision-tabs" aria-label="판정 상태"><div class="decision-tab" id="tabGo">GO</div><div class="decision-tab" id="tabHold">HOLD</div><div class="decision-tab" id="tabNo-Go">NO-GO</div></div>
+      <div class="decision" id="decision">—</div>
+      <div class="decision-meaning" id="meaning">시연 시작을 기다립니다</div>
+      <div class="reason-box"><span class="reason-label">왜 이렇게 판단했나요?</span><div class="reason" id="reason">Matter Interaction이 들어오면 판단 근거가 표시됩니다.</div></div>
+      <div class="action-box"><strong id="action">현재 Matter Command는 그대로 처리</strong><span id="actionDetail">필요할 때만 연동 자동화 A의 다음 Command 생성을 잠시 멈춥니다.</span></div>
+      <div><div class="device-grid"><div class="device"><span>전구 상태</span><b id="light">—</b></div><div class="device"><span>압력</span><b id="pressure">—</b></div><div class="device"><span>조도</span><b id="lux">—</b></div></div><div class="sensor-note">압력·조도는 자동화 A·B의 입력이며 반복 위험 판정 입력은 아닙니다.</div></div>
+    </section>
+
+    <div class="right-column">
+      <section class="card flow-card">
+        <div class="flow-head"><div><div class="eyebrow">Decision path</div><div class="section-title">한 번의 Interaction이 처리되는 순서</div></div><p>현재 명령 처리 후 · 다음 행동만 조정</p></div>
+        <div class="flow">
+          <div class="step" id="traceStep"><span class="step-num">01</span><b>Matter Trace</b><span>출처 · 명령 · 상태 · 시간</span></div>
+          <div class="step" id="gateStep"><span class="step-num">02</span><b>Pi Rule Gate</b><span id="gate">Go / Hold / No-Go</span></div>
+          <div class="step" id="tinyStep"><span class="step-num">03</span><b>nRF54 Tiny AI</b><span id="tiny">위험도 · confidence 참고</span></div>
+          <div class="step skip" id="llmStep"><span class="step-num">04</span><b>Local LFM</b><span id="llm">Hold에서만 호출</span></div>
+          <div class="step" id="actionStep"><span class="step-num">05</span><b>Safety & Action</b><span id="flowAction">다음 명령만 조정</span></div>
+        </div>
+      </section>
+
+      <div class="details">
+        <section class="card timeline-card">
+          <div class="timeline-head"><div><div class="eyebrow">Live trace</div><div class="section-title">최근 Matter Interaction</div></div><div class="counts">누적 <b id="counts">0 · 0 · 0</b><br>Go · Hold · No-Go</div></div>
+          <ul class="timeline" id="timeline"><li class="empty">Interaction을 기다리고 있습니다.</li></ul>
+        </section>
+
+        <section class="card evidence-card">
+          <div><div class="eyebrow">Evidence</div><div class="section-title">판단에 사용한 근거</div></div>
+          <div class="evidence"><div class="evidence-head"><strong>현재 Interaction</strong><span class="tag">CASE / LOCAL</span></div><p id="interaction">출처와 Command 대기</p></div>
+          <div class="evidence"><div class="evidence-head"><strong>nRF54 · Tiny AI</strong><span class="tag">참고값</span></div><p id="aiDetail">결과가 없으면 Rule-only로 동작합니다.</p></div>
+          <div class="evidence"><div class="evidence-head"><strong>Local LFM · Hold only</strong><span class="tag" id="llmTag">호출 안 함</span></div><p id="llmDetail">명확한 Go·No-Go에서는 호출하지 않습니다.</p></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer"><span class="principle">No-Go도 <b>현재 Matter Command는 차단하지 않습니다.</b> A의 다음 Command 생성만 잠시 멈춥니다.</span><span>심사관용 · 읽기 전용 · 제어 기능 없음</span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const labels={no_recent_local:"최근 사용자 직접 조작이 없어 반복 개입을 보류했습니다.",alternate_reversal:"서로 다른 출처가 짧은 간격으로 반대 명령을 반복했습니다.",long_gap_ambiguous:"반대 명령 간격이 길어 의도를 단정하기 어렵습니다.",stable_or_same_direction:"반복 위험이 낮아 자동화를 그대로 진행합니다."};
+const meanings={Go:"그대로 진행",Hold:"근거를 더 확인","No-Go":"다음 반복 명령을 잠시 정지"};
+function text(id,value){$(id).textContent=value??"—"}
+function number(value,digits=2){return Number.isFinite(value)?Number(value).toFixed(digits):"—"}
+function render(s){
+  const d=s.decision||{},i=s.interaction||{},a=s.automation||{},ai=s.ai||{},llm=s.llm||{},devices=s.devices||{};
+  const label=d.label||"";
+  text("scene",s.scene?.name||"—");text("decision",label||"—");text("meaning",meanings[label]||"시연 시작을 기다립니다");
+  $("decision").className=`decision ${label}`;$("verdictCard").className=`card verdict-card ${label?`state-${label}`:""}`;
+  ["Go","Hold","No-Go"].forEach(x=>{$(`tab${x}`).className=`decision-tab${label===x?` active-${x}`:""}`});
+  const gap=Number.isFinite(d.gap_s)?` · 간격 ${number(d.gap_s,1)}초`:"";text("reason",`${labels[d.reason]||d.reason_text||"Matter Interaction이 들어오면 판단 근거가 표시됩니다."}${gap}`);
+  const pause=Math.max(0,Number(a.pause_remaining_s)||0);text("action",pause>0?`자동화 A · ${Math.ceil(pause)}초 정지 중`:a.action||"현재 Matter Command는 그대로 처리");
+  text("actionDetail",pause>0?"현재 명령은 처리됐고 A의 다음 Command 생성만 정지합니다.":"필요할 때만 연동 자동화 A의 다음 Command 생성을 잠시 멈춥니다.");
+  text("light",devices.light||"—");text("pressure",devices.pressure==null?"—":devices.pressure);text("lux",devices.lux==null?"—":`${devices.lux} lx`);
+  text("interaction",i.source&&i.command?`${i.source}에서 ${i.command} · ${i.pre?"ON":"OFF"} → ${i.post?"ON":"OFF"}`:"출처와 Command 대기");
+  text("gate",label?`${label} 결정`:"판정 대기");text("tiny",ai.available?`${number(ai.p_repeat)} · ${number(ai.confidence)}`:"Rule-only");
+  text("aiDetail",ai.available?`반복 위험 ${number(ai.p_repeat)} · confidence ${number(ai.confidence)} · ${ai.source||"nRF54"}`:"AI 결과가 없으면 값을 만들지 않고 Rule-only로 동작합니다.");
+  text("llm",llm.called?llm.status||"응답 대기":"호출하지 않음");text("llmTag",llm.called?"Hold에서 1회":"호출 안 함");text("llmDetail",llm.called?`${llm.status||"처리 중"}${llm.action?` · 선택 ${llm.action}`:""}`:"명확한 Go·No-Go에서는 호출하지 않습니다.");
+  text("flowAction",pause>0?`A 다음 명령 ${Math.ceil(pause)}초 정지`:a.action||"다음 명령만 조정");
+  $("traceStep").classList.toggle("on",Boolean(i.source));$("gateStep").classList.toggle("on",Boolean(label));$("tinyStep").classList.toggle("on",Boolean(ai.available));$("llmStep").classList.toggle("on",Boolean(llm.called));$("llmStep").classList.toggle("skip",!llm.called);$("actionStep").classList.toggle("on",pause>0||Boolean(a.action));
+  const c=s.counts||{};text("counts",`${c.Go||0} · ${c.Hold||0} · ${c["No-Go"]||0}`);
+  const ul=$("timeline");ul.replaceChildren();
+  (s.timeline||[]).slice(0,4).forEach(x=>{const li=document.createElement("li"),tm=document.createElement("time"),src=document.createElement("span"),trace=document.createElement("span"),chip=document.createElement("span");tm.textContent=x.elapsed_s==null?"—":`+${number(x.elapsed_s,1)}s`;src.className=`source ${x.source||""}`;src.textContent=x.source||"—";trace.className="trace";trace.textContent=`${x.command||"—"} · ${x.pre?"ON":"OFF"} → ${x.post?"ON":"OFF"}`;chip.className=`decision-chip ${x.decision||""}`;chip.textContent=x.decision||"기록";li.append(tm,src,trace,chip);ul.append(li)});
+  if(!ul.children.length){const li=document.createElement("li");li.className="empty";li.textContent="Interaction을 기다리고 있습니다.";ul.append(li)}
+}
+const previewScenes={
+  A:{scene:{name:"A · Go"},decision:{label:"Go",reason:"stable_or_same_direction",gap_s:1.5},interaction:{source:"A",command:"ON",pre:false,post:true},ai:{available:true,p_repeat:.18,confidence:.64,source:"nRF54 Axon"},llm:{called:false},automation:{pause_remaining_s:0,action:"자동화 A 계속 진행"},devices:{light:"ON",pressure:0,lux:116},counts:{Go:1,Hold:0,"No-Go":0},timeline:[{elapsed_s:1.5,source:"A",command:"ON",pre:false,post:true,decision:"Go"},{elapsed_s:0,source:"LOCAL",command:"OFF",pre:true,post:false}]},
+  B:{scene:{name:"B · No-Go"},decision:{label:"No-Go",reason:"alternate_reversal",gap_s:3.6},interaction:{source:"B",command:"OFF",pre:true,post:false},ai:{available:true,p_repeat:.91,confidence:.82,source:"nRF54 Axon"},llm:{called:false},automation:{pause_remaining_s:56,action:"A의 다음 Command 생성 정지"},devices:{light:"OFF",pressure:1320,lux:84},counts:{Go:1,Hold:0,"No-Go":1},timeline:[{elapsed_s:5.1,source:"B",command:"OFF",pre:true,post:false,decision:"No-Go"},{elapsed_s:1.5,source:"A",command:"ON",pre:false,post:true,decision:"Go"},{elapsed_s:0,source:"LOCAL",command:"OFF",pre:true,post:false}]},
+  C_HOLD:{scene:{name:"C · Hold"},decision:{label:"Hold",reason:"long_gap_ambiguous",gap_s:19.2},interaction:{source:"B",command:"OFF",pre:true,post:false},ai:{available:true,p_repeat:.56,confidence:.12,source:"nRF54 Axon"},llm:{called:true,status:"응답 완료 · 1.287초",action:"wait"},automation:{pause_remaining_s:0,action:"현재 명령 처리 · 추가 관찰"},devices:{light:"OFF",pressure:1075,lux:92},counts:{Go:1,Hold:1,"No-Go":0},timeline:[{elapsed_s:20.7,source:"B",command:"OFF",pre:true,post:false,decision:"Hold"},{elapsed_s:1.5,source:"A",command:"ON",pre:false,post:true,decision:"Go"},{elapsed_s:0,source:"LOCAL",command:"OFF",pre:true,post:false}]},
+  C_NOGO:{scene:{name:"C · No-Go"},decision:{label:"No-Go",reason:"alternate_reversal",gap_s:1.5},interaction:{source:"B",command:"OFF",pre:true,post:false},ai:{available:true,p_repeat:.94,confidence:.88,source:"nRF54 Axon"},llm:{called:true,status:"Hold에서 응답 완료",action:"wait"},automation:{pause_remaining_s:18,action:"A의 다음 Command 생성 정지"},devices:{light:"OFF",pressure:1075,lux:90},counts:{Go:1,Hold:1,"No-Go":2},timeline:[{elapsed_s:23.7,source:"B",command:"OFF",pre:true,post:false,decision:"No-Go"},{elapsed_s:22.2,source:"A",command:"ON",pre:false,post:true,decision:"No-Go"},{elapsed_s:20.7,source:"B",command:"OFF",pre:true,post:false,decision:"Hold"},{elapsed_s:1.5,source:"A",command:"ON",pre:false,post:true,decision:"Go"}]}
+};
+const previewValue=new URLSearchParams(location.search).get("preview");const previewMode=previewValue==="1"||previewValue==="abc";let previewTimer=null,previewTimeout=null;
+function setPreviewButton(name){document.querySelectorAll("[data-scene]").forEach(button=>button.classList.toggle("active",button.dataset.scene===name))}
+function showPreview(name){clearInterval(previewTimer);clearTimeout(previewTimeout);previewTimer=null;previewTimeout=null;if(name==="C"){render(previewScenes.C_HOLD);setPreviewButton("C");previewTimeout=setTimeout(()=>{render(previewScenes.C_NOGO);previewTimeout=null},2800);return}render(previewScenes[name]||previewScenes.C_NOGO);setPreviewButton(name)}
+function playPreview(){clearInterval(previewTimer);clearTimeout(previewTimeout);previewTimeout=null;const frames=[previewScenes.A,previewScenes.B,previewScenes.C_HOLD,previewScenes.C_NOGO];let index=0;render(frames[index]);setPreviewButton("AUTO");previewTimer=setInterval(()=>{index=(index+1)%frames.length;render(frames[index])},3600)}
+if(previewMode){document.body.classList.add("preview");$("live").className="pill live ok";$("live").textContent="더미 데이터";document.querySelectorAll("[data-scene]").forEach(button=>button.addEventListener("click",()=>button.dataset.scene==="AUTO"?playPreview():showPreview(button.dataset.scene)));if(previewValue==="abc")playPreview();else showPreview("C")}
+async function tick(){if(previewMode)return;try{const r=await fetch("/api/state",{cache:"no-store"}),p=await r.json();$("live").className=`pill live ${p.connected?"ok":""}`;$("live").textContent=p.connected?`실시간 · ${number(p.age_s,1)}초 전`:p.state?`연결 지연 · ${Math.round(p.age_s)}초 전`:"연결 대기";if(p.state)render(p.state)}catch{$("live").className="pill live";$("live").textContent="연결 오류"}}
+tick();setInterval(tick,1000);
+</script>
+</body>
+</html>
