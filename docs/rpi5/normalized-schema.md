@@ -1,6 +1,6 @@
 # 3파트 데이터 흐름·정규화 스키마 v0.1
 
-2026-10-09 · 기획서 요구사항 → 역할 분리 → 관계형 테이블 설계. 실행 정의는 [`configs/rpi5/internal-schema-v0.1.sql`](../../configs/rpi5/internal-schema-v0.1.sql)이다. **제안 스키마**이며 실제 장비나 운영 데이터베이스에는 적용하지 않았다. 검사에는 메모리 데이터베이스만 사용했다.
+2026-10-09 · 기획서 요구사항 → 역할 분리 → 관계형 테이블 설계. 실행 정의는 [`configs/rpi5/internal-schema-v0.1.sql`](../../configs/rpi5/internal-schema-v0.1.sql)이다. **제안 스키마**이며 실제 장비나 운영 데이터베이스에는 적용하지 않았다. R1~R3 오프라인 테스트는 메모리 또는 무시되는 임시 SQLite 파일만 사용했다.
 
 **표시 언어:** ESP·노르딕의 계약 용어인 Matter Interaction Trace, CASE, Fabric, Peer Node ID, LOCAL, GROUP, `device_id`·`boot_id`·`seq`·`mono_ms`, `p_repeat`·`confidence`·`infer_us` 등은 그대로 쓴다. 제품 판정명 Go/No-Go/Hold도 기준선대로 유지한다. 그 밖의 역할·기록·연결 설명은 한국어로 쓴다. 영문 `snake_case`는 구현 파일과 대조하기 위한 실제 테이블 이름일 뿐이다.
 
@@ -40,6 +40,7 @@
 | **RPi** | Hold 답 (`hold_responses`) | `response_id` | Small LLM 답·오류·시간 초과·늦은 답·실제 적용 여부 |
 | **RPi** | 자동화 조정 (`automation_actions`) | `action_id` | A의 **다음 Command 생성만** 정지 요청·적용·해제 |
 | **RPi** | 운영 조작 기록 (`operation_markers`) | `marker_id` | 장면 구분·A 정지 수동 해제 기록 |
+| **RPi** | 온라인 특징값 (`feature_vectors`, 스키마 v2) | `interaction_id` | 허브가 판정 순간 만든 68바이트와 영향을 준 가장 오래된 기록. 학습 export가 이 값을 그대로 씀(재계산 없음). 기존 v1 DB는 열 때 자동으로 표가 추가됨 |
 | **노르딕 → RPi** | 추론 결과 (`inference_results`) | `inference_id` | nRF의 `p_repeat`·`confidence`·`infer_us`·엔진·모델 식별. RPi 대체 추론도 출처를 구별해 기록 |
 
 `inference_results.model_id` 저장 형식: nRF 엔진(`nrf_neuton`, `nrf_axon`)은 계약 3.2 INFO 프레임의 해당 `*_model_id` u32를 **`0x` + 대문자 16진수 8자리**(예: `0x0000F00D`)로 저장하며 DB CHECK로 강제한다. `pi_fallback`은 Pi 대체 추정기 자신의 식별자를 쓰므로 이 형식에서 제외한다. `p_repeat`·`confidence`는 0~1 범위 CHECK이며 각각 `p_q/255`, `c_q/255`로 저장한다. (PR #12 Part 3 리뷰 반영)
@@ -73,8 +74,8 @@ flowchart LR
 
 ## 5. 안전 경계와 미구현 항목
 
-처리 순서는 `ESP Trace 수신 → Pi 원본 보관·검사 → 출처 근거 확인 → 필요 시 노르딕 추론 → Pi 판정 → Hold 또는 A의 다음 생성 정지`다. **실제 원본 보관·추론 연결·판정 실행은 아직 미구현**이고 테이블 정의와 순수 계약 검사만 있다. 형식 검사 통과는 CASE 인증 성공이 아니다. `source_bindings`의 P0 확인 상태도 테이블 값만으로 증명되지 않으며, ESP의 실제 인증 경로와 A→B→A 30회 오분류·누락 0 증거가 필요하다.
+처리 순서는 `ESP Trace 수신 → Pi 원본 보관·검사 → 출처 근거 확인 → 필요 시 노르딕 추론 → Pi 판정 → Hold 또는 A의 다음 생성 정지`다. **원본 선저장·형식/순번 평가·모의 수신 경계·출처 후보 분류는 로컬 코드로 구현**했으나, 실제 ESP 수신·Pi 운영 DB·추론 연결·판정 실행은 아직 미구현이다. 형식 검사 통과는 CASE 인증 성공이 아니다. `source_bindings`의 P0 확인 상태도 테이블 값만으로 증명되지 않으며, ESP의 실제 인증 경로와 A→B→A 30회 오분류·누락 0 증거가 필요하다.
 
 Hold 답의 `received_mono_s`는 Small LLM이 만든 시간이 아니라 **Pi가 수신 때 찍은 시각**이어야 한다. `request_id`·`episode_id`도 Pi가 관리한다. 모델 출력은 허용 행동과 짧은 이유뿐이고, 화면에 이유를 표시할 때는 텍스트로 처리한다. 실제 적용 여부는 Pi가 확인한 뒤 기록한다. 기본 계약에는 `pause`가 있지만 시연 v1.1의 Hold 권장 선택지에서는 빼며, 정지는 규칙 No-Go의 안전 검사 경로에서만 다룬다.
 
-서로 다른 테이블의 관계—판정과 추론의 대상 일치, 실제 Hold일 때만 요청 생성, 등록된 CASE identity와 P0 증거 일치, 대기 선택지 포함—는 테이블 정의만으로 모두 보장되지 않는다. 후속 Pi 기록기·판정 연결 코드에서 검증한다. 출처 불명이나 내용 충돌은 자동 정지 근거로 쓰지 않는다. 실제 측정 수치·A/B 출처·Small LLM 답을 꾸며 넣지 않는다.
+서로 다른 테이블의 관계—판정과 추론의 대상 일치, 실제 Hold일 때만 요청 생성, 등록된 CASE identity와 P0 증거 일치, 대기 선택지 포함—는 테이블 정의만으로 모두 보장되지 않는다. 후속 Pi 판정 연결 코드에서 검증한다. R3는 출처 후보를 표시할 뿐 자동 정지 권한을 주지 않는다. 출처 불명이나 내용 충돌은 자동 정지 근거로 쓰지 않는다. 실제 측정 수치·A/B 출처·Small LLM 답을 꾸며 넣지 않는다.

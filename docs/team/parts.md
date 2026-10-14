@@ -1,7 +1,9 @@
 # 3파트 작업 구성
 
 작성 2026-10-06. 기준 문서는 `docs/PROJECT_BASELINE.md` v1.1이며, 기기 역할은 기준선 21장을 따릅니다.
-파트 간 통신 방식과 계약은 `docs/handoff/`의 제안이며 팀 합의 전까지 확정이 아닙니다.
+파트 간 통신 방식과 계약은 `docs/handoff/`에서 문서별 승인 상태를 확인합니다. Pi↔ESP는 v0.1 제안, Pi↔nRF는 v1.0 합의안(Part 3 승인 대기)이며 승인·실물 확인 전 구현 완료로 취급하지 않습니다.
+
+2026-10-08 시연 시나리오 v1.1의 [이해 동기화 문서](demo-sync-v1.1.md)에 Part 2 확인 목록과 공통 합의 목록을 추가했습니다. 판정 위치·GPIO·nRF 연결 차이는 아직 합의 대상입니다. 아래 담당/파트 경계 및 마일스톤을 완료된 것으로 바꾸지 않습니다.
 
 전체 흐름도: [`docs/architecture/system-architecture.png`](../architecture/system-architecture.png)
 (편집 원본 `system-architecture.drawio`)
@@ -27,7 +29,7 @@
 | Part 3 | `firmware/nrf54lm20_dk/`, `src/model/`, `src/train/` | P7 Baseline, P8 Tiny AI, P11 nRF54 적용 |
 
 모듈 경계는 `AGENTS.md`의 Repository boundaries를 그대로 따릅니다.
-Pi 배포 파일(systemd, 브로커 설정 등)의 위치와 대시보드 모듈 위치는 아직 정하지 않았습니다.
+2026-10-09 Pi 준비 폴더를 추가했습니다: 실행 조립 `rpi5/app/`, 화면 `rpi5/dashboard/`, 대역·통합 테스트 `rpi5/mocks/`·`rpi5/tests/`, 배포 설정 `deploy/rpi5/`, 설정 예시 `configs/rpi5/`, 운영 도구 `scripts/rpi5/`. 모두 README 골격이며 실제 코드/설정은 없습니다. 도메인 로직은 위 `src/` 경계에 유지합니다. 다음 코드는 [RPi5 개발 설명서](../rpi5/README.md)의 순서로 시작합니다.
 
 ## 파트 간 계약
 

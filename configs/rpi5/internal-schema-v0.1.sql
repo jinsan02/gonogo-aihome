@@ -154,6 +154,19 @@ CREATE TABLE operation_markers (
     note TEXT
 );
 
+-- The exact feature bytes the hub built online for this Interaction (contract
+-- section 5). Training export uses these bytes, so training data matches what
+-- the Tiny AI saw, including window restarts at scene reset and A release.
+-- lookback_first_interaction_id = earliest record that influenced the vector.
+CREATE TABLE feature_vectors (
+    interaction_id TEXT PRIMARY KEY REFERENCES interaction_traces(interaction_id),
+    feature_spec INTEGER NOT NULL CHECK (feature_spec BETWEEN 1 AND 255),
+    features BLOB NOT NULL CHECK (length(features) BETWEEN 1 AND 255),
+    history_len INTEGER NOT NULL CHECK (history_len >= 1),
+    lookback_first_interaction_id TEXT NOT NULL REFERENCES interaction_traces(interaction_id),
+    built_at_utc TEXT NOT NULL
+);
+
 CREATE INDEX ix_interaction_target_time ON interaction_traces(device_id, resolved_target, mono_ms);
 CREATE INDEX ix_receipt_interaction ON receipt_assessments(interaction_id);
 CREATE INDEX ix_inference_interaction ON inference_results(interaction_id);

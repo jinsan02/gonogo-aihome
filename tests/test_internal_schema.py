@@ -57,6 +57,10 @@ EXPECTED_COLUMNS = {
     "operation_markers": (
         "marker_id", "episode_id", "marker_kind", "recorded_at_utc", "note",
     ),
+    "feature_vectors": (
+        "interaction_id", "feature_spec", "features", "history_len",
+        "lookback_first_interaction_id", "built_at_utc",
+    ),
 }
 
 
