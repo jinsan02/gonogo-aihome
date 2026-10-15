@@ -49,7 +49,7 @@ h1,h2,p{margin:0}
 .zones i{display:block;transition:opacity .3s}
 .zones .z1{width:30%;border-radius:6px 0 0 6px;background:var(--no)}
 .zones .z2{width:55%;background:var(--hold)}
-.zones .z3{width:15%;border-radius:0 6px 6px 0;background:var(--dim)}
+.zones .z3{width:15%;border-radius:0 6px 6px 0;background:var(--go)}
 .ruler .dot{position:absolute;top:32px;transform:translate(-50%,-50%);border-radius:50%}
 .ruler .tick,.ruler .zl{position:absolute;font-size:11px;color:var(--dim);white-space:nowrap}
 .ruler .tick{top:46px}
@@ -227,7 +227,7 @@ h1,h2,p{margin:0}
 // Rule thresholds mirror RulePolicy rule-v0.1 (src/gate/rules.py): <=5 s No-Go, <=120 s Hold.
 const SHORT_S = 5, HOLD_S = 120, DEFAULT_PAUSE_S = 60;
 const ACC = {"Go": "#3fd0b0", "Hold": "#ffc845", "No-Go": "#f2596c"};
-const CH = {"Go": "#6f789c", "Hold": "#ffc845", "No-Go": "#f2596c"};
+const CH = {"Go": "#3fd0b0", "Hold": "#ffc845", "No-Go": "#f2596c"};
 const KO = {"Go": "진행", "Hold": "보류", "No-Go": "멈춤"};
 const SRC = {LOCAL: "직접 조작", A: "자동화 A", B: "자동화 B", GROUP: "그룹 명령", UNKNOWN: "확인 안 됨"};
 const SRC_SHORT = {LOCAL: "직접", A: "A", B: "B", GROUP: "그룹", UNKNOWN: "?"};
@@ -248,7 +248,7 @@ const rpos = (g) => (g <= SHORT_S ? g / SHORT_S * 30 : g <= HOLD_S ? 30 + (g - S
 
 function chipStyle(dec, latest) {
   const ring = latest ? " latest" : "";
-  if (dec === "Hold" || dec === "No-Go") return {cls: "chip" + ring, style: `background:${CH[dec]};border-color:${CH[dec]};color:#10142a`};
+  if (CH[dec]) return {cls: "chip" + ring, style: `background:${CH[dec]};border-color:${CH[dec]};color:#10142a`};
   return {cls: "chip" + ring, style: "background:#2a3050;border-color:#4a5277;color:#c7cde3"};
 }
 
@@ -412,7 +412,7 @@ function renderTimeline(state, items) {
     }
     for (const x of items.filter((y) => y.source === src)) {
       const chip = chipStyle(x.decision, x === latest);
-      const ink = x.decision === "Hold" || x.decision === "No-Go" ? CH[x.decision] : "#6f789c";
+      const ink = CH[x.decision] || "#6f789c";
       inner += `<span class="mark" style="left:${pctS(pos(x.x))}"><span class="${chip.cls}" style="${chip.style}">${esc(x.command)}</span><small style="color:${ink}">${x.decision ? esc(x.decision) : "…"}</small></span>`;
     }
     lanesHtml += `<div class="row"><span>${SRC[src]}</span><div>${inner}</div></div>`;
