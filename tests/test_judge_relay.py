@@ -79,6 +79,21 @@ class JudgeRelayTests(unittest.TestCase):
                      "pre": True, "post": False, "delta_t_s": 2.0}}})
         self.assertEqual(p.export()["interaction"]["source"], "UNKNOWN")
 
+    def test_source_age_tracks_last_stream_message(self) -> None:
+        p = Projection()
+        self.assertIsNone(p.source_age())
+        p.apply({"type": "state", "state": {}})
+        self.assertLess(p.source_age(), 1.0)
+
+    def test_publish_errors_are_short_and_token_free(self) -> None:
+        import urllib.error
+        from scripts.rpi5.judge_relay import publish_error
+
+        rejected = urllib.error.HTTPError("https://x/api/publish", 403, "Forbidden", {}, None)
+        self.assertEqual(publish_error(rejected), "http_403_token_rejected")
+        self.assertEqual(publish_error(urllib.error.URLError(TimeoutError())), "network_TimeoutError")
+        self.assertEqual(publish_error(ConnectionResetError()), "ConnectionResetError")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -52,9 +52,15 @@ class Projection:
         self.by_receipt: dict[str, dict[str, Any]] = {}
         self.pause: dict[str, float] = {}
         self.sensors: dict[str, str] = {}
+        self.last_rx: float | None = None  # time.monotonic() of the last SSE message
+
+    def source_age(self) -> float | None:
+        with self.lock:
+            return None if self.last_rx is None else time.monotonic() - self.last_rx
 
     def apply(self, message: dict[str, Any]) -> None:
         with self.lock:
+            self.last_rx = time.monotonic()
             if message.get("type") == "state":
                 self.state = message.get("state") or {}
                 return
@@ -161,11 +167,17 @@ def read_sse(source: str, projection: Projection, stop: threading.Event) -> None
                 for raw in response:
                     if stop.is_set():
                         return
-                    line = raw.decode("utf-8").strip()
+                    line = raw.decode("utf-8", "replace").strip()
                     if line.startswith("data: "):
-                        projection.apply(json.loads(line[6:]))
+                        try:
+                            projection.apply(json.loads(line[6:]))
+                        except ValueError:
+                            continue  # one bad frame must not drop the stream
         except (OSError, ValueError, urllib.error.URLError):
-            stop.wait(1)
+            pass
+        except Exception as exc:  # noqa: BLE001 - the reader thread must never die silently
+            print(f"source reader error: {type(exc).__name__}", flush=True)
+        stop.wait(1)
 
 
 def publish(target: str, token: str, payload: dict[str, Any]) -> None:
@@ -179,11 +191,24 @@ def publish(target: str, token: str, payload: dict[str, Any]) -> None:
             raise OSError(f"publish status {response.status}")
 
 
+def publish_error(exc: Exception) -> str:
+    """Short, token-free label for a failed publish."""
+
+    if isinstance(exc, urllib.error.HTTPError):
+        return {403: "http_403_token_rejected", 400: "http_400_schema",
+                503: "http_503_store_unavailable"}.get(exc.code, f"http_{exc.code}")
+    if isinstance(exc, urllib.error.URLError):
+        return f"network_{type(exc.reason).__name__}"
+    return type(exc).__name__
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Relay the sanitized judge dashboard state")
     parser.add_argument("--source", default="http://127.0.0.1:18081")
     parser.add_argument("--target", required=True)
     parser.add_argument("--interval", type=float, default=1.0)
+    parser.add_argument("--stale-after", type=float, default=5.0,
+                        help="stop publishing when the Pi stream is silent this long (s)")
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
     token = os.environ.get("GONOGO_JUDGE_INGEST_TOKEN", "")
@@ -192,11 +217,35 @@ def main() -> int:
     projection, stop = Projection(), threading.Event()
     reader = threading.Thread(target=read_sse, args=(args.source, projection, stop), daemon=True)
     reader.start()
+    status, sent, backoff = "", 0, 0.0
+    last_report = time.monotonic()
+
+    def report(new: str) -> None:
+        nonlocal status
+        if new != status:
+            print(f"{datetime.now():%H:%M:%S} relay {new}", flush=True)
+            status = new
+
     try:
         while True:
-            time.sleep(max(0.25, args.interval))
-            publish(args.target, token, projection.export())
-            print("judge snapshot published", flush=True)
+            time.sleep(max(0.25, args.interval) + backoff)
+            age = projection.source_age()
+            if age is None or age > args.stale_after:
+                # Publishing a frozen snapshot would look live; let the judge page show the delay.
+                report("source_stale (Pi tunnel/hub silent)")
+                continue
+            try:
+                publish(args.target, token, projection.export())
+            except Exception as exc:  # noqa: BLE001 - a network blip must not end the relay
+                label = publish_error(exc)
+                report(f"publish_failed {label}")
+                backoff = 30.0 if label == "http_403_token_rejected" else min(10.0, backoff * 2 or 1.0)
+                continue
+            backoff, sent = 0.0, sent + 1
+            report("ok")
+            if time.monotonic() - last_report >= 60:
+                print(f"{datetime.now():%H:%M:%S} relay ok, {sent} snapshots", flush=True)
+                last_report = time.monotonic()
             if args.once:
                 return 0
     except KeyboardInterrupt:

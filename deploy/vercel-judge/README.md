@@ -33,3 +33,17 @@
 5. 심사관 QR에는 Vercel의 `/` 주소만 넣습니다.
 
 외부 중계가 끊겨도 Pi 허브, Matter Command, 관리자 화면에는 영향이 없습니다.
+
+## 자동 재시작 실행
+
+터널과 릴레이는 각각 창 하나에서 `scripts/rpi5/demo_links.ps1`로 띄웁니다. 프로세스가 끝나면 3초 뒤 다시 시작합니다.
+
+```powershell
+.\scripts\rpi5\demo_links.ps1 -Part tunnel   # 기존 18081 터널 창은 먼저 닫기
+.\scripts\rpi5\demo_links.ps1 -Part relay    # 실행 직전 토큰을 클립보드에 복사
+```
+
+- 터널: SSH keep-alive 5초×3회. Wi-Fi가 끊기면 약 15초 안에 종료 후 재연결합니다.
+- 릴레이: 발행 실패(네트워크·503)는 1→10초 간격으로 재시도하고 종료하지 않습니다. `http_403_token_rejected`가 보이면 토큰이 Vercel `JUDGE_INGEST_TOKEN`과 다른 것이므로 30초 간격으로만 재시도합니다.
+- Pi 스트림이 5초 이상 조용하면(`source_stale`) 발행을 멈춥니다. 멈춘 화면을 실시간처럼 보내지 않고, 심사관 화면이 "연결 지연"을 표시하게 둡니다.
+- 로그는 상태가 바뀔 때와 60초마다 한 줄만 찍습니다. 토큰은 출력하지 않습니다.
