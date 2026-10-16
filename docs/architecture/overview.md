@@ -1,5 +1,7 @@
 # Architecture overview
 
+2026-10-16: this is the conceptual boundary view. For the implemented file map, see [src](../../src/README.md), [Pi assembly](../../rpi5/app/README.md), and [the as-built system guide](demo-system-presentation-guide-ko.md). The current Pi Rule/Safety path decides the A pause before attaching Nordic inference as supporting evidence; this diagram must not be read as a model directly controlling Matter commands. Live results are recorded separately in [the closeout](../project-closeout-2026-10-16.md).
+
 Go/No-Go sits between observed Matter Interactions and the home-side Coordinator.
 
 ```text

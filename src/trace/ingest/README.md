@@ -1,13 +1,14 @@
-# Trace 수신·정규화
+# ESP Trace 검증·순번 평가
 
-MQTT Trace와 USB 대조 로그는 [ESP 계약 PR #11](https://github.com/jinsan02/gonogo-aihome/pull/11)의 **v0.2 제안**입니다. 이 브랜치의 로컬 계약 파일은 아직 v0.1이며, PR #11이 합의·병합된 것으로 취급하지 않습니다.
+2026-10-16 · Part 2. [esp_trace.py](esp_trace.py)는 전송과 무관한 trace/1 parser·validator와 순번 추적기다. 적용 규격은 [ESP↔Pi 계약](../../../docs/handoff/pi5-esp32-contract.md) v1.0이며 공통 필수 스키마와 ESP 확장 프로필을 구분한다.
 
-`esp_trace.py`는 노트북에서 실행 가능한 `trace/1` **제안 프로필**의 순수 parser·validator와 순번 품질 추적기입니다. 저장소 공통 필수 11개 필드 스키마는 바꾸지 않았습니다. MQTT/USB 수신기, 영속 recorder, Source Registry, Gate는 구현하지 않았습니다.
+구현 범위:
 
-- 최소 필수 필드와 확장 `device_id`, `boot_id`, `seq`, `mono_ms`를 분리해 검증합니다. 확장 필드를 기본 스키마가 이미 필수로 요구한다고 가정하지 않습니다.
-- 실제 중복 키는 여러 기기가 섞이지 않게 `(device_id, boot_id, seq)`로 scope합니다. 기존 계약의 `(boot_id, seq)` 표현은 단일 기기 문맥입니다.
-- 동일 부팅의 seq gap, 동일 내용의 중복, 같은 seq의 내용 충돌, 늦게 채워진 번호와 boot ID 변경을 표시합니다. 처음 관측한 seq 앞의 번호는 수신 시작 시점을 모르므로 누락으로 단정하지 않습니다. boot ID 변경은 재부팅 **후보**이지 물리 재부팅의 증명이 아닙니다. 연결 중단과 영속 복구는 아직 구현하지 않았습니다.
-- 원본 수신 기록과 판단용 정규화 기록을 구분합니다. 중복/잘못된 기록을 조용히 지워 누락 0으로 보이게 하지 않습니다.
-- 단조 시계로 기기 내 간격을 계산하며 Pi 수신 지연과 섞지 않습니다.
+- JSON 중복 키·잘못된 타입/시간/식별자·범위와 기기발 AI/판정 필드를 거부한다.
+- `device_id + boot_id + seq`로 중복·내용 충돌·gap·늦게 채워진 번호·boot 변경을 구분한다.
+- 처음 본 seq 앞의 번호를 임의 누락으로 세지 않는다. boot 변경은 기록상 부팅 경계이며 물리 원인을 단정하지 않는다.
+- CASE/LOCAL/GROUP의 필드 일관성을 확인한다. CASE peer JSON은 기기 주장으로 검증할 뿐 인증 증명이 아니다.
 
-호출자는 원본 payload와 거부·중복·gap 판정도 별도 보관해야 합니다. 현재 추적기는 메모리 내 시험용으로 `seen`을 계속 보유하므로 장시간 운영에 바로 쓰지 않습니다. JSON의 CASE identity는 **기기가 보낸 주장**을 형식 검증한 것일 뿐, 실제 authenticated CASE peer를 입증하지 않습니다. 실제 수신 경로·처리 순서·보관량·quarantine 정책은 Part 1과 합의 후 구현합니다. 누락되거나 인증 출처가 확인되지 않은 입력은 임의 A/B로 보정하지 않습니다.
+메모리 추적기만으로 영속 복구를 보장하지 않는다. [recorder/](../recorder/README.md)가 원본과 평가를 보관·복구하며 MQTT/USB 수신은 [Pi 조립](../../../rpi5/app/README.md)과 운영 도구가 맡는다. 버린 입력도 원본을 남기고 불명확한 출처를 A/B로 보정하지 않는다.
+
+검증: [test_trace_ingest.py](../../../tests/test_trace_ingest.py), [test_trace_receipts.py](../../../tests/test_trace_receipts.py), [test_source_review.py](../../../tests/test_source_review.py).

@@ -1,6 +1,6 @@
 # 3파트 데이터 흐름·정규화 스키마 v0.1
 
-2026-10-09 · 기획서 요구사항 → 역할 분리 → 관계형 테이블 설계. 실행 정의는 [`configs/rpi5/internal-schema-v0.1.sql`](../../configs/rpi5/internal-schema-v0.1.sql)이다. **제안 스키마**이며 실제 장비나 운영 데이터베이스에는 적용하지 않았다. R1~R3 오프라인 테스트는 메모리 또는 무시되는 임시 SQLite 파일만 사용했다.
+2026-10-16 현재 안내: 실행 정의는 [`configs/rpi5/internal-schema-v0.1.sql`](../../configs/rpi5/internal-schema-v0.1.sql)이며 Pi Recorder가 사용한다. 초기 12개 테이블 설계에 온라인 특징 저장용 `feature_vectors`가 추가돼 현재 **13개**다. 실물 Trace·판정 저장 기록은 [종료 정리](../project-closeout-2026-10-16.md)를 본다. 아래 10/09 도식은 초기 설계 보관본이며 미적용/12개라는 표기를 현재 상태로 해석하지 않는다. 이번 문서 갱신에서 SQL이나 운영 DB를 변경하지 않았다.
 
 **표시 언어:** ESP·노르딕의 계약 용어인 Matter Interaction Trace, CASE, Fabric, Peer Node ID, LOCAL, GROUP, `device_id`·`boot_id`·`seq`·`mono_ms`, `p_repeat`·`confidence`·`infer_us` 등은 그대로 쓴다. 제품 판정명 Go/No-Go/Hold도 기준선대로 유지한다. 그 밖의 역할·기록·연결 설명은 한국어로 쓴다. 영문 `snake_case`는 구현 파일과 대조하기 위한 실제 테이블 이름일 뿐이다.
 

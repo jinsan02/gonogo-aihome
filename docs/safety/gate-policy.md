@@ -1,5 +1,7 @@
 # Safety Gate policy
 
+2026-10-16 implementation note: this page records the baseline policy. Current [Rule/Safety code](../../src/gate/README.md) uses Rule-confirmed No-Go plus permission, low-risk target, recent LOCAL, linked automation, and verified Source conditions. Nordic confidence is currently supporting data, not an independently calibrated numeric auto-pause threshold. The demo Hold subset is ignore/wait/notify; the maximum baseline choices below remain unchanged.
+
 ## Decision semantics
 
 - Go: low repeat risk; continue and record; no LLM call.

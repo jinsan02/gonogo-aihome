@@ -1,13 +1,16 @@
-# 허브 테스트 대역
+# 하드웨어 없는 테스트 대역
 
-하드웨어 없이 파트 간 인터페이스를 개발하기 위한 자리입니다. `MockTraceSource`는 정적 bytes를 Pi 공통 수신 경계에 공급하고, 원본 저장이 끝난 건에만 완료 알림을 호출합니다. 별도 데이터 파일은 만들지 않고 기존 [handoff 예시](../../docs/handoff/examples/)를 계약 테스트에 재사용합니다.
+2026-10-16. 외부 장치·모델 없이 허브 흐름을 검증하는 구현이 있다.
 
-예정 대역:
+| 파일 | 대역 |
+|---|---|
+| [trace_source.py](trace_source.py) | 원본 저장 후 완료를 알리는 정적 bytes 입력 |
+| [demo_room.py](demo_room.py) | 전구·LOCAL·조도·압력·독립 A/B 모의 방 |
+| [chip_tool.py](chip_tool.py) | 명령·속성 보고·interactive 프로세스 |
+| [nrf_device.py](nrf_device.py) | 바이너리 프레임·추론·오류/지연 |
+| [llm.py](llm.py) | 제한된 답을 반환하는 scripted LLM |
+| [clock.py](clock.py) | 결정론적 단조 가상 시계 |
 
-- ESP: 형식·순번 검사는 기록기 단위 테스트에 있음. 실제 연결·상태 메시지 대역은 예정.
-- Controller: 실제 Matter를 보내지 않는 호출 기록기, 독립 A/B 저장소 대역.
-- nRF: USB 시리얼 프레임 성공/CRC 오류/ERROR/150ms timeout/늦은 응답.
-- LLM: 허용 답, 잘못된 답, 2.5초 timeout, No-Go·reset 이후 오래된 답.
-- Clock: 자동화 1.5초, pause 만료, 장면 전환을 결정론적으로 검증하는 가상 시계.
+모의 Fabric·Source·고정 AI·LLM 답은 실제 CASE 인증이나 AI 성능 증거가 아니다. 테스트에서는 모의 Trace UTC와 허브 freshness 시계를 함께 맞춰 날짜에 따른 실패를 막는다.
 
-모든 대역은 `mock`으로 표시합니다. 대역의 Source와 고정 추론 값은 실제 인증/AI 결과가 아니며 Source Kill Test, 측정 표 V1~V10, 라이브 시연 증거를 대신하지 않습니다. 이번에는 정적 입력의 오프라인 테스트만 실행했습니다.
+`python -m rpi5.app.simulate`와 `python -m rpi5.app.serve --mock`이 이 경계를 사용한다. 실제 Nordic/LLM을 섞는 별도 옵션은 기본 mock 실행과 구분하며 장치·모델 실행은 별도 권한이 필요하다. [테스트 안내](../../tests/README.md)를 참조한다.

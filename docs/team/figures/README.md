@@ -1,5 +1,7 @@
 # 발표용 그림
 
+2026-10-16 · 아래 그림은 제작 당시 데이터·배치의 보관본입니다. 이번 디렉토리 문서 갱신에서는 이미지·draw.io 원본·생성기를 다시 실행하지 않았습니다. 최신 구현은 [시스템 설명](../../architecture/demo-system-presentation-guide-ko.md), 현재 검증 범위는 [종료 정리](../../project-closeout-2026-10-16.md)를 봅니다. 과거 타임라인과 목표 큐를 최종 현장 성과로 사용하지 않습니다.
+
 fig1·2·4는 `make_figures.py`가 SVG(1600×900)를 만들고 Edge 헤드리스로 2배 PNG를 렌더링했습니다. fig3는 draw.io에서 편집할 수 있도록 `make_fig3_drawio.py`가 `.drawio`를 만들고(drawio-skill 절차: `validate.py` 오류·경고 0, 선 경로 점검 통과), diagrams.net 뷰어로 렌더링해 내용 영역만 잘랐습니다. 값은 모두 실험 원장과 Pi 저널에서 가져왔습니다.
 
 | 파일 | 쓰는 곳 | 데이터 |

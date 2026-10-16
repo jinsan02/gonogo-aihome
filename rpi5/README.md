@@ -1,21 +1,16 @@
-# Part 2 — Raspberry Pi 5 작업 시작점
+# Part 2 — Raspberry Pi 5 허브
 
-2026-10-09 · 담당 @jinsan02 · 상태: R1~R3 노트북 오프라인 코드, 실제 Pi 실행 프로그램 없음
+2026-10-16 · 담당 @jinsan02. 실행 조립·관리자 화면·명시적 mock이 구현돼 있고 실물 통합 기록이 있다. 본선 시연은 종료됐으며 [현재 인계](../docs/rpi5/session-handoff.md)와 [종료 정리](../docs/project-closeout-2026-10-16.md)를 먼저 읽는다.
 
-이 폴더는 Pi 허브의 **실행 조립·화면·통합 테스트**를 위한 자리입니다. Matter·Trace·Gate·모델·LLM 구현을 여기에 복제하지 않습니다. 프로젝트 기준선은 [v1.1](../docs/PROJECT_BASELINE.md)이며, 상세 작업 안내는 [RPi5 문서](../docs/rpi5/README.md)를 먼저 읽습니다.
+| 폴더 | 현재 내용 |
+|---|---|
+| [app/](app/README.md) | 설정 검증·live/mock 조립·수명주기·기록·상태 |
+| [dashboard/](dashboard/README.md) | 표준 HTTP/SSE와 읽기 전용/관리자 화면 |
+| [mocks/](mocks/README.md) | ESP·Controller·Nordic·LLM·가상 시계 대역 |
+| [tests/](tests/README.md) | 테스트 위치 안내. 실제 발견 대상은 루트 tests |
 
-| 폴더 | 다음에 구현할 것 | 두지 않는 것 |
-|---|---|---|
-| [app/](app/README.md) | 원본 저장 경계 구현됨; 설정 로드, 컴포넌트 조립, 시작/종료, 상태 전달은 이후 | transport·판정·추론 로직 |
-| [dashboard/](dashboard/README.md) | 실제 Trace·판정·장치 상태를 표시하는 화면 | 별도 판정 엔진, 가짜 시연 결과 |
-| [mocks/](mocks/README.md) | 정적 Trace 입력 대역 구현됨; nRF/LLM 대역은 이후 | 실제 Source 증명이나 성능 결과 |
-| [tests/](tests/README.md) | 허브 통합·복구·장면 전환 시험 | 학습·실물 검증 자동 실행 |
+순수 정책·계약·도메인 로직은 [src/](../src/README.md), 설정 예시는 [configs/rpi5/](../configs/rpi5/README.md), 서비스/브로커는 [deploy/rpi5/](../deploy/rpi5/README.md), 설치·점검·릴레이는 [scripts/rpi5/](../scripts/rpi5/README.md)에 있다.
 
-공통 구현은 `src/`, 안전한 설정 예시는 `configs/rpi5/`, 설치·서비스 설정은 `deploy/rpi5/`, 향후 운영 도구는 `scripts/rpi5/`입니다. 현재 실행 명령·설치 스크립트·서비스 파일은 없습니다.
+노트북 모의 실행은 저장소 루트에서 `python -m rpi5.app.simulate`, 모의 화면은 `python -m rpi5.app.serve --mock`이다. live 진입점은 `python -m rpi5.app.serve --config <로컬 hub.toml>`이며 외부 장치·기존 모델·자격증명을 필요로 한다. 명령을 문서화한 것이 실행 승인을 뜻하지 않는다.
 
-## 다음 세션
-
-1. [세션 인계서](../docs/rpi5/session-handoff.md)를 읽고 미합의 인터페이스를 확인합니다.
-2. [세부 작업 분해](../docs/rpi5/internal-code-work-packages.md)와 [R3 기준](../docs/rpi5/source-quality-boundary.md)을 확인한 뒤 다음 R4 자동화 골격부터 시작합니다.
-3. Source Attribution Kill Test 통과 전에는 AI 구현·학습을 우선하지 않습니다.
-4. 기능은 작은 PR로 나누며, 이번 골격은 런타임 동작이나 설치를 보장하지 않습니다.
+본선 기록: 실제 ESP 조명·압력·조도, Pi Rule/Safety Gate·Hold LLM, Nordic USB 20/20, 통합 1회. 모의 출력은 성능/Source 증거가 아니고 전체 2분·3회 연속과 비교 평가는 미검증이다. 현재 기기 가동 여부는 이 문서의 날짜만으로 판단하지 않는다.

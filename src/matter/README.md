@@ -1,11 +1,15 @@
-# Matter 어댑터와 자동화 경계
+# Matter 연결과 자동화
 
-Part 2 담당. 인증 Source를 만들어내는 계층이 아니라 Controller/Fabric 연동과 **실제 기기에서 수집한 Source metadata 사용 경계**입니다. 기기의 Source hook 구현은 Part 1 펌웨어입니다.
+2026-10-16 · Part 2. 실제 기기의 명령 경로와 자동화 조건을 다룬다. ESP Source hook은 [Part 1 펌웨어](../../firmware/esp32_s3/README.md)에 있다.
 
-- [controllers/](controllers/README.md): A/B 별도 Controller 저장소와 명령/구독 어댑터.
-- [automations/](automations/README.md): 독립 A/B Routine, A의 다음 Command 생성 pause.
-- [sensors/](sensors/README.md): 조도·압력 입력을 자동화에만 전달.
+| 하위 폴더 | 구현 |
+|---|---|
+| [controllers/](controllers/README.md) | A/B 독립 chip-tool 신원·저장소·명령·구독 |
+| [automations/](automations/README.md) | 재실 ON A, 수면 OFF B의 독립 상태기계와 A pause |
+| [sensors/](sensors/README.md) | 재실 고정값·조도·압력의 조건/신선도 판정 |
 
-Source Registry는 authenticated CASE Peer Node ID와 Fabric context의 조합으로 매핑합니다. Controller 내부 Routine은 Matter metadata만으로 식별하지 않습니다. 단일 Routine과 Controller 1:1인 시험 구성은 별도로 기록합니다. Groupcast와 CASE-unicast를 구분합니다.
+기기 제어는 Matter, Trace와 센서 수신은 MQTT다. MQTT 어댑터 조립은 [rpi5/app/](../../rpi5/app/README.md)에서 수행한다. 본선 조명 상태는 Trace 기반이며 Controller별 OnOff 구독은 구현·모의 테스트와 실물 검증을 구분한다.
 
-Gate 임계값, Tiny AI, LLM 호출, 데이터셋 학습은 두지 않습니다. child folder는 README만 있으며 아직 Python package/SDK binding이 아닙니다.
+Source 대응은 Fabric context + authenticated CASE peer와 등록 근거를 사용한다. 인증 Node 뒤의 내부 Routine까지 알 수는 없다. CASE-unicast와 GROUP은 별도 취급한다. Gate·AI·학습은 이 폴더에 두지 않는다.
+
+검증: [test_chip_tool_session.py](../../tests/test_chip_tool_session.py), [test_automations.py](../../tests/test_automations.py), [test_live_assembly.py](../../tests/test_live_assembly.py).

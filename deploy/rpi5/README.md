@@ -1,13 +1,22 @@
-# RPi5 배포 골격
+# Pi 네이티브 배포
 
-Part 2 운영 설정입니다. 2026-10-09에 실제 unit·규칙·브로커 설정을 추가했으며, Pi 적용은 [`scripts/rpi5/install.sh`](../../scripts/rpi5/install.sh)(기본 dry-run)로만 합니다. 아직 Pi에 적용하지 않았습니다.
+2026-10-16. 본선 Pi에서 허브·로컬 LLM·MQTT·USB 경로를 실행한 기록이 있다. Python 표준 라이브러리 애플리케이션을 systemd로 운영하며 Docker를 사용한 배포 구성이 아니다.
 
-| 폴더 | 용도 |
+| 하위 경로 | 내용 |
 |---|---|
-| [systemd/](systemd/README.md) | 허브 서비스 수명주기, 실행 계정, 재시작 정책 |
-| [udev/](udev/README.md) | nRF USB 가상 포트의 안정된 이름과 접근 권한 |
-| [mqtt/](mqtt/README.md) | ESP Trace/압력 수신 브로커의 인증·ACL·운영 설정 |
+| [systemd/](systemd/README.md) | gonogo-hub·gonogo-llm 서비스 |
+| [mqtt/](mqtt/README.md) | Mosquitto 인증·계정별 ACL |
+| [udev/](udev/README.md) | Nordic 앱 UART의 안정된 장치 이름 |
 
-배포 경로 제안: 프로그램 `/opt/gonogo/current`, Python venv `/opt/gonogo/venv`, 설정 `/etc/gonogo/hub.toml`, 런타임 상태·Controller 자격증명 `/var/lib/gonogo`, 운영 로그는 우선 journald입니다. 디렉토리는 설치 스크립트가 만듭니다(아직 Pi에서 실행 안 함). 예시 설정은 `configs/rpi5/`, 로컬 비밀은 Git 무시 경로 `configs/local/`에 둡니다. [호스트 환경 결정안](../../docs/rpi5/host-runtime.md)에 환경변수와 OS 검증을 정리했습니다.
+## 두 가지 설치 경로
 
-서비스 등록 전에 OS/아키텍처, Python, chip-tool/ESP SDK 정합성, USB 앱 UART, 의존성과 라이선스를 확인합니다. 전체 릴리즈 구성은 [릴리즈 설명서](../../docs/rpi5/release-guide.md)를 따릅니다.
+| 방식 | 프로그램·환경 | 설정·상태 | 도구 |
+|---|---|---|---|
+| 표준 템플릿 | /opt/gonogo/current·venv | /etc/gonogo, /var/lib/gonogo | [install.sh](../../scripts/rpi5/install.sh) |
+| 본선 홈 경로 | ~/gonogo/repo·venv·llama.cpp | ~/gonogo/config·state·models | [install_home.sh](../../scripts/rpi5/install_home.sh) |
+
+템플릿은 비-root gonogo 계정이고 홈 설치 도구는 실제 소유 계정/경로에 맞춰 unit을 렌더링한다. 두 레이아웃 경로를 섞지 않는다. 실제 unit과 로컬 설정이 현재 실행 기준이며 이 저장소 예시는 배포 스냅숏이 아니다.
+
+두 설치 도구는 기본 dry-run이다. --apply·부팅 enable·서비스 start를 구분하고 패키지/SDK/모델은 별도 준비한다. install_home --render는 로컬 파일·없는 운영 토큰을 생성하므로 읽기 전용이 아니다. 재설치·등록·자격증명 변경은 일상 점검에 포함하지 않는다.
+
+[Pi 설정 안내](../../configs/rpi5/README.md)의 예시 기본값과 실물 적용 경로 차이, [사전 점검](../../scripts/rpi5/preflight.py), [실물 호환 기록](../../docs/rpi5/compatibility.md)을 먼저 확인한다. OS/원본 로그 백업·복원은 [후속 #28](https://github.com/jinsan02/gonogo-aihome/issues/28)에서 확인한다.

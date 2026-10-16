@@ -1,5 +1,7 @@
 # 오프라인 학습 경계 — Part 3 중심
 
+2026-10-16 · 이 저장소에는 **라벨 계산·특징 export 코드**가 있으며 모델 optimizer/학습 루프·Dataset·가중치는 포함하지 않습니다. Nordic 합성 모델의 별도 학습 기록은 [모델 카드](../../docs/experiments/nrf54-handoff68-n5-draft-v2-model-card.md)에 있습니다. 아래 10/09 구현 설명의 라벨·열 계약은 현재 코드와 함께 확인합니다.
+
 RPi5 온라인 실행 프로그램에 학습을 넣지 않습니다. 시연 runtime은 이 폴더를 import하지 않습니다.
 
 ## 2026-10-09: 라벨러와 학습 데이터 export (Part 2)
@@ -27,7 +29,7 @@ RPi5 온라인 실행 프로그램에 학습을 넣지 않습니다. 시연 runt
 | `group_reference`, `failed_command_in_future` | GROUP 기준 샘플, 확인 전 실패 명령 |
 | `no_online_features` | 판정되지 않은 기록(예: 순서가 어긋난 수신) |
 
-`failed_command_in_future`(확인 전 실패한 CASE 명령 → null)는 계약에 명시되지 않아 보수적으로 정한 것입니다. Part 3 확인이 필요합니다.
+`failed_command_in_future`(확인 전 실패한 CASE 명령 → null)는 보수적인 제외 정책입니다. 코드 구현과 최종 팀 라벨 합의/실물 학습 검증을 구분하며 후속 검토는 [#28](https://github.com/jinsan02/gonogo-aihome/issues/28)에서 추적합니다.
 
 ### 실행과 numpy로 읽기
 ```bash
@@ -47,4 +49,4 @@ numpy가 설치돼 있지 않아 위 numpy 코드는 실행해 보지 않았습�
 - 실물 데이터는 `--p0-evidence`가 필요합니다. Source Kill Test 통과 전에는 학습용 데이터를 만들지 않습니다.
 - 저장소 안에서는 무시 경로(`tmp/`, `experiments/runs/`, `experiments/results/`, `datasets/`)에만 씁니다. 결과 파일은 Git에 올리지 않습니다.
 
-아직 실물 데이터는 만들지 않았습니다. 세션 단위 분할(7.2)과 모델 학습은 Part 3 몫입니다.
+실물 Trace가 Recorder에 있다는 사실과 학습 Dataset export·재학습 완료는 다릅니다. 이 문서 갱신에서는 export·학습을 실행하지 않았고 추가 완료 근거도 만들지 않습니다. 관련 테스트는 [test_train_labels.py](../../tests/test_train_labels.py), [test_feature_export.py](../../tests/test_feature_export.py)이며 모의 임시 DB를 사용합니다. 세션 분할과 모델 학습 검증은 별도 작업입니다.

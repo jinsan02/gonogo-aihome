@@ -25,3 +25,19 @@
 | `roadmap.md`, `demo-roadmap-2026-10-15.html` | 본선 이전 일정 보관. 현재 진행 상태로 사용하지 않음 |
 
 10/08 동기화·10/10 개별 장면·10/13 대본은 당시 기록이다. 최신 종료 정리와 충돌하는 '미구현/제안/열린 PR' 표현은 해당 날짜의 상태로 읽는다. 합성 모델 성능·모의 입력·실물 결과를 합쳐 성과로 보고하지 않는다.
+
+## 디렉토리별 코드 설명
+
+2026-10-16 각 작업 디렉토리의 README를 실제 main 코드와 대조해 갱신했다. 아래 문서에서 구현 파일·설정·관련 테스트를 찾아간다.
+
+| 대상 | 시작 문서 |
+|---|---|
+| ESP·Nordic 타깃 | [firmware](../firmware/README.md) |
+| Pi 실행·관리자 화면·mock | [rpi5](../rpi5/README.md) |
+| Matter·Trace·Gate·모델·LLM·학습/평가 경계 | [src](../src/README.md) |
+| 설정·13개 DB 테이블 | [configs](../configs/README.md) |
+| Pi·Vercel 배포 | [deploy](../deploy/README.md) |
+| 검사·점검·집계·릴레이 | [scripts](../scripts/README.md), [tools](../tools/README.md) |
+| 테스트·실물 원장 | [tests](../tests/README.md), [experiments](../experiments/README.md) |
+
+예시 TOML의 subscription/Matter 조도 기본값과 본선의 Trace/MQTT 경로는 다르다. 릴레이 재시도·원본 신선도 보강도 현재 main에 포함되지 않았다. 하위 README의 구분을 확인하고 코드·설정을 바꾸지 않은 문서 갱신을 기능 구현 완료로 읽지 않는다.

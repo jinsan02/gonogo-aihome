@@ -1,35 +1,25 @@
 # 심사관용 Vercel 화면
 
-프레임워크와 빌드 단계가 없는 읽기 전용 모바일 화면입니다. 관리자 화면과 실제 제어는 Pi의 `/operator`에 남겨 두고, 노트북 릴레이가 비식별 상태만 HTTPS로 전송합니다.
+2026-10-16. PR #26 디자인과 #27 Go 초록 표시가 main에 반영됐다. 정적 HTML/JS와 Vercel 서버리스 API이며 프런트엔드 프레임워크·빌드 단계는 없다. 관리자 화면은 [Pi /operator](../../rpi5/dashboard/README.md)에 있다.
 
-## 경로
+| 경로·파일 | 역할 |
+|---|---|
+| [index.html](index.html) / | 읽기 전용 심사관 화면·상태 조회 |
+| [api/publish.js](api/publish.js) /api/publish | 릴레이 POST, Bearer 수신 토큰 검증 |
+| [api/state.js](api/state.js) /api/state | 최신 스냅숏 GET, cache 금지·연결 지연 표시 |
+| [api/_store.js](api/_store.js) | Redis REST 읽기/쓰기, 최신 상태 TTL 20초 |
+| [vercel.json](vercel.json) | 보안 헤더 |
 
-- `/`: 심사관용 정적 화면
-- `/api/publish`: 릴레이 전용 POST. `Authorization: Bearer ...` 필수
-- `/api/state`: 읽기 전용 최신 스냅숏
+화면은 Go 초록·Hold 노랑·No-Go 빨강을 일관되게 쓰며 판정 근거·타임라인·Nordic 참고값·LLM 호출·A 조치를 보여 준다. 데스크톱 한 화면 구성이며 좁은 창은 세로 배치다. 모든 기기/뷰포트의 육안 검증 완료를 주장하지 않는다.
 
-## Vercel 환경 변수
+## 환경과 연결
 
-- `JUDGE_INGEST_TOKEN`: 충분히 긴 무작위 릴레이 토큰
-- `UPSTASH_REDIS_REST_URL`: Vercel Marketplace에서 연결한 Redis REST URL
-- `UPSTASH_REDIS_REST_TOKEN`: Redis REST 토큰
+- Vercel 수신 토큰: JUDGE_INGEST_TOKEN.
+- Redis: `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, 또는 `KV_REST_API_URL` + `KV_REST_API_TOKEN`. 쓰기 권한이 필요하며 read-only token으로 대체하지 않는다.
+- 릴레이 환경변수: GONOGO_JUDGE_INGEST_TOKEN. Git·QR·브라우저 JS·관리자 운영 토큰과 혼용하지 않는다.
 
-토큰은 Git, QR, 브라우저 JavaScript에 넣지 않습니다. 저장 상태는 20초 뒤 자동 만료되고, 화면은 마지막 발행 후 5초가 지나면 연결 지연으로 표시합니다.
+Pi가 /events를 제공하고 노트북 [judge_relay.py](../../scripts/rpi5/judge_relay.py)가 비식별 상태를 HTTPS로 전송한다. 노트북↔Pi는 SSH 터널로 연결할 수 있고 유선 여부보다 실제 IP 도달·포트·터널 유지가 중요하다. 심사관은 Vercel URL에 인터넷으로 접속하므로 같은 LAN일 필요는 없지만, 릴레이 노트북에는 Pi 접근과 인터넷이 모두 필요하다.
 
-## 화면 구성
+Redis의 마지막 발행 시각이 5초를 넘으면 connected=false, 저장 키는 20초 뒤 만료된다. **현재 main은 릴레이 발행 시각을 기준으로 확인하며 원본 Pi 데이터 신선도와 동일하지 않다.** SSE 재접속은 있으나 publish 실패 복구·source-stale 보강은 미반영 안정화 브랜치에 있어 후속 검토 대상이다. 사이트가 열린다는 사실만으로 live 수신 정상이라고 판단하지 않는다.
 
-- 데스크톱(폭 1100px 초과): 스크롤 없는 한 화면. 높이 660px 이상에서 잘리지 않습니다.
-- 휴대폰·좁은 창: 판정 → 지표 → 타임라인 순서의 세로 화면.
-- 판정 색은 진행(Go) 초록, 보류(Hold) 노랑, 멈춤(No-Go) 빨강이며 큰 글자·판정 비율·타임라인·반전 간격 기준에 같은 색을 씁니다. 판정 전 명령과 출처·지표 패널은 회색입니다.
-- 반전 간격 기준선 5초·120초는 `src/gate/rules.py`의 rule-v0.1 기본값과 같습니다. 기준을 바꾸면 `index.html` 맨 위 상수도 함께 바꿉니다.
-- 판정별 반전 간격·사유, A 정지 구간, LLM 선택지·응답 시간·호출 수, 압력·조도 상태는 `scripts/rpi5/judge_relay.py`가 함께 보냅니다. 이전 중계 스크립트로도 화면은 뜨지만 이 값들은 비어 보이므로, 현장 노트북은 최신 스크립트로 실행합니다.
-
-## 현장 연결
-
-1. Pi는 기존 ESP/Matter Wi-Fi를 유지합니다.
-2. 관리자 노트북은 유선 SSH 터널로 Pi `/operator`에 연결합니다.
-3. 같은 노트북이 회의실 Wi-Fi로 인터넷에 연결합니다.
-4. `scripts/rpi5/judge_relay.py`가 로컬 터널의 `/events`를 읽어 Vercel로 상태를 보냅니다.
-5. 심사관 QR에는 Vercel의 `/` 주소만 넣습니다.
-
-외부 중계가 끊겨도 Pi 허브, Matter Command, 관리자 화면에는 영향이 없습니다.
+외부 화면은 읽기 전용이며 Vercel 장애가 Matter 제어 경로를 호출하지 않는다. 현재 가동/배포 상태는 이번 문서 갱신에서 조회하지 않았다. 공개 주소는 [gonogo-judge.vercel.app](https://gonogo-judge.vercel.app/), 운영·잔여 검증은 [#28](https://github.com/jinsan02/gonogo-aihome/issues/28)을 본다.

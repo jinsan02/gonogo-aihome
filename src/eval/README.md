@@ -1,7 +1,7 @@
-# 재현 가능한 비교 평가
+# 비교 평가 경계
 
-Part 2 담당. 기존 A/B/C/D/E 평가 설계는 [평가 계획](../../docs/experiments/evaluation-plan.md)을 따릅니다. 시연용 세 방식(원시 기록 LLM / Rule-only / Hold-only LLM)은 그 설명용 subset이며 전체 설계를 대체하지 않습니다.
+2026-10-16 · Part 2. 현재 Python 평가 실행기는 없고 패키지 경계와 [A/B/C/D/E 평가 계획](../../docs/experiments/evaluation-plan.md)을 보관한다. 개별 집계 도구 [report.py](../../scripts/rpi5/report.py)·[llm_bench.py](../../scripts/rpi5/llm_bench.py)는 운영 도구 폴더에 있다.
 
-동일 기록·설정·정답 기준·세션 단위 분할에서 호출 수, 판정 정확도, 잘못된 pause, 지연, 누락·오분류를 비교합니다. 프로그램/계약/모델/설정 식별자를 결과에 남깁니다. 테스트 대역과 실물 측정, 예상치와 관측치를 구분합니다.
+동일한 기록·정답·설정·세션 분할에서 호출 수, False Pause, 지연, 출처 오분류·누락 등을 비교해야 한다. 합성 정확도·보드 점수 일치·실물 통합 1회는 서로 다른 근거다. Tiny AI가 Rule보다 낫거나 Hold LLM이 추가 가치를 냈다는 전체 비교 결과는 아직 없다.
 
-평가 전에 실험 원장과 계획을 등록합니다. 결과/원본 로그는 Git 무시 경로에 두며 지금은 평가·실험·Dataset 생성을 하지 않습니다. 규칙만보다 LLM 이득이 없으면 필요성을 주장하지 않습니다.
+후속 검증은 [#28](https://github.com/jinsan02/gonogo-aihome/issues/28). 실행 전 원장에 계획을 등록하고 결과·원본·데이터셋은 Git 밖에 보관한다. 이번 문서 갱신은 실험 실행 권한을 추가하지 않는다.

@@ -1,16 +1,24 @@
-# RPi5 설정 예시
+# Pi 실행 설정과 내부 스키마
 
-[`hub.example.toml`](hub.example.toml)과 [`runtime.env.example`](runtime.env.example)은 H0의 **문서용 안전 예시**입니다. 현재 parser·실행 코드가 없으므로 파일을 둔 것만으로 작동하지 않습니다. 실제 설정은 Pi의 `/etc/gonogo/hub.toml` 또는 Git 무시 경로 `configs/local/`에 두고, credential 자체는 별도 권한 제한 파일에 둡니다. 환경변수·설정 우선순위와 OS 기준은 [호스트 환경 결정안](../../docs/rpi5/host-runtime.md)을 따릅니다.
+2026-10-16. [config.py](../../rpi5/app/config.py)가 TOML을 읽고 알 수 없는 키·타입·live의 mock 출처·근거 없는 P0 설정 등을 검사한다.
 
-| 설정 영역 | 예정 내용 | 주의 |
-|---|---|---|
-| Matter | chip-tool 경로, A/B 독립 저장소, Endpoint/Cluster | SDK pin은 Part 1과 확인, credential 포함 금지 |
-| Source Registry | 인증 Fabric context + CASE peer ↔ 관리 Controller 표시 | 예시는 placeholder, 실제 매핑은 등록 근거로 작성 |
-| Automation | A/B 조건, 1.5초 재확인, A pause 60초 후보 | B는 pause 비연동, 센서는 판정 입력 아님 |
-| Trace | MQTT/USB 경로, 저장·중복·누락 처리 | 계약 v0.1 승인과 확장 필드 검증 |
-| Rule/Safety | 사용자 허용, 저위험 대상, 최근 LOCAL, 판정 기준 | 측정 없이 임계값을 정답으로 고정하지 않음 |
-| nRF | USB 포트, feature spec 1, 150ms timeout | 계약 v1.0 승인 대기, 초기 AI 비활성 |
-| LLM | 로컬 실행기 경로, 시연 subset, 2.5초 timeout | 초기 비활성, 모델 다운로드 없음 |
-| Dashboard/Recorder | 표시 방식, 보관 경로·기간, 로그 마스킹 | 원본 로그·Dataset는 Git 밖 |
+| 파일 | 실제 용도 |
+|---|---|
+| [hub.example.toml](hub.example.toml) | 허브 실행 설정의 안전 예시 |
+| [runtime.env.example](runtime.env.example) | 운영 토큰 등 환경변수 자리 |
+| [internal-schema-v0.1.sql](internal-schema-v0.1.sql) | 원본/정규화·출처/episode·특징/추론·Gate/Hold·조치/marker 테이블 |
 
-개발 초기에는 장치 연결과 AI/LLM을 명시적으로 비활성화할 수 있어야 합니다. 모드 전환은 mock/Rule-only/nRF/fallback 상태를 화면과 로그에 남깁니다. 실제 dependency와 설정을 적용하는 것은 별도 코드 작업입니다.
+현재 SQL에는 온라인 특징 저장용 feature_vectors까지 **13개 테이블**이 있다. [정규화 설계](../../docs/rpi5/normalized-schema.md)의 초기 12개 표와 추가 구현을 함께 읽는다.
+
+## 예시와 본선 적용값
+
+- 예시는 Source unverified, AI/LLM false로 시작한다. 실물 P0 통과가 예시를 자동으로 p0_verified로 바꾸지는 않는다.
+- 예시는 Matter session=interactive, light_view=subscription, esp.lux_via=matter다. **본선 검증 경로는 명령별 chip-tool + Trace 조명 상태 + MQTT 조도**였으므로 재현 시 로컬 설정을 명시적으로 맞춘다. `lux_via` 표시만으로 Matter 구독 기능이 구현되는 것은 아니다.
+- 실측 적용 문턱값: 조도 270/520 lux, 압력 590/300, settle 0.5초, stale 10초. [보정 기록](../../docs/rpi5/sensor-calibration.md)을 확인한다.
+- Rule 5/120초, 최근 LOCAL 120초, A pause 60초, Nordic 150 ms, Hold 2500 ms는 서로 다른 기한이다.
+- LLM model_file·sha256은 예시에 pin돼 있으나 모델 파일을 포함하거나 다운로드하지 않는다.
+- Controller A/B credential 저장소·실제 Fabric context·MQTT 비밀번호 파일은 설치별로 준비한다. 비밀번호 자체를 TOML에 쓰지 않는다.
+
+표준 설치는 /etc/gonogo·/var/lib/gonogo, 본선 홈 설치는 ~/gonogo/config·state 등으로 경로가 다르다. [배포 설명](../../deploy/rpi5/README.md)에서 설치 방식을 먼저 확인한다.
+
+검증: [test_hub_config.py](../../tests/test_hub_config.py), [test_internal_schema.py](../../tests/test_internal_schema.py). 설정값·DB 속성명을 바꾸면 parser·계약·기존 데이터 호환성과 테스트를 함께 검토한다.

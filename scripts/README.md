@@ -1,5 +1,7 @@
-# Scripts
+# 검사·Pi 운영 스크립트
 
-`check.ps1` is the local validation entry point. It prefers `C:\gonogo-aihome\.conda\python.exe` and uses an existing system Python only during bootstrap when the canonical interpreter does not yet exist.
+2026-10-16. [check.ps1](check.ps1)은 저장소 계약 검사와 루트 표준 라이브러리 테스트의 공식 진입점이다. `C:\gonogo-aihome\.conda\python.exe`를 우선하고 없으면 기존 python을 사용한다. 환경 생성·패키지 설치는 하지 않는다.
 
-[rpi5/](rpi5/README.md) reserves space for future Pi diagnostics, deployment, and packaging tools. It currently contains documentation only and is not executed by `check.ps1`.
+[rpi5/](rpi5/README.md)에는 실제 설치·동기화·사전 점검·계정 관리·보정·P0·export·집계·심사관 릴레이 도구가 있다. 더 이상 문서 전용 폴더가 아니다.
+
+검사 명령이 배포 스크립트나 실물 시험을 자동 실행하지는 않는다. 개별 도구의 조회/변경/기기 명령·모델 호출 범위를 확인한 뒤 사용하며 비밀을 명령줄·Git·로그에 남기지 않는다.

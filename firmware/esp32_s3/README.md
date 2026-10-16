@@ -1,6 +1,8 @@
 # ESP32-S3 센서 파트 (Part 1)
 
-세 노드가 있습니다. 기준 문서는 본선 시연 시나리오 v1.1이 먼저이고, 그다음이 Pi↔ESP 계약 v0.2(PR #11과 그 댓글 S1~S14)입니다. 노드는 기록하고 보낼 뿐이고, Go·No-Go·Hold 판정은 Pi가 합니다.
+2026-10-16 · 담당 @composedly13. 전구·압력·조도 세 노드의 실제 소스이며 PR #14의 firmware 0.2.1이 main에 병합됐습니다. 프로젝트 기준은 [PROJECT_BASELINE.md v1.1](../../docs/PROJECT_BASELINE.md), 실제 적용 경로는 [Pi↔ESP 계약 v1.0](../../docs/handoff/pi5-esp32-contract.md)과 [종료 정리](../../docs/project-closeout-2026-10-16.md)를 따릅니다. 노드는 현재 Matter Command를 처리·기록·전송하고 Go/No-Go/Hold 정책은 Pi가 결정합니다.
+
+본선은 MQTT 조도/압력·Trace, Matter 전구 제어, GPIO4 출력/GPIO5 버튼을 사용했습니다. CASE 90/90·LOCAL 10/10·GROUP 5/5와 현장 Wi-Fi 이전 기록이 있습니다. SDK·로컬 비밀·빌드/flash 준비는 아래 설명을 따르며 이번 문서 갱신에서 장치를 실행하지 않습니다.
 
 | 폴더 | 내용 |
 |---|---|
@@ -104,7 +106,7 @@ idf.py -B ~/gonogo-build/pressure_node -p <PORT> flash monitor
 조도 노드:
 
 - 엔드포인트 1 = Light Sensor (0x0106). 클러스터는 Identify, Illuminance Measurement (0x0400).
-- Discriminator `3842` (`main/matter_project_config.h`), passcode `20202021`. 관리 영역 A에만 등록합니다.
+- Discriminator `3842` (`main/matter_project_config.h`), passcode `20202021`. Matter 경로를 사용할 때 관리 영역 A 등록을 계획한 노드입니다. 본선 자동화 A는 MQTT lux를 사용했고 조도 Matter 구독 실측은 후속입니다.
 - 200ms마다 읽고 `MeasuredValue = round(10000 × log10(lux) + 1)`, 1 lux 미만은 `0`. 직전 갱신값과 100 이상 차이 나거나 0과 0 아닌 값 사이를 넘을 때만 속성을 갱신합니다.
 - 센서가 첫 값을 주기 전에는 `MeasuredValue`가 null입니다. 읽기에 실패해도 null로 돌아가고, 다시 읽히면 바로 값을 갱신합니다.
 - 같은 측정값을 MQTT `lux`로도 보냅니다. Matter 값은 위 식으로 바꾼 값이고, MQTT `value`는 lux 그대로입니다. 빌드 전에 `main/secrets.local.h`(브로커 주소, MQTT 비밀번호)가 있어야 합니다. Wi-Fi는 Matter 등록 때 받은 것을 씁니다.

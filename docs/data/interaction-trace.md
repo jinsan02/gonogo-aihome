@@ -20,6 +20,6 @@ delta_t
 
 `source_class` begins with `CASE`, `LOCAL`, and `GROUP`. `command_kind` begins with `ON`, `OFF`, and `TOGGLE`.
 
-The machine-readable skeleton is `configs/interaction_trace.schema.json`. It is a contract only; this phase does not record or generate a dataset.
+The machine-readable minimum contract is [interaction_trace.schema.json](../../configs/interaction_trace.schema.json). As of 2026-10-16, [the ESP trace/1 parser](../../src/trace/ingest/README.md) validates the extended device profile, and [the SQLite recorder](../../src/trace/recorder/README.md) stores raw receipts and derived records. The original eleven required fields remain unchanged. Recorded Interactions are not automatically a labeled training dataset.
 
 Hidden automation context must remain separate from model-visible endpoint traces when future experiments generate data.

@@ -1,60 +1,35 @@
-# 3파트 작업 구성
+# 3파트 역할과 저장소 경계
 
-작성 2026-10-06. 기준 문서는 `docs/PROJECT_BASELINE.md` v1.1이며, 기기 역할은 기준선 21장을 따릅니다.
-파트 간 통신 방식과 계약은 `docs/handoff/`에서 문서별 승인 상태를 확인합니다. Pi↔ESP는 v0.1 제안, Pi↔nRF는 v1.0 합의안(Part 3 승인 대기)이며 승인·실물 확인 전 구현 완료로 취급하지 않습니다.
+2026-10-16 · 기준선은 [PROJECT_BASELINE.md v1.1](../PROJECT_BASELINE.md), 현재 진행/실물 근거는 [종료 정리](../project-closeout-2026-10-16.md)다. 10/15 본선 시연은 종료됐고 남은 검증은 [#28](https://github.com/jinsan02/gonogo-aihome/issues/28)에 모았다.
 
-2026-10-08 시연 시나리오 v1.1의 [이해 동기화 문서](demo-sync-v1.1.md)에 Part 2 확인 목록과 공통 합의 목록을 추가했습니다. 판정 위치·GPIO·nRF 연결 차이는 아직 합의 대상입니다. 아래 담당/파트 경계 및 마일스톤을 완료된 것으로 바꾸지 않습니다.
+## 파트별 책임
 
-전체 흐름도: [`docs/architecture/system-architecture.png`](../architecture/system-architecture.png)
-(편집 원본 `system-architecture.drawio`)
-
-## 파트 정의
-
-| 파트 | 기기 | 한 줄 역할 | 담당 | 라벨 |
-|---|---|---|---|---|
-| Part 1 | ESP32-S3 | 실제 Matter 전구. 명령 처리, Source 기록, LOCAL 입력, Trace 전송 | @composedly13 | `part-1-esp32` |
-| Part 2 | Raspberry Pi 5 (8GB) | 허브와 판단. Controller A/B, 자동화, Go·No-Go·Hold, Safety Gate, Hold 전용 Small LLM, 대시보드 | @jinsan02 | `part-2-hub` |
-| Part 3 | nRF54LM20B (DK) | Tiny AI. `p_repeat`와 `confidence` 추론 (Neuton CPU, LiteRT Axon NPU) | @Ldg48 | `part-3-edge-ai` |
-
-담당자가 바뀌면 이 표와 `.github/CODEOWNERS`를 함께 갱신합니다.
-
-`src/model/`의 Feature Builder와 fallback은 Pi에서 실행되므로 Part 2와 Part 3가 함께 리뷰합니다. `docs/handoff/`는 세 파트 모두 리뷰합니다.
-
-## 파트별 저장소 범위
-
-| 파트 | 폴더 | 로드맵 항목 |
+| 파트·담당 | 구현과 위치 | 하지 않는 일 |
 |---|---|---|
-| Part 1 | `firmware/esp32_s3/` | P0 On/Off, P2 Source Logging (첫 Kill Test), P3 Trace Logger |
-| Part 2 | `src/matter/`, `src/trace/`, `src/gate/`, `src/agent/`, `src/eval/`, `configs/` | P1 Multi-Admin, P4 반복 재현, P5 Rule Gate, P6 Recorder, P9 통합, P10 Small LLM 비교, P12 안정화 |
-| Part 3 | `firmware/nrf54lm20_dk/`, `src/model/`, `src/train/` | P7 Baseline, P8 Tiny AI, P11 nRF54 적용 |
+| Part 1 ESP · @composedly13 | [firmware/esp32_s3](../../firmware/esp32_s3/README.md): 전구 Matter 처리·Source/LOCAL Trace, 압력·조도 MQTT | 최종 Gate 정책·LLM 판단 |
+| Part 2 Pi · @jinsan02 | [rpi5](../../rpi5/README.md), [src](../../src/README.md): A/B 독립 Controller·자동화·기록·특징·Rule/Safety·Hold LLM·관리자 화면 | 임의 외부 B 정지·현재 Command 차단 |
+| Part 3 Nordic · @Ldg48 | [Nordic 타깃 안내](../../firmware/nrf54lm20_dk/README.md), [model](../../src/model/README.md): Axon 추론·모델/특징 계약 | Matter 조명 직접 제어·최종 정책 |
 
-모듈 경계는 `AGENTS.md`의 Repository boundaries를 그대로 따릅니다.
-2026-10-09 Pi 준비 폴더를 추가했습니다: 실행 조립 `rpi5/app/`, 화면 `rpi5/dashboard/`, 대역·통합 테스트 `rpi5/mocks/`·`rpi5/tests/`, 배포 설정 `deploy/rpi5/`, 설정 예시 `configs/rpi5/`, 운영 도구 `scripts/rpi5/`. 모두 README 골격이며 실제 코드/설정은 없습니다. 도메인 로직은 위 `src/` 경계에 유지합니다. 다음 코드는 [RPi5 개발 설명서](../rpi5/README.md)의 순서로 시작합니다.
+Pi에는 전용 재실 센서 없이 occupancy=true를 고정했다. 압력·조도는 각각 B/A 자동화 조건이며 Tiny AI·Hold LLM의 원시 입력은 아니다. 특징 생성과 wire 계약은 Part 2·3가 함께 검토한다. 담당 변경은 CODEOWNERS와 함께 확인한다.
 
-## 파트 간 계약
+## 실제 연결
 
-| 계약 | 문서 | 관련 파트 |
+| 연결 | 본선 적용 | 근거 |
 |---|---|---|
-| ① Matter 제어, ② Trace 전송, LOCAL 입력 | [`docs/handoff/pi5-esp32-contract.md`](../handoff/pi5-esp32-contract.md) | Part 1 ↔ Part 2 |
-| ③ 추론 프로토콜, 특징 벡터, 모델 전달 | [`docs/handoff/pi5-nrf54-contract.md`](../handoff/pi5-nrf54-contract.md) | Part 2 ↔ Part 3 |
+| Pi A/B → ESP 전구 | 별도 Fabric의 Matter CASE-unicast | P0 CASE 90/90·LOCAL 10/10 |
+| ESP → Pi | Trace QoS 1, pressure/lux MQTT 5 Hz, status/Last Will | #14·#15, [ESP 적용 계약](../handoff/pi5-esp32-contract.md) |
+| Pi ↔ Nordic | USB VCOM, 특징 68개·추론 응답 | [계약](../handoff/pi5-nrf54-contract.md), Pi 추론 20/20 |
+| Pi → 관리자 | HTTP/SSE, 노트북 SSH 터널 | [관리자 화면](../../rpi5/dashboard/README.md) |
+| 노트북 → 심사관 | 비식별 HTTPS 릴레이, Vercel API/Redis·정적 화면 | [심사관 배포](../../deploy/vercel-judge/README.md) |
 
-계약이 합의되기 전에는 각 파트가 mock으로 상대를 대신해 개발합니다.
+정식 P0는 USB mirror 대신 합의한 장치 카운터 대조를 사용했다. GPIO4 전구/GPIO5 버튼, Pi 정책·USB Nordic이 실제 경계다. Neuton은 본선 fw 미탑재이며 CPU/NPU 두 엔진 비교를 완료했다고 말하지 않는다.
 
-## 마일스톤
+## 완료와 후속의 구분
 
-| 마일스톤 | 기한 | 완료 기준 |
-|---|---|---|
-| M1 계약 합의 | 2026-10-07 | 두 handoff 문서의 결정 항목이 합의 상태 |
-| M2 Source Kill Test | 2026-10-08 | A→B→A 30회, 출처 오분류 0, 기록 누락 0, Groupcast 구분 |
-| M3 Rule 기반 End-to-End | 2026-10-08 | Go·No-Go·Hold 전체 경로 동작, No-Go가 현재 Command를 막지 않음 |
-| M4 Evidence Gate | 2026-10-12 | Baseline 비교표, AI·LLM 포함 여부를 데이터로 결정 |
-| M5 Demo Freeze | 2026-10-14 | 시나리오별 10회 연속 성공, 복구 절차 고정 |
+실제 단독 장면 A/B와 통합 1회·현장 망 점검을 확인했다. 전체 2분·3회 연속·합성 모델 대비 실제 집 성능·Rule/Markov/Logistic 및 LLM 비교 우월성은 미검증이다. 초기 M1~M5 일정과 '10회 연속 성공' 목표는 [본선 이전 로드맵](../demo-roadmap-2026-10-15.html) 등 과거 계획으로 보존하며 완료 근거로 사용하지 않는다.
 
-기준선 원칙대로 Source Kill Test 통과 전에는 AI 작업을 우선하지 않습니다.
+Nordic 빌드 프로젝트·모델 바이너리는 이 저장소에 없고, Pi/모델 설치·기기 commissioning은 소스 복제와 별도다. 통합 상태·원장·배포 설정을 확인하고 상대 파트의 미완료를 임의 완료 처리하지 않는다.
 
-## 작업 규칙
+## 협업
 
-- 브랜치: Part 1은 `firmware/esp32-<topic>`, Part 2는 `feature/hub-<topic>`, Part 3은 `firmware/nrf54-<topic>` 또는 `experiment/<id>-<topic>`.
-- 이슈와 PR에는 파트 라벨을 붙이고, 계약을 바꾸는 변경에는 `contract` 라벨을 함께 붙입니다.
-- 계약 변경은 관련 파트 담당자 모두의 리뷰를 받은 뒤 병합합니다.
-- 나머지 규칙은 `CONTRIBUTING.md`를 따릅니다.
+최신 main에서 짧은 작업 브랜치를 만들고 관련 파트가 계약·설정·DB 속성명·예시·테스트를 함께 검토한다. 계약 변경은 [handoff 안내](../handoff/README.md), 기타 절차는 [CONTRIBUTING](../../CONTRIBUTING.md)를 따른다. 현재 문서 갱신은 실행 코드·정책·wire/DB 계약·기기 설정을 바꾸지 않는다.
