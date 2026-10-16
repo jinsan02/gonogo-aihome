@@ -10,7 +10,7 @@
 
 > USB 가상 시리얼 및 Pi 특징 계산·판정 / nRF 추론 분리는 **Part 2·3 간 내용 합의**입니다. 아래의 미확인 실물 항목은 합의가 검증되었다는 뜻이 아닙니다.
 
-2026-10-09 리뷰·댓글 확인: [PR #10](https://github.com/jinsan02/gonogo-aihome/pull/10)에서 Part 3는 USB 연결과 Pi 특징 계산/판정·nRF 추론 분리에 동의했고, [후속 댓글](https://github.com/jinsan02/gonogo-aihome/pull/10#issuecomment-6073941694)로 N5/N6/전체 보완안에도 동의했습니다. 따라서 내용은 Part 2·3 합의로 표시합니다. 기존 formal review는 **CHANGES_REQUESTED**였고, 보완 파일은 후속 PR(`docs/nrf54-contract-v1.1`)로 올립니다. Windows ASCII 진단 UART 보고는 계약 2.9에 정리했고 Pi·바이너리 프레임·AI 실행은 미검증입니다. [상세 반영 기록](https://github.com/jinsan02/gonogo-aihome/blob/codex/rpi5-recorder/docs/rpi5/pr10-review-followup.md).
+2026-10-09 리뷰·댓글 확인: [PR #10](https://github.com/jinsan02/gonogo-aihome/pull/10)에서 Part 3는 USB 연결과 Pi 특징 계산/판정·nRF 추론 분리에 동의했고, [후속 댓글](https://github.com/jinsan02/gonogo-aihome/pull/10#issuecomment-6073941694)로 N5/N6/전체 보완안에도 동의했습니다. 따라서 내용은 Part 2·3 합의로 표시합니다. 기존 formal review는 **CHANGES_REQUESTED**였고, 보완 파일은 후속 PR(`docs/nrf54-contract-v1.1`)로 올립니다. Windows ASCII 진단 UART 보고는 계약 2.9에 정리했고 Pi·바이너리 프레임·AI 실행은 미검증입니다. [상세 반영 기록](https://github.com/jinsan02/gonogo-aihome/blob/main/docs/rpi5/pr10-review-followup.md).
 
 ---
 

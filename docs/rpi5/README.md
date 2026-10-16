@@ -1,5 +1,7 @@
 # RPi5 개발 설명서 — Part 2
 
+> **2026-10-16:** 본선 시연 종료. 최신 상태는 [종료 정리](../project-closeout-2026-10-16.md)와 [인계](session-handoff.md), 미완료는 [#28](https://github.com/jinsan02/gonogo-aihome/issues/28)을 따른다. 아래 10/10의 C 미통과·OPEN PR·작업 브랜치 표기는 당시 기록이다. 10/13 통합 1회·10/15 현장 망 점검이 후속으로 기록됐다.
+
 2026-10-10 상태 반영 · 담당 @jinsan02 · 브랜치 `codex/rpi5-recorder` (세션 시작 시 재확인)
 
 이 문서는 RPi5 작업 안내입니다. 2026-10-10에 ESP 3대의 Pi MQTT 접속, 전구 Fabric A/B Multi-Admin, 실제 CASE A→B→A 30회 **90/90**, LOCAL **10/10**, GROUP **5/5**를 확인했습니다. 브로커 재전송 2/2와 과거 Trace 오판 방지 재시험을 통과해, 사람 확인 후 Pi 라이브 시험 설정을 `p0_verified`로 승격했습니다. 실물 장면 A(Go)·B(No-Go)는 각 1회 통과했습니다. C의 Hold→LLM `wait`(약 1.3초)→No-Go→A 정지 흐름은 3·4회차에 연속으로 나왔지만, 간격이 52.6초/19.2초로 35~45초 창을 벗어났습니다(인형 놓는 시각). **C 시간 목표와 연속 리허설은 미통과**입니다. 10/10 수동 압력 확인에서는 마지막 LOCAL 후 120초가 지나 No-Go가 `no_recent_local`로 A를 멈추지 못했습니다. 초 단위 행동 지시는 [시연 큐시트](../team/demo-cue-sheet-2026-10-11.md)에 있습니다. [세션 인계서](session-handoff.md), [장면 시험 순서·결과](scene-abc-rehearsal-2026-10-10.md), [진행표](integration-schedule.md), [실험 원장](../../experiments/registry.csv)을 먼저 확인합니다.
