@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700.3134166666667 461.40000000000003" width="700.3134166666667" height="461.40000000000003" style="--bg:#FFFFFF;--fg:#20242C;--line:#586579;--accent:#26735B;--muted:#344155;--surface:#F4F6F8;--border:#A9B6C5;background:var(--bg)">
+<style>
+
+  text { font-family: 'Malgun Gothic', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="C" data-to="E" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Matter 명령" points="132.78349999999995,60.900000000000006 132.78349999999995,123.19999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E" data-to="P" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="MQTT Interaction Trace" points="132.78349999999995,160.10000000000002 132.78349999999995,222.40000000000003 324.08389999999997,222.40000000000003 324.08389999999997,234.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="P" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="MQTT 센서값" points="330.33649999999994,160.10000000000002 330.33649999999994,222.40000000000003 365.37429999999995,222.40000000000003 365.37429999999995,234.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P" data-to="N" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="USB VCOM · 특징 68개" points="406.6647,234.40000000000003 406.6647,210.40000000000003 456.0444166666666,210.40000000000003 456.0444166666666,166.10000000000002 493.51146666666665,166.10000000000002 493.51146666666665,160.10000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="N" data-to="P" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="반복 위험·confidence 기록" points="544.7918,160.10000000000002 544.7918,178.10000000000002 600.4604166666667,178.10000000000002 600.4604166666667,222.40000000000003 447.95509999999996,222.40000000000003 447.95509999999996,234.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P" data-to="O" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="351.6108333333333,271.3 351.6108333333333,327.6000000000001 309.65824999999995,327.6000000000001 309.65824999999995,339.6000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P" data-to="R" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="420.42816666666664,271.3 420.42816666666664,283.3 462.38075,283.3 462.38075,295.3" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R" data-to="V" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="HTTPS" points="462.38075,332.2 462.38075,400.50000000000006" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="C" data-to="E" data-label="Matter 명령">
+  <rect x="95.78349999999995" y="79.9" width="73.48599999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="132.52649999999994" y="95.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Matter 명령</text>
+</g>
+<g class="edge-label" data-from="E" data-to="P" data-label="MQTT Interaction Trace">
+  <rect x="66.78349999999995" y="185.10000000000002" width="131.10400000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="132.33549999999997" y="200.25000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">MQTT Interaction Trace</text>
+</g>
+<g class="edge-label" data-from="S" data-to="P" data-label="MQTT 센서값">
+  <rect x="287.33649999999994" y="185.10000000000002" width="85.36600000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="330.01949999999994" y="200.25000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">MQTT 센서값</text>
+</g>
+<g class="edge-label" data-from="P" data-to="N" data-label="USB VCOM · 특징 68개">
+  <rect x="391.0444166666666" y="173.10000000000002" width="129.91600000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="456.00241666666665" y="188.25000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">USB VCOM · 특징 68개</text>
+</g>
+<g class="edge-label" data-from="N" data-to="P" data-label="반복 위험·confidence 기록">
+  <rect x="524.9604166666667" y="185.10000000000002" width="150.70600000000005" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="600.3134166666667" y="200.25000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">반복 위험·confidence 기록</text>
+</g>
+<g class="edge-label" data-from="R" data-to="V" data-label="HTTPS">
+  <rect x="435.38075" y="351.20000000000005" width="53.29" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="462.02574999999996" y="366.35" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">HTTPS</text>
+</g>
+<g class="node" data-id="C" data-label="Pi · A/B Controller" data-shape="rectangle">
+  <rect x="58.45649999999995" y="24" width="148.65400000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="132.78349999999995" y="42.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Pi · A/B Controller</text>
+</g>
+<g class="node" data-id="E" data-label="ESP 전구 · LOCAL 물리 OFF" data-shape="rectangle">
+  <rect x="24" y="123.19999999999999" width="217.56699999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="132.78349999999998" y="141.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">ESP 전구 · LOCAL 물리 OFF</text>
+</g>
+<g class="node" data-id="P" data-label="Pi 허브 · 기록 · Rule/Safety" data-shape="rectangle">
+  <rect x="282.7935" y="234.40000000000003" width="206.45199999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="386.0195" y="252.85000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Pi 허브 · 기록 · Rule/Safety</text>
+</g>
+<g class="node" data-id="S" data-label="ESP 압력·조도" data-shape="rectangle">
+  <rect x="261.56699999999995" y="123.19999999999999" width="137.539" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="330.33649999999994" y="141.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">ESP 압력·조도</text>
+</g>
+<g class="node" data-id="N" data-label="Nordic · Axon NPU" data-shape="rectangle">
+  <rect x="442.23113333333333" y="123.19999999999999" width="153.84099999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="519.1516333333333" y="141.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Nordic · Axon NPU</text>
+</g>
+<g class="node" data-id="O" data-label="Pi 관리자 화면" data-shape="rectangle">
+  <rect x="243.48224999999996" y="339.6000000000001" width="132.352" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="309.65824999999995" y="358.05000000000007" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Pi 관리자 화면</text>
+</g>
+<g class="node" data-id="R" data-label="노트북 릴레이" data-shape="rectangle">
+  <rect x="395.83424999999994" y="295.3" width="133.09300000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="462.3807499999999" y="313.75" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">노트북 릴레이</text>
+</g>
+<g class="node" data-id="V" data-label="Vercel · 읽기 전용 심사관 화면" data-shape="rectangle">
+  <rect x="345.44624999999996" y="400.50000000000006" width="233.869" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="462.38075" y="418.95000000000005" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Vercel · 읽기 전용 심사관 화면</text>
+</g>
+</svg>

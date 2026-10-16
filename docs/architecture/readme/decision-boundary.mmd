@@ -1,0 +1,8 @@
+flowchart TB
+    T["유효한 Matter Interaction 기록"] --> R{"Rule 판정"}
+    R -->|Go| G["관찰·기록 · LLM 없음"]
+    R -->|No-Go| N["Safety Gate 확인"]
+    N -->|허용| A["A의 다음 명령 생성만 정지"]
+    N -->|거부| K["기록 보존 · A 정지 없음"]
+    R -->|Hold| H["Safety Gate가 허용한 선택지"]
+    H --> L["Local Small LLM · ignore / wait / notify"]

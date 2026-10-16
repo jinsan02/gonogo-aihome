@@ -1,0 +1,9 @@
+flowchart TB
+    C["Pi · A/B Controller"] -->|Matter 명령| E["ESP 전구 · LOCAL 물리 OFF"]
+    E -->|MQTT Interaction Trace| P["Pi 허브 · 기록 · Rule/Safety"]
+    S["ESP 압력·조도"] -->|MQTT 센서값| P
+    P -->|USB VCOM · 특징 68개| N["Nordic · Axon NPU"]
+    N -->|반복 위험·confidence 기록| P
+    P --> O["Pi 관리자 화면"]
+    P --> R["노트북 릴레이"]
+    R -->|HTTPS| V["Vercel · 읽기 전용 심사관 화면"]

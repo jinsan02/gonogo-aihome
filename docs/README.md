@@ -8,6 +8,7 @@
 2. [본선 종료 정리](project-closeout-2026-10-16.md): 완료 범위, 실물 근거, 이슈/PR와 후속 과제.
 3. [RPi5 인계](rpi5/session-handoff.md): 다음 작업 시작점. 오래된 작업 브랜치 지시는 과거 기록이다.
 4. [실제 시스템 설명](architecture/demo-system-presentation-guide-ko.md): 세 파트 역할·전송·판정 경계.
+5. [README 그림 원본·검증 범위](architecture/readme/README.md): 세 통신 경로·Rule/LLM 권한·지연 Trace 격리. 수정 가능한 Mermaid와 정적 SVG.
 
 ## 경로
 

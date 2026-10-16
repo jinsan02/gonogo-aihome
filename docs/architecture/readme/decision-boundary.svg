@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 729.0329166666667 460.389" width="729.0329166666667" height="460.389" style="--bg:#FFFFFF;--fg:#20242C;--line:#586579;--accent:#26735B;--muted:#344155;--surface:#F4F6F8;--border:#A9B6C5;background:var(--bg)">
+<style>
+
+  text { font-family: 'Malgun Gothic', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="T" data-to="R" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="295.139,60.900000000000006 295.139,84.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R" data-to="G" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Go" points="264.01675,178.26675 264.01675,221.38900000000007 114.62899999999996,221.38900000000007 114.62900000000002,277.6890000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R" data-to="N" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="No-Go" points="295.139,209.389 295.139,277.6890000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="N" data-to="A" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="허용" points="271.8453333333333,314.58900000000006 271.8453333333333,326.58900000000006 186.17374999999998,326.58900000000006 186.17374999999998,391.1890000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="N" data-to="K" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="거부" points="318.43266666666665,314.58900000000006 318.43266666666665,343.18899999999996 404.10425,343.18899999999996 404.10425,391.1890000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R" data-to="H" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Hold" points="326.26125,178.26675 326.26125,221.389 574.7604166666666,221.389 574.7604166666667,277.689" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="H" data-to="L" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="574.7604166666667,314.58900000000006 574.7604166666666,338.58900000000006" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="R" data-to="G" data-label="Go">
+  <rect x="99.12899999999996" y="228.38900000000007" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="114.48799999999997" y="243.53900000000007" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Go</text>
+</g>
+<g class="edge-label" data-from="R" data-to="N" data-label="No-Go">
+  <rect x="271.639" y="228.38900000000007" width="46.756" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="295.017" y="243.53900000000007" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">No-Go</text>
+</g>
+<g class="edge-label" data-from="N" data-to="A" data-label="허용">
+  <rect x="165.17374999999998" y="333.58900000000006" width="41.41" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="185.87874999999997" y="348.73900000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">허용</text>
+</g>
+<g class="edge-label" data-from="N" data-to="K" data-label="거부">
+  <rect x="383.10425" y="350.18899999999996" width="41.41" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="403.80924999999996" y="365.33899999999994" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">거부</text>
+</g>
+<g class="edge-label" data-from="R" data-to="H" data-label="Hold">
+  <rect x="554.7604166666666" y="228.389" width="39.034000000000006" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="574.2774166666667" y="243.53900000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Hold</text>
+</g>
+<g class="node" data-id="T" data-label="유효한 Matter Interaction 기록" data-shape="rectangle">
+  <rect x="183.762" y="24" width="222.754" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="295.139" y="42.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">유효한 Matter Interaction 기록</text>
+</g>
+<g class="node" data-id="R" data-label="Rule 판정" data-shape="diamond">
+  <polygon points="295.139,84.89999999999999 357.3835,147.1445 295.139,209.389 232.8945,147.1445" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="295.139" y="147.1445" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Rule 판정</text>
+</g>
+<g class="node" data-id="G" data-label="관찰·기록 · LLM 없음" data-shape="rectangle">
+  <rect x="24" y="277.6890000000001" width="181.25799999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="114.62899999999999" y="296.13900000000007" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">관찰·기록 · LLM 없음</text>
+</g>
+<g class="node" data-id="N" data-label="Safety Gate 확인" data-shape="rectangle">
+  <rect x="225.25799999999998" y="277.6890000000001" width="139.762" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="295.139" y="296.13900000000007" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Safety Gate 확인</text>
+</g>
+<g class="node" data-id="A" data-label="A의 다음 명령 생성만 정지" data-shape="rectangle">
+  <rect x="82.20675" y="391.1890000000001" width="207.934" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="186.17374999999998" y="409.63900000000007" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">A의 다음 명령 생성만 정지</text>
+</g>
+<g class="node" data-id="K" data-label="기록 보존 · A 정지 없음" data-shape="rectangle">
+  <rect x="310.14074999999997" y="391.1890000000001" width="187.927" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="404.10425" y="409.63900000000007" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">기록 보존 · A 정지 없음</text>
+</g>
+<g class="node" data-id="H" data-label="Safety Gate가 허용한 선택지" data-shape="rectangle">
+  <rect x="466.71791666666667" y="277.689" width="216.085" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="574.7604166666666" y="296.139" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Safety Gate가 허용한 선택지</text>
+</g>
+<g class="node" data-id="L" data-label="Local Small LLM · ignore / wait / notify" data-shape="rectangle">
+  <rect x="444.4879166666667" y="338.58900000000006" width="260.54499999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="574.7604166666667" y="357.03900000000004" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Local Small LLM · ignore / wait / notify</text>
+</g>
+</svg>

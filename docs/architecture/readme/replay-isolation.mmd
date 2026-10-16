@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant E as ESP 전구
+    participant M as MQTT
+    participant P as Pi 허브
+    participant D as SQLite 원장
+    participant A as 연동 자동화 A
+    E->>E: 현재 Matter Command 정상 처리
+    E-->>M: 통신 중단 구간의 Trace 대기
+    M-->>P: 복구 뒤 지연 Trace 전달
+    P->>D: 원본·수신·순번 보존
+    P->>P: delayed_delivery를 현재 판정에서 격리
+    Note over P,A: 이 기록으로 Hold LLM·A 정지를 시작하지 않음
