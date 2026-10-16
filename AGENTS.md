@@ -14,6 +14,8 @@ Follow this priority order:
 
 The current Source of Truth is `docs/PROJECT_BASELINE.md` v1.1. The preserved v1.0 document under `docs/baseline/` is an archive and does not override v1.1.
 
+The 2026-10-15 finalist demonstration has ended. Read `docs/project-closeout-2026-10-16.md` and `docs/rpi5/session-handoff.md` for current completion evidence and follow-up work. Dated rehearsal and branch instructions are historical; do not treat them as current authorization to run hardware or publish.
+
 ## Non-negotiable language and behavior
 
 - Prefer **Matter Interaction** over loosely calling every occurrence a Matter Event.

@@ -17,6 +17,7 @@ import threading
 import time
 import tomllib
 import unittest
+from datetime import timedelta
 import urllib.error
 import urllib.request
 from contextlib import closing
@@ -40,7 +41,7 @@ from rpi5.app.runtime import EventBus, HubLoop, OperatorCommand  # noqa: E402
 from rpi5.app.serve import build_mock_loop  # noqa: E402
 from rpi5.dashboard.server import make_server  # noqa: E402
 from rpi5.mocks.clock import VirtualClock  # noqa: E402
-from rpi5.mocks.demo_room import MOCK_FABRICS, MockLight  # noqa: E402
+from rpi5.mocks.demo_room import MOCK_EPOCH, MOCK_FABRICS, MockLight  # noqa: E402
 from rpi5.mocks.llm import ScriptedLlmBackend, run_now  # noqa: E402
 from rpi5.mocks.nrf_device import MockNrfBehavior, MockNrfTransport  # noqa: E402
 
@@ -283,6 +284,7 @@ class LiveFaultTests(unittest.TestCase):
         self.live = build_live(self.settings, LiveFactories(
             popen=lambda argv, **kw: FakeMqttProc(), chip_tool_runner=lambda a, t: (0, ""),
             serial=serial), clock=self.clock)
+        self.live.hub._utc = lambda: MOCK_EPOCH + timedelta(seconds=self.clock())
         self.addCleanup(self.cleanup)
 
     def cleanup(self) -> None:

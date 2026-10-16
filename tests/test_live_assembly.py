@@ -12,6 +12,7 @@ import tempfile
 import time
 import tomllib
 import unittest
+from datetime import timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +24,7 @@ from rpi5.app.live import LiveFactories, build_live  # noqa: E402
 from rpi5.app.mqtt_input import MqttMessage  # noqa: E402
 from rpi5.mocks.chip_tool import MockChipToolFactory, SharedMockLight  # noqa: E402
 from rpi5.mocks.clock import VirtualClock  # noqa: E402
-from rpi5.mocks.demo_room import MOCK_FABRICS, MockLight  # noqa: E402
+from rpi5.mocks.demo_room import MOCK_EPOCH, MOCK_FABRICS, MockLight  # noqa: E402
 
 TRACE_TOPIC = "gonogo/v1/esp32s3-a1b2c3/trace"
 
@@ -76,6 +77,8 @@ class LiveAssemblyTests(unittest.TestCase):
 
         self.live = build_live(self.settings, LiveFactories(popen=popen, chip_tool_runner=runner),
                                clock=self.clock)
+        # Freshness and mock traces must use the same virtual UTC, on any date.
+        self.live.hub._utc = lambda: MOCK_EPOCH + timedelta(seconds=self.clock())
         self.addCleanup(self.cleanup)
 
     def cleanup(self) -> None:
@@ -223,6 +226,7 @@ class InteractiveSessionAssemblyTests(unittest.TestCase):
                           chip_popen=MockChipToolFactory(self.shared)),
             clock=self.clock,
         )
+        self.live.hub._utc = lambda: MOCK_EPOCH + timedelta(seconds=self.clock())
         self.addCleanup(self.cleanup)
 
     def cleanup(self) -> None:

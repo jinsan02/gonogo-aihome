@@ -1,5 +1,11 @@
 # Claude working agreement for Go/No-Go
 
+## Current status — 2026-10-16
+
+The user confirmed the 2026-10-15 finalist demonstration has ended. Read `docs/PROJECT_BASELINE.md` v1.1, `docs/rpi5/session-handoff.md`, and `docs/project-closeout-2026-10-16.md` first. Follow-up issue #28 tracks unverified work; do not restart the old rehearsal queue or assume the Pi is running. Use a new branch from current main; old `codex/rpi5-recorder` instructions and the dated status below are historical. Preserve the unmerged `codex/demo-link-stability` branch and the named pre-closeout stash. Do not apply them silently or stage local presentation outputs. The current-command, A/B/LOCAL, Source, and Hold-only LLM boundaries below remain in force.
+
+## Standing rules and historical development notes
+
 Read `AGENTS.md` and `docs/PROJECT_BASELINE.md` v1.1 before making architectural or terminology changes. For Raspberry Pi 5 work, next read `docs/rpi5/session-handoff.md`, `docs/rpi5/integration-schedule.md`, `docs/rpi5/pr11-part1-reply-2026-10-10.md`, and `experiments/registry.csv`. Check the live branch, worktree, and GitHub issue/PR state before editing; the handoff is a dated snapshot.
 
 Keep these facts stable:
