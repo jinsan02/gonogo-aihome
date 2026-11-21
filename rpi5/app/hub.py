@@ -113,6 +113,7 @@ class Hub:
         self.episode_id = uuid4()
         self.scene: str | None = None
         self.decision_counts = {d.value: 0 for d in Decision}
+        self.scene_decision_counts = {d.value: 0 for d in Decision}
         self.sequence_counts: dict[str, int] = {}  # per-Trace seq status (gap = lost Trace)
         self.ai_enabled = nrf is not None
         self._ai_operator_off = False
@@ -120,6 +121,7 @@ class Hub:
         self._replay_state: bool | None = None
         self._replay_until_s: float | None = None
         self.last_local_at_s: float | None = None
+        self.scene_local_off_at_s: float | None = None
         self._store = recorder.decision_store()
         self._store.start_episode(self.episode_id, None, self._utc())
 
@@ -213,6 +215,8 @@ class Hub:
         if record.source_class == "LOCAL":
             self._last_local_ms[record.scope] = record.mono_ms
             self.last_local_at_s = self._clock()
+            if record.command_kind == "OFF":
+                self.scene_local_off_at_s = self.last_local_at_s
 
         rule = evaluate_rule(history, self.config.rule)
         decision_id = uuid4()
@@ -264,6 +268,7 @@ class Hub:
                 requested_at=pause_requested_at, applied_at=pause_applied_at, status="applied",
             )
         self.decision_counts[rule.decision.value] += 1
+        self.scene_decision_counts[rule.decision.value] += 1
         self._emit(
             "decision", decision_id=str(decision_id), receipt_id=str(receipt_id),
             decision=rule.decision.value, reason=rule.reason.value,
@@ -436,6 +441,8 @@ class Hub:
         self._hold.new_scene()
         self.scene = scene
         self.scene_started_at_s = self._clock()
+        self.scene_decision_counts = {d.value: 0 for d in Decision}
+        self.scene_local_off_at_s = None
         for pending in list(self._pending):
             self._resolve(pending, rule_no_go=False)  # now stale
         self._emit("scene_reset", episode_id=str(self.episode_id), note="장면 구분(시연 조작)",
@@ -502,6 +509,7 @@ class Hub:
             "scene": self.scene,
             "episode_id": str(self.episode_id),
             "decisions": dict(self.decision_counts),
+            "scene_decisions": dict(self.scene_decision_counts),
             "sequence": dict(self.sequence_counts),
             "llm_calls_scene": self._hold.calls_scene,
             "llm_calls_total": self._hold.calls_total,
@@ -512,6 +520,7 @@ class Hub:
             "llm_enabled": self._hold.enabled,
             "light_on": self.light_on,
             "last_local_at_s": self.last_local_at_s,
+            "scene_local_off_at_s": self.scene_local_off_at_s,
             "now_mono_s": self._clock(),
             "source_evidence": self._source_label(),
             "scene_started_at_s": self.scene_started_at_s,
