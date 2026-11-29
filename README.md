@@ -6,7 +6,7 @@
 
 Go/No-Go · 3개 파트
 
-| [ESP · composedly13](https://github.com/composedly13) | [Pi · jinsan02](https://github.com/jinsan02) | [Nordic · Ldg48](https://github.com/Ldg48) |
+| [김태연 · ESP](https://github.com/composedly13) | [노진산 · Pi](https://github.com/jinsan02) | [이대경 · Nordic](https://github.com/Ldg48) |
 |---|---|---|
 | 기기 처리와 출처 기록 | 허브·제어 정책·관리 화면 | 모델·특징 계약과 보드 추론 |
 
@@ -20,7 +20,7 @@ Go/No-Go · 3개 파트
 
 ## 3. 기술 스택
 
-![Python](https://img.shields.io/badge/Python-34465A?style=flat-square) ![SQLite](https://img.shields.io/badge/SQLite-34465A?style=flat-square) ![Matter](https://img.shields.io/badge/Matter-34465A?style=flat-square) ![MQTT](https://img.shields.io/badge/MQTT-34465A?style=flat-square)
+<img src="https://raw.githubusercontent.com/tandpfun/skill-icons/main/icons/Python-Dark.svg" height="28" alt=""> **Python** <img src="https://raw.githubusercontent.com/tandpfun/skill-icons/main/icons/SQLite.svg" height="28" alt=""> **SQLite** ![Matter](https://img.shields.io/badge/Matter-34465A?style=flat-square) <img src="https://cdn.simpleicons.org/mqtt" height="28" alt=""> **MQTT**
 
 ## 4. WBS
 
@@ -51,7 +51,7 @@ erDiagram
 
 ## 7. 주요 프로시저
 
-![시스템 구성](https://raw.githubusercontent.com/jinsan02/gonogo-aihome/82500a79f6d1671a0574ce35a178f64567b45286/docs/architecture/readme/system-flow.svg)
+![시스템 구성](docs/architecture/readme/system-flow.svg)
 
 [Wiki · 기능 하나의 데이터 흐름](https://github.com/jinsan02/gonogo-aihome/wiki/Portfolio-Guide#데이터-흐름)
 
@@ -59,7 +59,7 @@ erDiagram
 
 2026 Matter AX Sprint 우수상(한국AI스마트홈산업협회장상). 통합 시연 1회에서 Hold 응답 1.284초와 최종 OFF를 기록했습니다. 반복 운영 측정은 후속 과제입니다.
 
-![늦게 도착한 Trace를 기록하면서 현재 판단에서 격리하는 순서입니다.](https://raw.githubusercontent.com/jinsan02/gonogo-aihome/82500a79f6d1671a0574ce35a178f64567b45286/docs/architecture/readme/replay-isolation.svg)
+![늦게 도착한 Trace를 기록하면서 현재 판단에서 격리하는 순서입니다.](docs/architecture/readme/replay-isolation.svg)
 
 늦게 도착한 Trace를 기록하면서 현재 판단에서 격리하는 순서입니다.
 
